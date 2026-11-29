@@ -52,6 +52,14 @@ The [walker](../../crates/audio-core/src/configuration.rs) accepts exactly one c
 
 The repository has no configured remote at qualification time. These are local results; making CI a mandatory hosted merge check requires the branch rule described in the [README](../../README.md#build-and-verify).
 
+### CI toolchain qualification (ENG-08–11)
+
+The repository is now private on GitHub. The [original hosted run](https://github.com/EpicBlackWolfZ/Scarlett-RS/actions/runs/46312033865) at `4fea6bf` spent **19m 21s** from the start of Task/Lean bootstrap through Kani installation. Its verification step was terminated during Kani; this is a setup baseline, not a successful hosted proof result.
+
+Record both fresh-runner private digest pulls, image size, setup and total durations, and successful native/image gates on the same candidate before enabling image-first CI. The [rollout and rollback procedure](../../README.md#ci-toolchain-image) retains native verification while that evidence is pending.
+
+**Local qualification:** rootless Podman built the `linux/amd64` recipe with input key `9a05f98d8b80852371bfe3631780e1b247f0aa95a5d1f999c28436b7dc966f5a`. The local image ID was `sha256:db9412835c2ddb0259335fa40a4ca6ea879f1cae0b79e3b54426bf68ff5340b6`; the engine reported 6,231,843,492 bytes. This is not a GHCR manifest digest or network transfer size. On an independent checkout the complete image gate passed (nine tests, 77/77 lines, four Kani harnesses, Lean, fresh audit, equal release SHA-256 `a7aca1f9c0b516aa4c673a9639197c54696c34e4a30d636fe342899e2cbc3996`). Native verification produced the same coverage, proof outcomes and release hash. Hadolint rejected a `FROM ubuntu:latest` control; `task versions` rejected `RUSTC_BOOTSTRAP=1`. Controller tests exercise a hit, a denied pull, a miss, one repair and a bad replacement without pushing.
+
 ## Laws and what counts as a result
 
 | Source law | Target and checks | Evidence boundary |
