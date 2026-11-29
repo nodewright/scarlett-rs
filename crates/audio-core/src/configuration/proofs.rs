@@ -5,9 +5,10 @@ use super::*;
 #[kani::proof]
 #[kani::unwind(6)] // includes the harness's four-byte field comparison
 fn each_step_advances_and_respects_scope() {
-    let bytes: [u8; u16::MAX as usize] = kani::any();
-    let size: u16 = kani::any();
-    let input = &bytes[..usize::from(size)];
+    // Kani models the allocation length and all its bytes symbolically.
+    // Avoid materializing a separate 65,535-byte symbolic array per harness.
+    let input = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+    kani::assume(input.len() <= usize::from(u16::MAX));
     let before: Streams = kani::any();
     let mut after = before;
     let Ok(tail) = after.consume(input) else {
@@ -66,7 +67,7 @@ fn each_step_advances_and_respects_scope() {
         }
         _ => kani::assert(old == new, "unrelated descriptors preserve stream status"),
     }
-    kani::cover!(size == u16::MAX && consumed == 255);
+    kani::cover!(input.len() == usize::from(u16::MAX) && consumed == 255);
     kani::cover!(old == Status::Absent && new == Status::Declared);
     kani::cover!(old == Status::Declared && new == Status::Found);
 }

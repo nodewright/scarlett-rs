@@ -1,0 +1,13 @@
+{
+  "kind": "characterization",
+  "red": "e3b5b93344928c5873a6359311a44f4cad50473c",
+  "paths": ["crates/audio-core/src/configuration/proofs.rs"],
+  "package": "audio-core",
+  "suite": "configuration",
+  "test": "checks_the_full_16_bit_envelope_without_narrowing_the_slice_length",
+  "adr": "docs/adrs/ADR-012-ci-toolchain-image.md",
+  "spec": "docs/specs/SPEC-005-engineering-gates.md",
+  "criterion": "ENG-02",
+  "rationale": "Only the Kani input representation changes. A symbolic allocation ranges over every byte value and every USB envelope length from 0 through 65535; production code, assertions, unwinding and cover obligations are unchanged.",
+  "proofs": ["configuration::proofs::each_step_advances_and_respects_scope"]
+}

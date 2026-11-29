@@ -167,10 +167,15 @@ func (e engine) selectImage(mode, dir, key string) (string, error) {
 			}
 			if err := e.validate(i, ref, key); err == nil {
 				return ref, nil
+			} else if mode == "select" {
+				return "", fmt.Errorf("published toolchain %s failed validation: %w", ref, err)
 			} else {
 				log.Printf("Installed image mismatch: %v; rebuilding once", err)
 			}
 		case missingManifest(message), incompatiblePlatform(message):
+			if mode == "select" {
+				return "", fmt.Errorf("no published %s image for %s; the main publisher must provision it", platform, tag)
+			}
 			log.Printf("Registry has no %s image for key %s", platform, key)
 		default:
 			return "", fmt.Errorf("pull %s: %w: %s", tag, err, message)

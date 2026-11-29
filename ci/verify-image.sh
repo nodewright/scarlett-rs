@@ -8,7 +8,7 @@ if [[ -n ${PUBLISHED_IMAGE:-} ]]; then
     docker pull --platform linux/amd64 "$PUBLISHED_IMAGE"
     image=$PUBLISHED_IMAGE
 else
-    image=$(go run ./tools/quality/cmd/ci-image/main.go "${IMAGE_MODE:-select}")
+    image=$(go run ./tools/quality/cmd/ci-image/main.go select)
 fi
 seconds=$(( $(date +%s) - CI_JOB_START ))
 size=$(docker image inspect "$image" --format '{{.Size}}')

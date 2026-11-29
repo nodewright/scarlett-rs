@@ -41,9 +41,9 @@ go -C tools/quality run ./cmd/ci-image verify "$image"
 
 `local` builds and checks an unpublished image. For a private registry hit, authenticate Docker to the package and use `select` instead. `key` prints the fingerprint without contacting the registry. For rootless Podman, export `CONTAINER_ENGINE=podman`. The process runs as the invoking non-root UID; only the checkout is mounted. Supply `QUALITY_BASE` as for native verification. Product outputs under `target/` are writable; use a clean checkout when comparing environments.
 
-**Rollout:** with the repository Actions variable `SCARLETT_CI_IMAGE` unset, `verify` still runs natively. Branch qualification builds locally; a trusted `main` push serializes publication and two fresh runners qualify the published digest. Compare native and image setup, including publisher time on `main`, and check the complete gate before setting the variable to `enabled`. In image-first mode the `verify` job runs inside the validated image. Set it to `native` to bypass the publisher and qualification entirely on subsequent runs. Only the publisher receives package-write permission. Keep the package private and linked to this repository; workflows use the built-in token.
+**CI:** the trusted `main` publisher pushes a validated toolchain to private GHCR. All hosted verification jobs pull a published digest and run `task verify` inside it. There is no native installation or local-build fallback. Only the publisher receives package-write permission. Keep the package private and linked to this repository; workflows use the built-in token.
 
-To update a tool, change its version manifest, corresponding installer checksum (or base digest) and run native plus container qualification. A verified missing manifest or rejected image permits one build; an authorization or registry outage stops the image job. Product tests and advisories are evaluated on every run.
+To update a tool, change its manifest and installer checksum (or base digest) and qualify the new recipe locally. A branch referring to an unpublished fingerprint fails explicitly. On trusted `main`, only the publisher builds a replacement. Revert to known-good provisioning pins to roll back. Product tests and advisories are evaluated on every run.
 
 ## Decision and specification index
 

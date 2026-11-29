@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SCARLETT_CI_IMAGE != 'native'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write # Delegate publication only to the same-commit main publisher.
@@ -39,35 +39,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: vars.SCARLETT_CI_IMAGE != 'enabled'
-        with:
-          go-version-file: tools/quality/go.mod
-          cache: false
-      - name: Bootstrap pinned Task and Lean
-        if: vars.SCARLETT_CI_IMAGE != 'enabled'
-        run: |
-          source tools/quality/versions.env
-          go install "github.com/go-task/task/v3/cmd/task@v${TASK_VERSION}"
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-          archive="$RUNNER_TEMP/elan.tar.gz"
-          curl --fail --silent --show-error --location --proto '=https' \
-            "https://github.com/leanprover/elan/releases/download/v${ELAN_VERSION}/elan-x86_64-unknown-linux-gnu.tar.gz" -o "$archive"
-          echo "$ELAN_LINUX_SHA256  $archive" | sha256sum --check
-          tar -xzf "$archive" -C "$RUNNER_TEMP" elan-init
-          "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain none
-          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - if: vars.SCARLETT_CI_IMAGE != 'enabled'
-        run: task install-tools
-      - if: vars.SCARLETT_CI_IMAGE != 'enabled'
-        run: task install-kani
-      - if: vars.SCARLETT_CI_IMAGE != 'enabled'
-        run: |
-          echo "Native setup to verify: $(( $(date +%s) - CI_JOB_START ))s" >> "$GITHUB_STEP_SUMMARY"
-          task verify
-      - name: Verify with pinned image
-        if: vars.SCARLETT_CI_IMAGE == 'enabled'
+      - name: Pull published toolchain and verify
         env:
           REGISTRY_TOKEN: ${{ github.token }}
           PUBLISHED_IMAGE: ${{ needs.publish.outputs.image }}
@@ -75,36 +47,3 @@ jobs:
           echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           unset REGISTRY_TOKEN
           bash ci/verify-image.sh
-
-  qualify:
-    name: Image qualification ${{ matrix.sample }}
-    needs: publish
-    if: ${{ !cancelled() && vars.SCARLETT_CI_IMAGE != 'enabled' && vars.SCARLETT_CI_IMAGE != 'native' && needs.publish.result != 'failure' }}
-    permissions:
-      contents: read
-      packages: read # Two fresh runners qualify private digest pulls.
-    strategy:
-      fail-fast: false
-      matrix:
-        sample: ${{ fromJSON(needs.publish.outputs.image && '[1,2]' || '[1]') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      QUALITY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      PUBLISHED_IMAGE: ${{ needs.publish.outputs.image }}
-      IMAGE_MODE: local
-    steps:
-      - name: Start setup timer
-        run: echo "CI_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Pull private digest
-        if: env.PUBLISHED_IMAGE != ''
-        env:
-          REGISTRY_TOKEN: ${{ github.token }}
-        run: echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - run: bash ci/verify-image.sh
