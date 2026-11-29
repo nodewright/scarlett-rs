@@ -28,3 +28,17 @@ expect lychee "lychee $LYCHEE_VERSION" "$("$bin/lychee" --version)"
 expect zizmor "zizmor $ZIZMOR_VERSION" "$("$bin/zizmor" --version)"
 expect actionlint "$ACTIONLINT_VERSION" "$("$bin/actionlint" -version | sed -n '1s/^v\{0,1\}//p')"
 expect hadolint "Haskell Dockerfile Linter $HADOLINT_VERSION" "$("$bin/hadolint" --version)"
+expect quint "$QUINT_VERSION" "$("$bin/quint" --version)"
+models=$(realpath "$bin/models")
+evaluator="$models/quint/rust-evaluator-v$QUINT_EVALUATOR_VERSION/quint_evaluator"
+test -x "$evaluator"
+echo "e9ddf0b63e9275b8684fb5b3a12f1f3e960851610260853ece9ffdea6c0857c0  $evaluator" | sha256sum --check --status
+expect model-jre "$MODEL_JRE_VERSION-LTS" "$("$models/jre/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.runtime.version = //p')"
+expect apalache "$APALACHE_VERSION" "$(PATH="$models/jre/bin:$PATH" "$models/quint/apalache-dist-$APALACHE_VERSION/apalache/bin/apalache-mc" version)"
+extractor="$models/aeneas"
+expect aeneas "aeneas $AENEAS_VERSION" "$("$extractor/aeneas" -version)"
+expect charon '0.1.329 (d8d7ce8db0d39b017f79d139ecf838134e22c14e)' "$("$extractor/charon" version)"
+expect charon-rust "$CHARON_RUST_TOOLCHAIN" "$("$extractor/charon" toolchain-version)"
+rustup run "$CHARON_RUST_TOOLCHAIN" rustc -V >/dev/null
+expect extraction-lean "$EXTRACTION_LEAN_VERSION" "$("$extractor/lean/bin/lean" --version | sed -n 's/^Lean (version \([^,]*\),.*/\1/p')"
+echo 'import Aeneas' | LEAN_PATH="$extractor/lib" "$extractor/lean/bin/lean" --stdin

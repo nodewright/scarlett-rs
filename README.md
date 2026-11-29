@@ -30,7 +30,7 @@ See [AGENTS.md](AGENTS.md) and the [change evidence example](docs/changes/engine
 
 ### CI toolchain image
 
-The private package `ghcr.io/epicblackwolfz/scarlett-rs-ci` is provisioned from [the Dockerfile](ci/toolchain/Dockerfile), [installer](ci/toolchain/install.sh) and existing version manifests. Only these inputs are sent to the builder. The recipe uses a digest-pinned Linux/amd64 base and checksum-verified release binaries. `task lint-container` runs pinned Hadolint and checks the base digest. `task verify` includes this check locally and in CI (native prerequisites also include ShellCheck). Product builds use exact stable Rust; Kani alone uses the dated compiler selected by its pinned distribution.
+The private package `ghcr.io/epicblackwolfz/scarlett-rs-ci` is provisioned from [the Dockerfile](ci/toolchain/Dockerfile), [installer](ci/toolchain/install.sh), [extraction toolchain recipe](ci/toolchain/install-extractor.sh) and version manifests. Only these inputs are sent to the builder. The recipe uses a digest-pinned Linux/amd64 base and checksum-verified release binaries. `task lint-container` runs pinned Hadolint and checks the base digest. `task verify` includes this check locally and in CI (native prerequisites also include ShellCheck). Product builds use exact stable Rust. Kani and Charon use their own pinned compilers only for verification; Aeneas's matching Lean libraries are isolated from the project's Lean toolchain. `task install-model-tools` provisions these dependencies on a native development machine.
 
 From a clean checkout with Git history, Go and Docker, run the same check without installing the native verification tools:
 

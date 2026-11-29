@@ -2,7 +2,7 @@ FROM docker.io/library/golang:1.27.4-trixie@sha256:430985542100b871e108ccc00e8dc
 LABEL org.opencontainers.image.source="https://github.com/EpicBlackWolfZ/Scarlett-RS"
 
 # The build command supplies only the allowlisted provisioning files.
-COPY Dockerfile install.sh versions.env go-version rust-toolchain.toml lean-toolchain /opt/recipe/
+COPY Dockerfile install.sh install-extractor.sh versions.env go-version rust-toolchain.toml lean-toolchain /opt/recipe/
 RUN useradd --create-home --uid 1001 ci && chmod 0755 /home/ci && bash /opt/recipe/install.sh system
 
 USER 1001:1001

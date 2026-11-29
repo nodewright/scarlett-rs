@@ -94,7 +94,8 @@ func TestProductChangesReuseToolchain(t *testing.T) {
 	t.Chdir(t.TempDir())
 	files := map[string]string{
 		"ci/toolchain/Dockerfile": "FROM base", "ci/toolchain/install.sh": "echo install",
-		"rust-toolchain.toml": "rust", "lean-toolchain": "lean",
+		"ci/toolchain/install-extractor.sh": "echo install extractor",
+		"rust-toolchain.toml":               "rust", "lean-toolchain": "lean",
 		"tools/quality/versions.env": "VERSION=1", "tools/quality/go.mod": "module fixture\n\ngo 1.27.4\n",
 	}
 	for path, data := range files {
