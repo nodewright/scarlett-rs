@@ -5,6 +5,14 @@ const PLAYBACK_ALT: [u8; 9] = [9, 4, 1, 1, 1, 1, 2, 0x20, 0];
 const CAPTURE_ALT: [u8; 9] = [9, 4, 2, 1, 1, 1, 2, 0x20, 0];
 const OUT: [u8; 7] = [7, 5, 1, 13, 200, 0, 1];
 const IN: [u8; 7] = [7, 5, 129, 13, 200, 0, 1];
+const GENERAL: [u8; 16] = [16, 0x24, 1, 2, 4, 1, 1, 0, 0, 0, 2, 0, 0, 0, 0, 15];
+const TYPE_I: [u8; 6] = [6, 0x24, 2, 1, 4, 24];
+
+// Give topology tests a supported format so a bad endpoint/interface is the
+// reason for rejection. Format tests below build their descriptors explicitly.
+fn with_format(interface: &[u8]) -> Vec<u8> {
+    [interface, &GENERAL, &TYPE_I].concat()
+}
 
 fn configuration(descriptors: &[&[u8]]) -> Vec<u8> {
     let mut bytes = vec![9, 2, 0, 0, 2, 1, 0, 0x80, 50];
@@ -21,8 +29,18 @@ fn accepts_the_stock_configuration_and_adjacent_descriptors_in_either_order() {
     assert_eq!(STOCK.len(), 271);
     for bytes in [
         STOCK,
-        &configuration(&[&PLAYBACK_ALT, &OUT, &CAPTURE_ALT, &IN]),
-        &configuration(&[&CAPTURE_ALT, &IN, &PLAYBACK_ALT, &OUT]),
+        &configuration(&[
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+            &IN,
+        ]),
+        &configuration(&[
+            &with_format(&CAPTURE_ALT),
+            &IN,
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+        ]),
     ] {
         assert_eq!(validate_solo_streaming_endpoints(bytes), Ok(()));
     }
@@ -45,7 +63,13 @@ fn rejects_bad_envelopes_and_checks_framing_even_after_both_endpoints() {
         &[2, 5],
         &[9, 2, 9, 0, 0, 1, 0, 128, 0],
     ] {
-        let bytes = configuration(&[&PLAYBACK_ALT, &OUT, &CAPTURE_ALT, &IN, tail]);
+        let bytes = configuration(&[
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+            &IN,
+            tail,
+        ]);
         assert_eq!(
             validate_solo_streaming_endpoints(&bytes),
             Err(ConfigurationError::Malformed),
@@ -67,7 +91,7 @@ fn requires_the_correct_interface_altsetting_class_and_direction() {
     for index in [2, 3, 4, 5, 6, 7] {
         let mut wrong = PLAYBACK_ALT;
         wrong[index] ^= 1;
-        let bytes = configuration(&[&wrong, &OUT, &CAPTURE_ALT, &IN]);
+        let bytes = configuration(&[&with_format(&wrong), &OUT, &with_format(&CAPTURE_ALT), &IN]);
         assert_eq!(
             validate_solo_streaming_endpoints(&bytes),
             Err(ConfigurationError::UnsupportedStreams),
@@ -78,22 +102,54 @@ fn requires_the_correct_interface_altsetting_class_and_direction() {
     idle[3] = 0;
     idle[4] = 0;
     // Each new interface descriptor replaces the previous scope.
-    let bytes = configuration(&[&PLAYBACK_ALT, &idle, &OUT, &CAPTURE_ALT, &IN]);
+    let bytes = configuration(&[
+        &with_format(&PLAYBACK_ALT),
+        &idle,
+        &OUT,
+        &with_format(&CAPTURE_ALT),
+        &IN,
+    ]);
     assert!(validate_solo_streaming_endpoints(&bytes).is_err());
-    let swapped = configuration(&[&PLAYBACK_ALT, &IN, &CAPTURE_ALT, &OUT]);
+    let swapped = configuration(&[
+        &with_format(&PLAYBACK_ALT),
+        &IN,
+        &with_format(&CAPTURE_ALT),
+        &OUT,
+    ]);
     assert!(validate_solo_streaming_endpoints(&swapped).is_err());
 }
 
 #[test]
 fn ignores_endpoint_shaped_payloads_and_rejects_ambiguous_streams() {
     let embedded = [&[9, 0x24][..], &OUT].concat();
-    let no_playback = configuration(&[&PLAYBACK_ALT, &embedded, &CAPTURE_ALT, &IN]);
+    let no_playback = configuration(&[
+        &with_format(&PLAYBACK_ALT),
+        &embedded,
+        &with_format(&CAPTURE_ALT),
+        &IN,
+    ]);
     assert!(validate_solo_streaming_endpoints(&no_playback).is_err());
 
     for bytes in [
-        configuration(&[&PLAYBACK_ALT, &OUT, &OUT, &CAPTURE_ALT, &IN]),
-        configuration(&[&PLAYBACK_ALT, &PLAYBACK_ALT, &OUT, &CAPTURE_ALT, &IN]),
-        configuration(&[&PLAYBACK_ALT, &OUT, &CAPTURE_ALT]),
+        configuration(&[
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+            &IN,
+        ]),
+        configuration(&[
+            &PLAYBACK_ALT,
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+            &IN,
+        ]),
+        configuration(&[
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+        ]),
     ] {
         assert!(validate_solo_streaming_endpoints(&bytes).is_err());
     }
@@ -101,7 +157,12 @@ fn ignores_endpoint_shaped_payloads_and_rejects_ambiguous_streams() {
 
 #[test]
 fn checks_the_full_16_bit_envelope_without_narrowing_the_slice_length() {
-    let mut bytes = configuration(&[&PLAYBACK_ALT, &OUT, &CAPTURE_ALT, &IN]);
+    let mut bytes = configuration(&[
+        &with_format(&PLAYBACK_ALT),
+        &OUT,
+        &with_format(&CAPTURE_ALT),
+        &IN,
+    ]);
     let padding = (usize::from(u16::MAX) - bytes.len()) / 2;
     bytes.extend([2, 0x25].repeat(padding));
     assert_eq!(bytes.len(), usize::from(u16::MAX));
@@ -114,4 +175,85 @@ fn checks_the_full_16_bit_envelope_without_narrowing_the_slice_length() {
         validate_solo_streaming_endpoints(&bytes),
         Err(ConfigurationError::Malformed)
     );
+}
+
+#[test]
+fn rejects_incompatible_format_fields_in_either_stock_altsetting() {
+    // AS_GENERAL and FORMAT_TYPE offsets in the captured 271-byte configuration.
+    for general in [163, 218] {
+        let format = general + GENERAL.len();
+        assert_eq!(&STOCK[general..general + 3], &GENERAL[..3]);
+        assert_eq!(&STOCK[format..format + 6], &TYPE_I);
+        for (offset, wrong) in [
+            (general + 5, 2), // format type
+            (general + 6, 0), // no PCM
+            (general + 6, 3), // ambiguous formats
+            (general + 7, 1),
+            (general + 8, 1),
+            (general + 9, 1),
+            (general + 10, 1), // mono
+            (format + 3, 3),
+            (format + 4, 3),
+            (format + 5, 32),
+        ] {
+            let mut bytes = STOCK.to_vec();
+            bytes[offset] = wrong;
+            assert_eq!(
+                validate_solo_streaming_endpoints(&bytes),
+                Err(ConfigurationError::UnsupportedStreams),
+                "incompatible Solo format at offset {offset}"
+            );
+        }
+    }
+}
+
+#[test]
+fn requires_one_of_each_format_declaration_in_the_same_scope() {
+    let idle = [9, 4, 1, 0, 0, 1, 2, 0x20, 0];
+    let embedded = [&[9, 0x24, 0x7f][..], &TYPE_I].concat();
+    let complete = with_format(&PLAYBACK_ALT);
+    for descriptors in [
+        &[&PLAYBACK_ALT[..], &OUT][..],
+        &[&PLAYBACK_ALT, &GENERAL, &embedded, &OUT],
+        &[&idle, &GENERAL, &PLAYBACK_ALT, &TYPE_I, &OUT],
+        &[&PLAYBACK_ALT, &GENERAL, &OUT, &idle, &TYPE_I],
+        &[&complete, &GENERAL, &OUT],
+        &[&complete, &OUT, &TYPE_I],
+    ] {
+        let bytes = configuration(&[&descriptors.concat(), &with_format(&CAPTURE_ALT), &IN]);
+        assert_eq!(
+            validate_solo_streaming_endpoints(&bytes),
+            Err(ConfigurationError::UnsupportedStreams)
+        );
+    }
+}
+
+#[test]
+fn rejects_malformed_format_descriptors_only_in_selected_streams() {
+    for malformed in [
+        &[2, 0x24][..],
+        &[3, 0x24, 1],
+        &[3, 0x24, 2],
+        &[5, 0x24, 2, 1, 4],
+    ] {
+        let bytes = configuration(&[
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+            &IN,
+            malformed,
+        ]);
+        assert_eq!(
+            validate_solo_streaming_endpoints(&bytes),
+            Err(ConfigurationError::Malformed)
+        );
+        let bytes = configuration(&[
+            malformed,
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+            &IN,
+        ]);
+        assert_eq!(validate_solo_streaming_endpoints(&bytes), Ok(()));
+    }
 }

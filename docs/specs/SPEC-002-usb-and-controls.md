@@ -14,3 +14,12 @@
 
 1. At an **already identified standard endpoint descriptor boundary**, recognize the seven-byte prefix for observed alt 1: length 7, type 5, address `0x01` or `0x81`, attributes `0x0d`, little-endian maximum 200, interval 1. Return the direction; ignore bytes after this descriptor. Reject truncated or mismatched prefixes. This is a Solo fixture contract, not a configuration-tree parser or general UAC2 claim.
 2. Given byte offset, actual `u32` length, frame stride, endpoint maximum and DMA capacity, return exactly the half-open byte range iff stride is nonzero, length is frame-aligned, fits the endpoint and the mathematical end fits the DMA buffer. An empty packet at the buffer end is valid; offset past the end is not. No wrapping or panic. Caller must supply the actual buffer capacity; ring availability and memory lifetime stay separate.
+
+### USB-01 — Solo AudioStreaming formats
+
+`validate_solo_streaming_endpoints` checks one complete configuration. Within **each** selected interface (1 or 2, alt 1), require the matching endpoint and exactly one of each UAC2 class-specific interface descriptor below, at descriptor boundaries:
+
+- `AS_GENERAL` (16 bytes): Type I, `bmFormats` = PCM alone (`0x00000001`, little-endian), two channels.
+- `FORMAT_TYPE` for Type I (6 bytes): four bytes per subslot, 24 significant bits.
+
+Do not borrow declarations from another interface or altsetting. Missing, duplicate or incompatible declarations are `UnsupportedStreams`; invalid framing or a wrong fixed descriptor length is `Malformed`. Other well-framed descriptor subtypes remain opaque. This checks the stock wire format, not terminal routing, clock sources, supported sample rates or physical channel assignments.

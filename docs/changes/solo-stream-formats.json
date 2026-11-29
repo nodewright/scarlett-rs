@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "2c532e450e3a9717b46cc1d36963e125886858f0",
+  "paths": ["crates/audio-core/src/configuration.rs", "crates/audio-core/src/configuration/proofs.rs"],
+  "package": "audio-core",
+  "suite": "configuration",
+  "test": "rejects_incompatible_format_fields_in_either_stock_altsetting",
+  "failure": "incompatible Solo format at offset 168",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "A valid endpoint alone does not establish frame geometry. Require the matching AS_GENERAL and Type I declarations independently in both selected altsettings before accepting the configuration.",
+  "proofs": ["configuration::proofs::each_step_advances_and_respects_scope", "configuration::proofs::duplex_requires_both_interface_scopes"],
+  "empirical": "The stock descriptor fixture establishes compatibility with the observed unit; negotiated rates, channel isolation and clock behavior require separate device evidence."
+}
