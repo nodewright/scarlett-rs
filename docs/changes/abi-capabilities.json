@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "104b7fd7ee8f8a7fd30f3420c2aa177ea8e63b7c",
+  "paths": ["crates/audio-proto/src/lib.rs"],
+  "package": "audio-proto",
+  "suite": "capabilities",
+  "test": "recognizes_only_the_advertised_capability",
+  "failure": "capability must depend only on its assigned bit",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-02",
+  "rationale": "Every named feature uses its published bit regardless of the transport or the presence of bits unknown to this client.",
+  "proofs": ["proofs::capability_queries_ignore_unrelated_bits"],
+  "empirical": "This queries an already-decoded mask. Which bits a device actually supports must be established during probe; no ioctl dispatch, physical control or firmware capability is inferred."
+}
