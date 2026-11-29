@@ -9,7 +9,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 | USB-01/02, part of INV-02 | Endpoint prefix, packet byte range, configuration walking, scoped endpoints and AudioStreaming PCM formats; Kani + fixture tests | See the kickoff, walker and format results below. Clock entities and rates, ring availability and safe DMA ownership remain open. |
 | USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | **Pass for the ideal model.** Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
 | ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | Blocked on wire schema, snapshot/lifetime policy and dispatch. |
-| USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings: Quint/TLA+, Verus, Loom; Miri and guest teardown | Blocked on production FSM/ring/FFI; see law domains below. |
+| USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings | Serialized host lifecycle: see [INV-01 results](#host-lifecycle--usb-04-inv-01). Ring, FFI and guest teardown remain open. |
 | USB-05; P1-01/02 | Creusot codec round trips; model and test that probes, profiles, rejected/cancelled setup never issue a persistent write | Blocked on provenance-backed commands and dispatch; device readback remains a bench test. |
 | APP-01–03, ABI-05 | Model switch/compensation and prove success implies intended mapping, absent caps have no effect, failed switches cannot report success. Replay failpoints against the real coordinator and exercise live routing. | Blocked on quiesce/retry/rollback contract and coordinator. |
 | APP-04/05 | Prove DSP range, termination and bounded indexing (Creusot/Kani); test UI rendering for both cap sets. Measure pitch accuracy, tracking delay, FPS and CPU. | Blocked on DSP and UI; physical signal and rendering metrics require measurements. |
@@ -46,6 +46,21 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 
 - `each_step_advances_and_respects_scope`: 0/635 failed, 5/5 covers. From arbitrary state and bytes (length 0–65,535, unwind 6), a successful step records a format declaration only once, with the required fields, in its own interface. In an isolated copy, replacing `24` with `_` in the accepted Type I `record_format` pattern failed **unique Type I descriptor for 24 bits in four bytes**.
 - `duplex_requires_both_interface_scopes`: 0/619 failed, 3/3 covers. On an eight-descriptor duplex tree (unwind 9), for arbitrary interface numbers/alternates, all four format subtypes, total length and every truncation, the public API accepts exactly the expected topology and declarations. Other descriptor orderings and the real 271-byte configuration are exercised by integration tests. Clock entities, negotiated sample rates and physical channel mapping remain open.
+
+### Host lifecycle — USB-04, INV-01
+
+`task lifecycle` checks the [model](../../specs/quint/driver_fsm.qnt) (blob `fa5ad1d`), [Rust transition function](../../crates/audio-core/src/lifecycle.rs) (blob `377eee7`) and [extracted Lean obligations](../../proofs/aeneas/LifecycleChecks.lean). `task kani` checks the same Rust function. `task verify` runs both. The unplug regression failed at `64a65e3` and again at `c363cd9` with the prerequisite toolchain merged. The [change record](../changes/usb-lifecycle.json) replays the latter against the candidate.
+
+| Check on x86-64 Linux | Domain and local result |
+| --- | --- |
+| Quint 0.35.0 / Rust evaluator 0.8.0 | [Replayed](../../specs/quint/tests/replay.rs) 10,000 generated ITF traces (seeds 1–10, 1,000 traces each, 24 steps per trace). The [trace reader](../../tools/quality/cmd/lifecycle-traces/main.go) extracts actions and expected states without implementing transitions. Every action calls the Rust API and compares phase, PM ownership and outstanding requests. The count is checked after replay. |
+| TLC / Apalache 0.63.0 | Same Quint transitions compiled to TLA+, one stream owner, zero or one PM reference, at most two pending requests. TLC explored 25 distinct states to depth 9; checked safety, enabled transitions, and drain completion under weak fairness of retirement, PM release and drain acknowledgement. Unplug or suspend may supersede xrun recovery. Apalache checked `inv01` through 12 steps. |
+| Kani 0.68.0 / CBMC 6.11.0 | Base case and one arbitrary event from any state satisfying the inductive invariant, **every `u16` request count**. Checked submission admission, retirement and PM release, quiescence, accounting, rejection without mutation, explicit restart and disconnect precedence. 0/296 failed; 2/2 covers reached, including retirement at 65,535. In a throwaway checkout, changing `Restored` from `Idle` to `Running` failed the resource invariant. |
+| Charon `d8d7ce8` / Aeneas `b434e6e` / Lean 4.36.0 | Regenerate `Lifecycle.apply` from the production module on every run. Proved rejection preserves the complete state, only Prepared accepts a start, a busy drain acknowledgement is rejected unchanged, and successful quiescent resume/recovery reaches Idle. Transitive axiom checks allow only `propext`, `Classical.choice`, and `Quot.sound`; the unrelated opaque debug formatter is absent from these proofs. |
+
+The [verification workflow](../../.github/workflows/verify.yml) runs the shared gate on pushes, pull requests, nightly and on release publication. An isolated mutation admitting `Submit` in `Recovering` failed Kani's exact admission check.
+
+The owner is serialized. The adapter must account once for each successful PM operation and request retirement, segregate callbacks by attachment, and acknowledge restoration only after controls are restored. These are obligations for guest integration; the host checks do not exercise Linux PM, ALSA or hardware.
 
 ## Engineering gate evidence (ENG-01–07)
 

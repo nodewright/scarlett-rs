@@ -1,0 +1,11 @@
+[package]
+name = "scarlett-lifecycle-replay"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Verification dependencies stay out of the shipped no_std crate.
+[workspace]
+
+[dev-dependencies]
+audio-core = { path = "../../crates/audio-core" }

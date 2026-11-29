@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "c363cd9df7055000920f4129408291221a92419f",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/lifecycle.rs"],
+  "package": "audio-core",
+  "suite": "lifecycle",
+  "test": "unplug_preserves_resources_until_the_last_retirement_and_power_release",
+  "failure": "unplug must retain both in-flight requests and stream power",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Check independent accounting across asynchronous drain, unplug precedence and explicit restart in the serialized host owner.",
+  "proofs": ["lifecycle::proofs::transitions_preserve_resources_and_quiescence"],
+  "empirical": "USB/PM side effects, exactly-once callback identity and serialization, successful control restoration and guest teardown remain driver integration obligations."
+}
