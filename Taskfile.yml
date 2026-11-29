@@ -5,7 +5,7 @@ vars:
 
 tasks:
   verify:
-    desc: Run the proof and test gates for the implemented kickoff slice
+    desc: Run the proof and test gates for the implemented audio core
     cmds:
       - cargo fmt --all -- --check
       - cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -21,6 +21,8 @@ tasks:
     cmds:
       - cargo kani --output-format terse --exact --harness proofs::endpoint_prefix_matches_descriptor_fields
       - cargo kani --output-format terse --exact --harness proofs::packet_range_is_exact_and_in_bounds
+      - cargo kani --output-format terse --exact --harness configuration::proofs::each_step_advances_and_respects_scope
+      - cargo kani --output-format terse --exact --harness configuration::proofs::duplex_requires_both_interface_scopes
 
   install-kani:
     desc: Install the pinned Kani verifier and its matching backend

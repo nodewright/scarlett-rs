@@ -27,9 +27,13 @@ amixer -c USB contents
 
 `lsusb -v` warned that it could not open the device; the cached configuration descriptors were visible. The separate `/proc/asound/.../stream0` report corroborates sync type, format, rate list and interval. A successfully listed ALSA control is evidence about the stock driver, not a validation of our future control codec.
 
+### Configuration fixture
+
+[`solo-0645-config.bin`](../../crates/audio-core/tests/fixtures/solo-0645-config.bin) is the stock unit’s complete 271-byte configuration read from cached sysfs `descriptors`, excluding the preceding 18-byte device descriptor. It has string **indices**, no string descriptors or serial number. SHA-256: `f69e3ba44fcc9d6b7e4d87e214e2c11d1b1205d8456cf6bed376a2e24ba35124`. The public walker test reads this same fixture offline.
+
 ### Next bench session
 
-1. Save a serial-free descriptor fixture with revision, endpoint attributes and altsettings. Use the stock driver for playback-only and duplex traces as specified in ADR-010; keep packet metadata rather than recorded audio. Establish whether playback alone opens capture.
+1. Use the stock driver for playback-only and duplex traces as specified in ADR-010; keep packet metadata rather than recorded audio. Establish whether playback alone opens capture.
 2. Measure stock physical round-trip latency and xruns on the same port and graph that the candidate will use. Patch a line output to **input 2 in line mode**, keep direct monitoring off to avoid a feedback path, and use conservative levels. Record effective settings, load, levels and the full measurement distribution. Restore prior routing and controls afterward.
 3. Inventory vendor operations using public references and observed behavior. Separate “readable”, “writable”, “persistent”, and “unknown”; leave undocumented capabilities unadvertised until verified. Skip persistent writes during discovery.
 4. Reserve the guest exclusively for the Solo when testing the new driver. Exercise disconnect, teardown and rebind there before any host trial. No physical stream, passthrough, unbind, persistent write or benchmark was part of the planning inspection.

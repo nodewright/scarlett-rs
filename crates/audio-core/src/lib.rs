@@ -3,10 +3,14 @@
 
 use core::ops::Range;
 
+mod configuration;
+pub use configuration::{ConfigurationError, validate_solo_streaming_endpoints};
+
 #[cfg(kani)]
 mod proofs;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum SoloEndpoint {
     Playback,
     Capture,

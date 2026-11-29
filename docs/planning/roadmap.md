@@ -22,7 +22,7 @@ The numbered delivery phases below are work packages inside the Scarlett-first a
 
 In parallel, the stock-driver bench session can settle the clock question; it needs no new driver. Record the trace and stock loopback baseline **before** switching device ownership.
 
-**Next:** implement a configuration-descriptor walker that tracks the active interface/altsetting and calls the checked endpoint prefix function only at a valid descriptor boundary. Start with adjacent descriptors, zero-length descriptors, a truncated tail, and a valid endpoint under the wrong interface. Prove cursor progress and that no read extends beyond the supplied configuration; connect rejected packets to drop/fault accounting once a ring or driver exists.
+**Configuration walking:** `validate_solo_streaming_endpoints` checks the whole configuration’s framing and the two stream endpoint declarations, using the 271-byte stock configuration as a regression fixture. It skips class-specific payloads. **Next:** validate the AudioStreaming format descriptors in each selected altsetting (stereo, 24 significant bits in four-byte subslots); use the same fixture and add mismatched-format cases. Clock selection still requires the stock traces. Drop/fault accounting follows when a ring or driver exists.
 
 ## Milestones and dependencies
 

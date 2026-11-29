@@ -21,7 +21,7 @@ task install-kani
 task verify
 ```
 
-`task verify` runs formatting, strict Clippy, regression tests, the standalone Lean clock model (including axiom audits), and the two named Kani harnesses on `audio-core`. It does not need USB access. CI invokes the same task. For the next contribution, extend the endpoint-prefix recognizer into a configuration-descriptor walker and extend the proof domain with it.
+`task verify` runs formatting, strict Clippy, regression tests, the standalone Lean clock model (including axiom audits), and the named Kani harnesses on `audio-core`. It checks endpoint prefixes, packet ranges and configuration walking without USB access. CI invokes the same task. The [roadmap](docs/planning/roadmap.md) tracks the remaining format and clock validation.
 
 ## Decision and specification index
 

@@ -14,13 +14,13 @@ fn endpoint_prefix_matches_descriptor_fields() {
         && bytes[3] == 13
         && u16::from_le_bytes([bytes[4], bytes[5]]) == 200
         && bytes[6] == 1;
-    assert_eq!(
-        result == Some(SoloEndpoint::Playback),
-        valid_header && bytes[2] == 1
+    kani::assert(
+        (result == Some(SoloEndpoint::Playback)) == (valid_header && bytes[2] == 1),
+        "playback matches exactly the stock OUT descriptor",
     );
-    assert_eq!(
-        result == Some(SoloEndpoint::Capture),
-        valid_header && bytes[2] == 129
+    kani::assert(
+        (result == Some(SoloEndpoint::Capture)) == (valid_header && bytes[2] == 129),
+        "capture matches exactly the stock IN descriptor",
     );
     kani::cover!(result == Some(SoloEndpoint::Playback));
     kani::cover!(result == Some(SoloEndpoint::Capture));
@@ -43,11 +43,17 @@ fn packet_range_is_exact_and_in_bounds() {
         && length.is_multiple_of(stride)
         && length <= u32::from(limit)
         && end <= capacity as u128;
-    assert_eq!(result.is_some(), valid);
+    kani::assert(
+        result.is_some() == valid,
+        "packet acceptance matches byte geometry",
+    );
     if let Some(range) = result {
-        assert_eq!(range.start, offset);
-        assert_eq!(range.end as u128, end);
-        assert!(range.start <= range.end && range.end <= capacity);
+        kani::assert(range.start == offset, "exact packet start");
+        kani::assert(range.end as u128 == end, "exact packet end without wrap");
+        kani::assert(
+            range.start <= range.end && range.end <= capacity,
+            "range fits the DMA buffer",
+        );
         kani::cover!(length > 0 && range.end == capacity);
         kani::cover!(length == 0 && offset == capacity);
     }
