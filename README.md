@@ -11,6 +11,18 @@ Phase 1 is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux U
 3. [Verification plan](docs/planning/verification.md) — SPEC-004 obligations, evidence boundaries, and bench release criteria.
 4. [ADR-010: Solo clock selection](docs/adrs/ADR-010-solo-clock-selection.md) and [Phase 1 clarifications](docs/specs/phase-1-clarifications.md) — decisions from the review. In particular, do not build playback around mandatory capture feedback.
 
+## Run the kickoff gate
+
+On x86-64 Linux, use Rustup for `rust-toolchain.toml`, Elan for `lean-toolchain`, and Task 3.54.0. From the repository root:
+
+```sh
+elan toolchain install "$(cat lean-toolchain)"
+task install-kani
+task verify
+```
+
+`task verify` runs formatting, strict Clippy, regression tests, the standalone Lean clock model (including axiom audits), and the two named Kani harnesses on `audio-core`. It does not need USB access. CI invokes the same task. For the next contribution, extend the endpoint-prefix recognizer into a configuration-descriptor walker and extend the proof domain with it.
+
 ## Decision and specification index
 
 | Decision | Affected specification |

@@ -16,11 +16,13 @@ The numbered delivery phases below are work packages inside the Scarlett-first a
 | 5. Music workflows (M4) | M2 control ABI, M3 for real audio | Deliver one CLI profile round trip, then add failure recovery, the other profiles and the GPUI/tuner. | All APP-01–05 evidence, including live input isolation and post-lock latency. |
 | 6. IronWave readiness (M5) | Stable Phase 1 ABI/client | Replay an old client against a synthetic transport with a different capability map. | ABI-05 and M5 fixture checks; PCIe implementation/latency remain unverified. |
 
-## First work item: one descriptor fixture and one checked parser
+## First work item and its successor
 
-Start in `crates/audio-core`, without loading a kernel module. Pair the [observed Solo](hardware-baseline.md) fixture with cases for a truncated descriptor, zero frame stride, a length above the endpoint limit, a partial stereo frame, and an offset beyond or crossing the DMA buffer end. Check that valid lengths yield only the requested frames, malformed packets are rejected without a slice, and unrelated packets remain processable. Exercise the production validator with ordinary tests and the bounded Kani harness for INV-02. Record the exact input domain and unwinding bounds. This finishes one vertical slice of M1, not M1 itself.
+**Completed kickoff:** `crates/audio-core` recognizes endpoint prefixes for the [observed Solo](hardware-baseline.md) and validates packet byte ranges. Regression cases include truncation, zero stride, endpoint overflow, partial frames, empty packets, exact ends and overflowing offsets. The [verification register](verification.md) records the Kani domain and bounds, and the separate Lean model result. Drop accounting and continued processing of unrelated packets belong to driver integration.
 
 In parallel, the stock-driver bench session can settle the clock question; it needs no new driver. Record the trace and stock loopback baseline **before** switching device ownership.
+
+**Next:** implement a configuration-descriptor walker that tracks the active interface/altsetting and calls the checked endpoint prefix function only at a valid descriptor boundary. Start with adjacent descriptors, zero-length descriptors, a truncated tail, and a valid endpoint under the wrong interface. Prove cursor progress and that no read extends beyond the supplied configuration; connect rejected packets to drop/fault accounting once a ring or driver exists.
 
 ## Milestones and dependencies
 

@@ -1,0 +1,48 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+use core::ops::Range;
+
+#[cfg(kani)]
+mod proofs;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SoloEndpoint {
+    Playback,
+    Capture,
+}
+
+/// Recognize a standard endpoint prefix at a known descriptor boundary in
+/// the observed Solo high-speed altsetting. Additional descriptors may follow.
+pub fn parse_solo_endpoint(descriptor: &[u8]) -> Option<SoloEndpoint> {
+    // bLength, ENDPOINT, address, synchronous isochronous data,
+    // wMaxPacketSize (little endian), bInterval.
+    let [7, 5, address, 0x0d, 200, 0, 1, ..] = descriptor else {
+        return None;
+    };
+    match address {
+        0x01 => Some(SoloEndpoint::Playback),
+        0x81 => Some(SoloEndpoint::Capture),
+        _ => None,
+    }
+}
+
+/// Validate a single packet before slicing a DMA buffer of `dma_capacity`
+/// bytes. This checks byte geometry, not ring space or ownership of the buffer.
+pub fn packet_range(
+    offset: usize,
+    actual_length: u32,
+    frame_bytes: u32,
+    endpoint_max: u16,
+    dma_capacity: usize,
+) -> Option<Range<usize>> {
+    if actual_length > u32::from(endpoint_max)
+        || frame_bytes == 0
+        || !actual_length.is_multiple_of(frame_bytes)
+    {
+        return None;
+    }
+    let length = usize::try_from(actual_length).ok()?;
+    let end = offset.checked_add(length)?;
+    (end <= dma_capacity).then_some(offset..end)
+}

@@ -1,0 +1,29 @@
+version: '3'
+
+vars:
+  KANI: 0.68.0
+
+tasks:
+  verify:
+    desc: Run the proof and test gates for the implemented kickoff slice
+    cmds:
+      - cargo fmt --all -- --check
+      - cargo clippy --workspace --all-targets --locked -- -D warnings
+      - cargo test --workspace --locked
+      - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
+      - task: kani
+
+  kani:
+    desc: Verify the named production harnesses with the pinned Kani distribution
+    preconditions:
+      - sh: cargo kani --version | grep -Fx 'Kani Rust Verifier {{.KANI}} (cargo plugin)'
+        msg: Run task install-kani to install the pinned verifier.
+    cmds:
+      - cargo kani --output-format terse --exact --harness proofs::endpoint_prefix_matches_descriptor_fields
+      - cargo kani --output-format terse --exact --harness proofs::packet_range_is_exact_and_in_bounds
+
+  install-kani:
+    desc: Install the pinned Kani verifier and its matching backend
+    cmds:
+      - cargo install --locked --version {{.KANI}} kani-verifier
+      - cargo kani setup

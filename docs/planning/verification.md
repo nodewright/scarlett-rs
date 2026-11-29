@@ -4,16 +4,28 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 
 ## Kickoff and remaining obligations
 
-| Criteria | Checked target or planned target | Status at contract approval |
+| Criteria | Checked target or planned target | Current status |
 | --- | --- | --- |
-| USB-01/02, part of INV-02 | Production endpoint prefix recognizer (arbitrary ≤256-byte slices) and checked packet byte range (arbitrary `u32` lengths and host offsets/capacities); Kani + fixture tests | Approved for kickoff. Whole configuration parsing, ring availability and safe DMA ownership remain open. |
-| USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | Approved for kickoff. Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
+| USB-01/02, part of INV-02 | Production endpoint prefix recognizer (arbitrary ≤256-byte slices) and checked packet byte range (arbitrary `u32` lengths and host offsets/capacities); Kani + fixture tests | **Pass for the two Rust functions**, see results below. Whole configuration parsing, ring availability and safe DMA ownership remain open. |
+| USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | **Pass for the ideal model.** Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
 | ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | Blocked on wire schema, snapshot/lifetime policy and dispatch. |
 | USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings: Quint/TLA+, Verus, Loom; Miri and guest teardown | Blocked on production FSM/ring/FFI; see law domains below. |
 | USB-05; P1-01/02 | Creusot codec round trips; model and test that probes, profiles, rejected/cancelled setup never issue a persistent write | Blocked on provenance-backed commands and dispatch; device readback remains a bench test. |
 | APP-01–03, ABI-05 | Model switch/compensation and prove success implies intended mapping, absent caps have no effect, failed switches cannot report success. Replay failpoints against the real coordinator and exercise live routing. | Blocked on quiesce/retry/rollback contract and coordinator. |
 | APP-04/05 | Prove DSP range, termination and bounded indexing (Creusot/Kani); test UI rendering for both cap sets. Measure pitch accuracy, tracking delay, FPS and CPU. | Blocked on DSP and UI; physical signal and rendering metrics require measurements. |
 | VER-04/05 | Model buffer/lifecycle invariants, enforce unsafe footprint, run instrumented guest and real host release suite below | Blocked on module and bench candidate. Tests and timing distributions do not prove WCET. |
+
+### Kickoff evidence — 2026-11-29, local x86-64 Linux
+
+**`task verify`: pass locally** with Rust 1.100.1 and Task 3.54.0 (formatting, strict Clippy, tests and both proof tools). `actionlint .github/workflows/verify.yml` also passed; no hosted CI run is claimed. Kani reported `caller_location` and a foreign-function construct in the compiled unit; neither produced a reachable unsupported-operation failure in these harnesses.
+
+| Target / command | Checked result and limits |
+| --- | --- |
+| `cargo test --workspace --locked` · [Solo fixture and regression cases](../../crates/audio-core/tests/solo.rs) | **Pass**, 4 tests. Before implementation, both valid-endpoint recognition and exact-boundary acceptance failed as expected (the stubs returned `None`). Malformed and exact-boundary inputs are exercised through the public functions. |
+| `task kani` · [production Rust](../../crates/audio-core/src/lib.rs) blob `d40c7109`, [harnesses](../../crates/audio-core/src/proofs.rs) blob `06bcdbd4` | **Pass**, Kani 0.68.0 / CBMC 6.11.0, bundled nightly `2026-08-21`, x86-64. `endpoint_prefix_matches_descriptor_fields`: 0/143 checks failed, 3/3 cover goals reached; arbitrary 256-byte array and every prefix length 0–256, unwind 257. `packet_range_is_exact_and_in_bounds`: 0/61 failed, 3/3 covers reached; unconstrained host-width offset/capacity, `u32` length/stride and `u16` endpoint limit, unwind 2. The oracle uses a wider mathematical end. No production functions stubbed. These are checks of the library, not of a future DMA caller. |
+| `lean -DwarningAsError=true proofs/lean4/ClockBounds.lean` · [model](../../proofs/lean4/ClockBounds.lean) blob `388c886f` | **Pass**, Lean 4.34.0. `cumulative_error` and `packets_telescope` hold for every natural rate and microframe count; `packet_bounds` covers the six specified rates, eight-byte frames and a 200-byte limit. No jitter, missed service or device feedback in the model. Transitive axiom audits are checked in the file: only Lean's `propext`, `Quot.sound`, and (for the first two declarations in source order) `Classical.choice`; no `sorryAx` or user axioms. |
+
+**Negative controls:** in an isolated copy, changing the capture address `0x81 → 0x82` and rejecting exact buffer ends (`<=` → `<`) each caused its respective Kani harness to fail. Adding one to the ideal cumulative count caused Lean to reject the error bound and the packet-sum base case. No altered sources enter the gate.
 
 ## Laws and what counts as a result
 
