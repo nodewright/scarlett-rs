@@ -16,8 +16,8 @@ tasks:
       - task: docs
       - cargo test --workspace --all-features --frozen
       - task: coverage
-      - task: policy
       - task: kani
+      - task: policy
       - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
       - git ls-files -co --exclude-standard -z -- 'proofs/lean4/*.lean' ':!proofs/lean4/ClockBounds.lean' | xargs -0 -r -n1 lean -DwarningAsError=true
 
@@ -29,22 +29,13 @@ tasks:
   versions:
     desc: Refuse tool versions outside the pinned verification environment
     cmds:
-      - test "$(task --version)" = "$TASK_VERSION"
-      - test "$(go env GOVERSION)" = "go$(awk '/^go /{print $2}' tools/quality/go.mod)"
-      - test "$(target/quality-tools/bin/cargo-llvm-cov llvm-cov --version)" = "cargo-llvm-cov $LLVM_COV_VERSION"
-      - test "$(target/quality-tools/bin/cargo-audit audit --version)" = "cargo-audit-audit $AUDIT_VERSION"
-      - test "$(target/quality-tools/bin/lychee --version)" = "lychee $LYCHEE_VERSION"
-      - test "$(target/quality-tools/bin/zizmor --version)" = "zizmor $ZIZMOR_VERSION"
-      - target/quality-tools/bin/actionlint -version | grep -Fx "v$ACTIONLINT_VERSION"
-      - cargo kani --version | grep -Fx "Kani Rust Verifier $KANI_VERSION (cargo plugin)"
-      - lean --version | grep -F "version $(sed 's|.*:v||' lean-toolchain),"
-      - rustc --version | grep -F "rustc $(sed -n 's/channel = \"\(.*\)\"/\1/p' rust-toolchain.toml) "
+      - bash tools/quality/versions.sh
 
   security:
     desc: Refresh RustSec advisories and audit the locked product dependency graph
     cmds:
-      - target/quality-tools/bin/cargo-audit audit --deny warnings --file Cargo.lock
-      - target/quality-tools/bin/zizmor --offline --pedantic --no-progress --config .github/zizmor.yml .github/workflows
+      - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file Cargo.lock'
+      - '"${QUALITY_BIN:-target/quality-tools/bin}/zizmor" --offline --pedantic --no-progress --config .github/zizmor.yml .github/workflows'
 
   lint:
     cmds:
@@ -53,26 +44,34 @@ tasks:
       - cargo clippy --workspace --all-features --lib --bins --frozen -- -D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic
       - test -z "$(gofmt -l tools/quality)"
       - go -C tools/quality vet ./...
-      - target/quality-tools/bin/actionlint
+      - '"${QUALITY_BIN:-target/quality-tools/bin}/actionlint"'
+      - task: lint-container
+      - shellcheck ci/toolchain/install.sh ci/verify-image.sh tools/quality/versions.sh
+
+  lint-container:
+    desc: Check the pinned toolchain recipe before publication and during verification
+    cmds:
+      - '"${QUALITY_BIN:-target/quality-tools/bin}/hadolint" --failure-threshold info ci/toolchain/Dockerfile'
+      - grep -Ex 'FROM [^ ]+@sha256:[[:xdigit:]]{64}' ci/toolchain/Dockerfile
+      - test "$(grep -ic '^from ' ci/toolchain/Dockerfile)" = 1
 
   docs:
     env:
       RUSTDOCFLAGS: '-D warnings -D missing_docs'
     cmds:
       - cargo doc --workspace --all-features --no-deps --frozen
-      - git ls-files -co --exclude-standard -z -- '*.md' | xargs -0 -r target/quality-tools/bin/lychee --offline --include-fragments --no-progress
+      - git ls-files -co --exclude-standard -z -- '*.md' | xargs -0 -r "${QUALITY_BIN:-target/quality-tools/bin}/lychee" --offline --include-fragments --no-progress
 
   coverage:
     desc: Enforce 95% production Rust line coverage with ordinary integration tests
     cmds:
       - mkdir -p target/quality
-      - env CARGO_ENCODED_RUSTFLAGS=-Clink-dead-code target/quality-tools/bin/cargo-llvm-cov llvm-cov --workspace --all-features --locked --test '*' --no-cfg-coverage --fail-under-lines 95 --json --summary-only --output-path target/quality/coverage.json
+      - env CARGO_ENCODED_RUSTFLAGS=-Clink-dead-code "${QUALITY_BIN:-target/quality-tools/bin}/cargo-llvm-cov" llvm-cov --workspace --all-features --locked --test '*' --no-cfg-coverage --fail-under-lines 95 --json --summary-only --output-path target/quality/coverage.json
       - go -C tools/quality test -count=1 -run '^TestProductionCoverage$' -v
 
   policy:
     desc: Replay Git/test evidence, validate records and compare two frozen release builds
     cmds:
-      - cargo kani --workspace --all-features list -Z unstable-options --format json
       - go -C tools/quality test -count=1 -timeout=20m -v ./...
 
   kani:
@@ -81,7 +80,13 @@ tasks:
       - sh: cargo kani --version | grep -Fx "Kani Rust Verifier $KANI_VERSION (cargo plugin)"
         msg: Run task install-kani to install the pinned verifier.
     cmds:
-      - cargo kani --workspace --all-features --output-format terse
+      - mkdir -p target/quality
+      - |
+        set -eo pipefail
+        report=$(mktemp target/quality/kani-run.XXXXXX)
+        trap 'rm -f "$report"' EXIT
+        cargo kani --workspace --all-features --output-format terse | tee "$report"
+        mv "$report" target/quality/kani-run.txt
 
   install-kani:
     desc: Install the pinned Kani verifier and its matching backend
@@ -97,3 +102,9 @@ tasks:
       - cargo install --locked --root target/quality-tools --version "$LYCHEE_VERSION" lychee
       - cargo install --locked --root target/quality-tools --version "$ZIZMOR_VERSION" zizmor
       - GOBIN="$PWD/target/quality-tools/bin" go install "github.com/rhysd/actionlint/cmd/actionlint@v$ACTIONLINT_VERSION"
+      - |
+        archive=$(mktemp)
+        trap 'rm -f "$archive"' EXIT
+        curl --fail --silent --show-error --location --proto '=https' "https://github.com/hadolint/hadolint/releases/download/v$HADOLINT_VERSION/hadolint-linux-x86_64" -o "$archive"
+        echo "$HADOLINT_LINUX_SHA256  $archive" | sha256sum --check
+        install -m755 "$archive" target/quality-tools/bin/hadolint

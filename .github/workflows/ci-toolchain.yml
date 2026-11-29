@@ -1,0 +1,50 @@
+name: Publish CI toolchain
+on:
+  workflow_call:
+    outputs:
+      image:
+        description: Validated private GHCR digest
+        value: ${{ jobs.publish.outputs.image }}
+permissions: {}
+jobs:
+  publish:
+    name: Publish trusted main toolchain
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'EpicBlackWolfZ/Scarlett-RS'
+    concurrency:
+      group: scarlett-toolchain-publisher
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write # Publish only the linked private toolchain on trusted main.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve or publish private package
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$RUNNER_TEMP/publisher-auth"
+          trap 'rm -f "$DOCKER_CONFIG/config.json"' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          url="$GITHUB_API_URL/users/EpicBlackWolfZ/packages/container/scarlett-rs-ci"
+          metadata="$RUNNER_TEMP/package.json"
+          status=$(curl --silent --show-error --output "$metadata" --write-out '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "$url")
+          private_linked() {
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.visibility == "private" and .repository.full_name == $repo' "$metadata" >/dev/null
+          }
+          case "$status" in
+            200) private_linked; mode=publish ;;
+            404) mode=seed ;; # GHCR creates a new package private on first publish
+            *) echo "Package metadata lookup failed: HTTP $status" >&2; exit 1 ;;
+          esac
+          image=$(env -u GH_TOKEN GO111MODULE=off GOTOOLCHAIN=local go run ./tools/quality/cmd/ci-image/main.go "$mode")
+          curl --fail --silent --show-error --retry 3 -H "Authorization: Bearer $GH_TOKEN" "$url" -o "$metadata"
+          private_linked
+          echo "image=$image" >> "$GITHUB_OUTPUT"

@@ -28,6 +28,23 @@ task verify
 
 See [AGENTS.md](AGENTS.md) and the [change evidence example](docs/changes/engineering-gates.json) before changing behavior. CI compares the actual PR merge base or previous push to the candidate. Locally, the default compares uncommitted work to `HEAD`, or a clean `HEAD` to its parent. For a multi-commit change use `QUALITY_BASE=<full-merge-base-sha> task verify`. In a hosted repository require the `verify` job and review on the protected branch; the workflow alone cannot set server-side merge permissions.
 
+### CI toolchain image
+
+The private package `ghcr.io/epicblackwolfz/scarlett-rs-ci` is provisioned from [the Dockerfile](ci/toolchain/Dockerfile), [installer](ci/toolchain/install.sh) and existing version manifests. Only these inputs are sent to the builder. The recipe uses a digest-pinned Linux/amd64 base and checksum-verified release binaries. `task lint-container` runs pinned Hadolint and checks the base digest. `task verify` includes this check locally and in CI (native prerequisites also include ShellCheck). Product builds use exact stable Rust; Kani alone uses the dated compiler selected by its pinned distribution.
+
+From a clean checkout with Git history, Go and Docker, run the same check without installing the native verification tools:
+
+```sh
+image=$(go -C tools/quality run ./cmd/ci-image local)
+go -C tools/quality run ./cmd/ci-image verify "$image"
+```
+
+`local` builds and checks an unpublished image. For a private registry hit, authenticate Docker to the package and use `select` instead. `key` prints the fingerprint without contacting the registry. For rootless Podman, export `CONTAINER_ENGINE=podman`. The process runs as the invoking non-root UID; only the checkout is mounted. Supply `QUALITY_BASE` as for native verification. Product outputs under `target/` are writable; use a clean checkout when comparing environments.
+
+**Rollout:** with the repository Actions variable `SCARLETT_CI_IMAGE` unset, `verify` still runs natively. Branch qualification builds locally; a trusted `main` push serializes publication and two fresh runners qualify the published digest. Compare native and image setup, including publisher time on `main`, and check the complete gate before setting the variable to `enabled`. In image-first mode the `verify` job runs inside the validated image. Set it to `native` to bypass the publisher and qualification entirely on subsequent runs. Only the publisher receives package-write permission. Keep the package private and linked to this repository; workflows use the built-in token.
+
+To update a tool, change its version manifest, corresponding installer checksum (or base digest) and run native plus container qualification. A verified missing manifest or rejected image permits one build; an authorization or registry outage stops the image job. Product tests and advisories are evaluated on every run.
+
 ## Decision and specification index
 
 | Decision | Affected specification |

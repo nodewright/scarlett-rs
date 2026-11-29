@@ -83,17 +83,16 @@ func records(t *testing.T, dir string) map[string]bool {
 
 func proofInventory(t *testing.T, dir string) map[string]bool {
 	t.Helper()
-	var list struct {
-		Standard map[string][]string `json:"standard-harnesses"`
-		Contract map[string][]string `json:"contract-harnesses"`
-	}
-	decode(t, filepath.Join(dir, "kani-list.json"), &list)
+	report := string(read(t, filepath.Join(dir, "target/quality/kani-run.txt")))
 	found := make(map[string]bool)
-	for _, group := range []map[string][]string{list.Standard, list.Contract} {
-		for _, names := range group {
-			for _, name := range names {
-				found[name] = true
-			}
+	var current string
+	for line := range strings.SplitSeq(report, "\n") {
+		if name, ok := strings.CutPrefix(line, "Checking harness "); ok {
+			current = strings.TrimSuffix(name, "...")
+		}
+		if line == "VERIFICATION:- SUCCESSFUL" && current != "" {
+			found[current] = true
+			current = ""
 		}
 	}
 	required := strings.Fields(string(read(t, filepath.Join(dir, "tools/quality/required-kani.txt"))))
