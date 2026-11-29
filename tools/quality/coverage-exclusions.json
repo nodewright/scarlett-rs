@@ -1,0 +1,4 @@
+{
+  "crates/audio-core/src/proofs.rs": "Kani-only harness module, gated by cfg(kani) in lib.rs.",
+  "crates/audio-core/src/configuration/proofs.rs": "Kani-only harness module, gated by cfg(kani) in configuration.rs."
+}

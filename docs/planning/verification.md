@@ -38,6 +38,20 @@ The [walker](../../crates/audio-core/src/configuration.rs) accepts exactly one c
 - **Public entry point:** `configuration::proofs::duplex_requires_both_interface_scopes` checks both accepted and rejected results for a four-descriptor duplex tree with arbitrary `wTotalLength`, every truncation length, and symbolic interface numbers/altsettings (unwind 6). This full-loop harness has a fixed tree shape; the single-step harness above is independent of tree shape. Both [harnesses](../../crates/audio-core/src/configuration/proofs.rs) run in `task verify`, Kani 0.68.0 / CBMC 6.11.0, without stubs.
 - **Negative controls:** accepting any playback alternate setting failed the public-API proof; advancing one extra byte failed the suffix-length check; accepting a duplicate endpoint failed `one endpoint per declared stream`. The review also replaced formatted assertions in the kickoff harnesses with named Kani assertions: changing the expected capture address now reports `capture matches exactly the stock IN descriptor` at the harness line.
 
+## Engineering gate evidence (ENG-01–07)
+
+`task verify` is the local/CI entry point. The first local qualification used x86-64 Linux, Rust 1.100.1, Lean 4.34.0 and the [pinned gate tools](../../tools/quality/versions.env).
+
+| Gate | Observed evidence |
+| --- | --- |
+| TDD, decisions and proof registration | The [lint-only change](../changes/engineering-gates.json) replayed its exact integration test successfully at `f94b9b9` and on the candidate. An isolated behavior change with the same test source failed its named assertion at red (Cargo exit 101) and passed at green. Omitting the record or requiring a nonexistent Kani harness failed the gate. Compile failure and zero test selection are negative cases in the replay checker. |
+| Coverage and lint | Nine ordinary integration tests covered **77/77 production lines**. The instrumented build retains dead code. Removing the configuration suite in an isolated copy failed the threshold; an unreported production source failed the file-inventory check. Pedantic Clippy detected missing `#[must_use]` and error documentation before correction. |
+| Documentation and workflow security | An intentionally broken Markdown link and a tag in place of an action SHA were both rejected. On the candidate, local Markdown links/fragments, strict rustdoc, actionlint and pedantic zizmor checks passed. |
+| Reproducible build | Two frozen release builds from different source and output directories produced `libaudio_core.rlib` SHA-256 `a7aca1f9c0b516aa4c673a9639197c54696c34e4a30d636fe342899e2cbc3996`. Deliberately embedding the checkout’s absolute directory made comparison fail. |
+| Dependency security | The product lockfile passed RustSec audit against advisory DB revision `ea5dfbd1213db9152043a034f2838f9cbf7a2585`. A separate control lockfile containing `time 0.1.43` failed for `RUSTSEC-2020-0071`. Advisory checks refresh on each gate run. |
+
+The repository has no configured remote at qualification time. These are local results; making CI a mandatory hosted merge check requires the branch rule described in the [README](../../README.md#build-and-verify).
+
 ## Laws and what counts as a result
 
 | Source law | Target and checks | Evidence boundary |

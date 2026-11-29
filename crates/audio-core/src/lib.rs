@@ -1,5 +1,6 @@
 #![no_std]
 #![forbid(unsafe_code)]
+//! Allocation-free validation of Scarlett Solo USB endpoint and packet geometry.
 
 use core::ops::Range;
 
@@ -9,15 +10,19 @@ pub use configuration::{ConfigurationError, validate_solo_streaming_endpoints};
 #[cfg(kani)]
 mod proofs;
 
+/// Streaming direction of a recognized Solo endpoint.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum SoloEndpoint {
+    /// Isochronous OUT endpoint.
     Playback,
+    /// Isochronous IN endpoint.
     Capture,
 }
 
 /// Recognize a standard endpoint prefix at a known descriptor boundary in
 /// the observed Solo high-speed altsetting. Additional descriptors may follow.
+#[must_use]
 pub fn parse_solo_endpoint(descriptor: &[u8]) -> Option<SoloEndpoint> {
     // bLength, ENDPOINT, address, synchronous isochronous data,
     // wMaxPacketSize (little endian), bInterval.
@@ -33,6 +38,7 @@ pub fn parse_solo_endpoint(descriptor: &[u8]) -> Option<SoloEndpoint> {
 
 /// Validate a single packet before slicing a DMA buffer of `dma_capacity`
 /// bytes. This checks byte geometry, not ring space or ownership of the buffer.
+#[must_use]
 pub fn packet_range(
     offset: usize,
     actual_length: u32,

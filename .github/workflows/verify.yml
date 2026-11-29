@@ -1,21 +1,42 @@
-name: Verify kickoff contracts
+name: Engineering acceptance
 on: [push, pull_request]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 
 jobs:
   verify:
+    name: verify
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      QUALITY_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Install Task and the Lean toolchain manager
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: tools/quality/go.mod
+          cache: false
+      - name: Bootstrap pinned Task and Lean
         run: |
-          go install github.com/go-task/task/v3/cmd/task@v3.54.0
+          source tools/quality/versions.env
+          go install "github.com/go-task/task/v3/cmd/task@v${TASK_VERSION}"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-          sudo apt-get update
-          sudo apt-get install -y elan
-          elan toolchain install "$(cat lean-toolchain)"
+          archive="$RUNNER_TEMP/elan.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' \
+            "https://github.com/leanprover/elan/releases/download/v${ELAN_VERSION}/elan-x86_64-unknown-linux-gnu.tar.gz" -o "$archive"
+          echo "$ELAN_LINUX_SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" elan-init
+          "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: task install-tools
       - run: task install-kani
       - run: task verify

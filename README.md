@@ -11,17 +11,22 @@ Phase 1 is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux U
 3. [Verification plan](docs/planning/verification.md) — SPEC-004 obligations, evidence boundaries, and bench release criteria.
 4. [ADR-010: Solo clock selection](docs/adrs/ADR-010-solo-clock-selection.md) and [Phase 1 clarifications](docs/specs/phase-1-clarifications.md) — decisions from the review. In particular, do not build playback around mandatory capture feedback.
 
-## Run the kickoff gate
+## Build and verify
 
-On x86-64 Linux, use Rustup for `rust-toolchain.toml`, Elan for `lean-toolchain`, and Task 3.54.0. From the repository root:
+On x86-64 Linux, use Rustup for `rust-toolchain.toml`, Elan for `lean-toolchain`, the Go version in `tools/quality/go.mod`, and Task 3.54.0. Additional tool pins are in `tools/quality/versions.env`. From the repository root:
 
 ```sh
 elan toolchain install "$(cat lean-toolchain)"
+task install-tools
 task install-kani
 task verify
 ```
 
-`task verify` runs formatting, strict Clippy, regression tests, the standalone Lean clock model (including axiom audits), and the named Kani harnesses on `audio-core`. It checks endpoint prefixes, packet ranges and configuration walking without USB access. CI invokes the same task. The [roadmap](docs/planning/roadmap.md) tracks the remaining format and clock validation.
+`task verify` is the CI entry point. It audits `Cargo.lock` against fresh RustSec advisories, checks workflow security, lints Rust/Go/workflows, builds rustdoc, checks Markdown links/fragments, runs ordinary tests, enforces **≥95% production Rust line coverage**, replays change evidence, compares release artifacts and runs Kani and Lean. The coverage report is `target/quality/coverage.json`; the four existing Kani harnesses are mandatory and new harnesses are discovered automatically. No USB access is needed.
+
+`task build` produces the release library using the pinned compiler, canonical source path, disabled incremental compilation and frozen dependency resolution. For a fresh machine, first run `cargo fetch --locked`. Verification compares SHA-256 for each distributable workspace artifact from two fresh output directories and different checkout paths. This checks the pinned Linux target/toolchain; it does not claim identical binaries across different system linkers or host environments. Advisory data is refreshed separately from the product build.
+
+See [AGENTS.md](AGENTS.md) and the [change evidence example](docs/changes/engineering-gates.json) before changing behavior. CI compares the actual PR merge base or previous push to the candidate. Locally, the default compares uncommitted work to `HEAD`, or a clean `HEAD` to its parent. For a multi-commit change use `QUALITY_BASE=<full-merge-base-sha> task verify`. In a hosted repository require the `verify` job and review on the protected branch; the workflow alone cannot set server-side merge permissions.
 
 ## Decision and specification index
 

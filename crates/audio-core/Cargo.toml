@@ -4,5 +4,5 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-[lints.rust]
-unexpected_cfgs = { level = "deny", check-cfg = ['cfg(kani)'] }
+[lints]
+workspace = true

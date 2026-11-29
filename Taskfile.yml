@@ -1,31 +1,99 @@
 version: '3'
 
-vars:
-  KANI: 0.68.0
+dotenv: ['tools/quality/versions.env']
+
+env:
+  GOTOOLCHAIN: local
 
 tasks:
   verify:
-    desc: Run the proof and test gates for the implemented audio core
+    desc: Run the same engineering acceptance gate used by CI
+    cmds:
+      - task: versions
+      - task: security
+      - cargo fetch --locked
+      - task: lint
+      - task: docs
+      - cargo test --workspace --all-features --frozen
+      - task: coverage
+      - task: policy
+      - task: kani
+      - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
+      - git ls-files -co --exclude-standard -z -- 'proofs/lean4/*.lean' ':!proofs/lean4/ClockBounds.lean' | xargs -0 -r -n1 lean -DwarningAsError=true
+
+  build:
+    desc: Build pinned Linux release artifacts with frozen resolution and canonical source paths
+    cmds:
+      - env "CARGO_ENCODED_RUSTFLAGS=--remap-path-prefix=$PWD=/src/scarlett-rs" SOURCE_DATE_EPOCH=0 CARGO_INCREMENTAL=0 cargo build --workspace --all-features --release --frozen --message-format={{.FORMAT | default "human" | shellQuote}}
+
+  versions:
+    desc: Refuse tool versions outside the pinned verification environment
+    cmds:
+      - test "$(task --version)" = "$TASK_VERSION"
+      - test "$(go env GOVERSION)" = "go$(awk '/^go /{print $2}' tools/quality/go.mod)"
+      - test "$(target/quality-tools/bin/cargo-llvm-cov llvm-cov --version)" = "cargo-llvm-cov $LLVM_COV_VERSION"
+      - test "$(target/quality-tools/bin/cargo-audit audit --version)" = "cargo-audit-audit $AUDIT_VERSION"
+      - test "$(target/quality-tools/bin/lychee --version)" = "lychee $LYCHEE_VERSION"
+      - test "$(target/quality-tools/bin/zizmor --version)" = "zizmor $ZIZMOR_VERSION"
+      - target/quality-tools/bin/actionlint -version | grep -Fx "v$ACTIONLINT_VERSION"
+      - cargo kani --version | grep -Fx "Kani Rust Verifier $KANI_VERSION (cargo plugin)"
+      - lean --version | grep -F "version $(sed 's|.*:v||' lean-toolchain),"
+      - rustc --version | grep -F "rustc $(sed -n 's/channel = \"\(.*\)\"/\1/p' rust-toolchain.toml) "
+
+  security:
+    desc: Refresh RustSec advisories and audit the locked product dependency graph
+    cmds:
+      - target/quality-tools/bin/cargo-audit audit --deny warnings --file Cargo.lock
+      - target/quality-tools/bin/zizmor --offline --pedantic --no-progress --config .github/zizmor.yml .github/workflows
+
+  lint:
     cmds:
       - cargo fmt --all -- --check
-      - cargo clippy --workspace --all-targets --locked -- -D warnings
-      - cargo test --workspace --locked
-      - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
-      - task: kani
+      - cargo clippy --workspace --all-features --all-targets --frozen -- -D warnings -D clippy::pedantic -D clippy::todo -D clippy::unimplemented -D clippy::dbg_macro
+      - cargo clippy --workspace --all-features --lib --bins --frozen -- -D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic
+      - test -z "$(gofmt -l tools/quality)"
+      - go -C tools/quality vet ./...
+      - target/quality-tools/bin/actionlint
+
+  docs:
+    env:
+      RUSTDOCFLAGS: '-D warnings -D missing_docs'
+    cmds:
+      - cargo doc --workspace --all-features --no-deps --frozen
+      - git ls-files -co --exclude-standard -z -- '*.md' | xargs -0 -r target/quality-tools/bin/lychee --offline --include-fragments --no-progress
+
+  coverage:
+    desc: Enforce 95% production Rust line coverage with ordinary integration tests
+    cmds:
+      - mkdir -p target/quality
+      - env CARGO_ENCODED_RUSTFLAGS=-Clink-dead-code target/quality-tools/bin/cargo-llvm-cov llvm-cov --workspace --all-features --locked --test '*' --no-cfg-coverage --fail-under-lines 95 --json --summary-only --output-path target/quality/coverage.json
+      - go -C tools/quality test -count=1 -run '^TestProductionCoverage$' -v
+
+  policy:
+    desc: Replay Git/test evidence, validate records and compare two frozen release builds
+    cmds:
+      - cargo kani --workspace --all-features list -Z unstable-options --format json
+      - go -C tools/quality test -count=1 -timeout=20m -v ./...
 
   kani:
-    desc: Verify the named production harnesses with the pinned Kani distribution
+    desc: Verify all discovered production harnesses with the pinned Kani distribution
     preconditions:
-      - sh: cargo kani --version | grep -Fx 'Kani Rust Verifier {{.KANI}} (cargo plugin)'
+      - sh: cargo kani --version | grep -Fx "Kani Rust Verifier $KANI_VERSION (cargo plugin)"
         msg: Run task install-kani to install the pinned verifier.
     cmds:
-      - cargo kani --output-format terse --exact --harness proofs::endpoint_prefix_matches_descriptor_fields
-      - cargo kani --output-format terse --exact --harness proofs::packet_range_is_exact_and_in_bounds
-      - cargo kani --output-format terse --exact --harness configuration::proofs::each_step_advances_and_respects_scope
-      - cargo kani --output-format terse --exact --harness configuration::proofs::duplex_requires_both_interface_scopes
+      - cargo kani --workspace --all-features --output-format terse
 
   install-kani:
     desc: Install the pinned Kani verifier and its matching backend
     cmds:
-      - cargo install --locked --version {{.KANI}} kani-verifier
+      - cargo install --locked --version "$KANI_VERSION" kani-verifier
       - cargo kani setup
+
+  install-tools:
+    desc: Install pinned gate tools (except Kani) into the ignored target directory
+    cmds:
+      - cargo install --locked --root target/quality-tools --version "$LLVM_COV_VERSION" cargo-llvm-cov
+      - cargo install --locked --root target/quality-tools --version "$AUDIT_VERSION" cargo-audit
+      - cargo install --locked --root target/quality-tools --version "$LYCHEE_VERSION" lychee
+      - cargo install --locked --root target/quality-tools --version "$ZIZMOR_VERSION" zizmor
+      - GOBIN="$PWD/target/quality-tools/bin" go install "github.com/rhysd/actionlint/cmd/actionlint@v$ACTIONLINT_VERSION"

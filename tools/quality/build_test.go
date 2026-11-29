@@ -1,0 +1,169 @@
+package quality
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Cargo lists the actual release artifacts, including executables whose names
+// have no extension. Hash only distributable workspace outputs, not .d files,
+// host build scripts, third-party packages or intermediate metadata.
+func TestReproducibleRelease(t *testing.T) {
+	dir := root(t)
+	build := func(source string) map[string][sha256.Size]byte {
+		t.Helper()
+		var meta struct {
+			Packages []struct{ ID, Name, Version string }
+		}
+		if err := json.Unmarshal([]byte(output(t, source, "cargo", "metadata", "--frozen", "--no-deps", "--format-version", "1")), &meta); err != nil {
+			t.Fatal(err)
+		}
+		packages := make(map[string]string)
+		for _, pkg := range meta.Packages {
+			packages[pkg.ID] = pkg.Name + "@" + pkg.Version
+		}
+		t.Setenv("CARGO_TARGET_DIR", t.TempDir())
+		out := output(t, source, "task", "--silent", "build", "FORMAT=json")
+		files := make(map[string][sha256.Size]byte)
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			var item struct {
+				Reason     string
+				Package    string `json:"package_id"`
+				Target     struct{ Kind []string }
+				Filenames  []string
+				Executable string
+			}
+			if err := json.Unmarshal([]byte(line), &item); err != nil {
+				t.Fatal(err)
+			}
+			pkg, owned := packages[item.Package]
+			if item.Reason != "compiler-artifact" || !owned || slices.Contains(item.Target.Kind, "custom-build") {
+				continue
+			}
+			for _, file := range item.Filenames {
+				if file != item.Executable && !slices.Contains([]string{".rlib", ".so", ".a"}, filepath.Ext(file)) {
+					continue
+				}
+				files[pkg+"/"+filepath.Base(file)] = sha256.Sum256(read(t, file))
+			}
+		}
+		if len(files) == 0 {
+			t.Fatal("no distributable workspace release artifacts")
+		}
+		return files
+	}
+	first, second := build(dir), build(copyCandidate(t, dir))
+	if !maps.Equal(first, second) {
+		t.Fatal("release artifact names or SHA-256 differ between clean builds")
+	}
+	for file, digest := range first {
+		t.Logf("matching release SHA-256: %x  %s", digest, file)
+	}
+}
+
+// Include staged, unstaged and new source files, not .git, ignored build
+// products or machine-local credentials. Preserve execute bits and symlinks.
+func copyCandidate(t *testing.T, dir string) string {
+	t.Helper()
+	var list strings.Builder
+	for _, path := range strings.Split(output(t, dir, "git", "ls-files", "-coz", "--exclude-standard"), "\x00") {
+		if path == "" {
+			continue
+		}
+		_, err := os.Lstat(filepath.Join(dir, path))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		list.WriteString(path)
+		list.WriteByte(0)
+	}
+	temp := t.TempDir()
+	paths := filepath.Join(temp, "paths")
+	if err := os.WriteFile(paths, []byte(list.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(temp, "candidate.tar")
+	output(t, dir, "tar", "-cf", archive, "--no-recursion", "--null", "--verbatim-files-from", "-T", paths)
+	checkout := t.TempDir()
+	output(t, dir, "tar", "-xf", archive, "-C", checkout)
+	return checkout
+}
+
+func TestProductionCoverage(t *testing.T) {
+	var report struct {
+		Data []struct {
+			Totals struct {
+				Lines struct{ Count, Covered int64 }
+			}
+			Files []struct{ Filename string }
+		}
+	}
+	dir := root(t)
+	decode(t, filepath.Join(dir, "target/quality/coverage.json"), &report)
+	if len(report.Data) != 1 {
+		t.Fatal("missing or ambiguous LLVM coverage summary")
+	}
+	data := report.Data[0]
+	var excluded map[string]string
+	decode(t, filepath.Join(dir, "tools/quality/coverage-exclusions.json"), &excluded)
+	measured := make(map[string]bool)
+	for _, f := range data.Files {
+		path, err := filepath.Rel(dir, f.Filename)
+		if err != nil || !filepath.IsLocal(path) || !isProduct(path) || excluded[path] != "" {
+			t.Fatalf("non-product file in coverage denominator: %s", f.Filename)
+		}
+		measured[path] = true
+	}
+	// A package with no integration target may disappear from LLVM's totals.
+	// Missing production files must not silently turn into 100% coverage.
+	for _, path := range strings.Split(output(t, dir, "git", "ls-files", "-coz", "--exclude-standard", "--", "*.rs"), "\x00") {
+		if _, err := os.Stat(filepath.Join(dir, path)); os.IsNotExist(err) {
+			continue // unstaged deletion
+		}
+		if isProduct(path) && !measured[path] && strings.TrimSpace(excluded[path]) == "" {
+			t.Fatalf("product source missing from coverage report: %s", path)
+		}
+	}
+	lines := data.Totals.Lines
+	if len(data.Files) == 0 || lines.Count <= 0 || lines.Covered*100 < lines.Count*95 {
+		t.Fatalf("production coverage %d/%d lines; require at least 95%%", lines.Covered, lines.Count)
+	}
+	t.Logf("production coverage: %d/%d lines (%.2f%%)", lines.Covered, lines.Count, 100*float64(lines.Covered)/float64(lines.Count))
+}
+
+func TestNoUnknownEvidenceFields(t *testing.T) {
+	dir := root(t)
+	files, err := filepath.Glob(filepath.Join(dir, "docs/changes/*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		f, err := os.Open(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := json.NewDecoder(f)
+		d.DisallowUnknownFields()
+		var c change
+		err = d.Decode(&c)
+		if err == nil && d.Decode(new(any)) != io.EOF {
+			t.Errorf("%s: trailing data", file)
+		}
+		if err != nil {
+			t.Errorf("%s: %v", file, err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

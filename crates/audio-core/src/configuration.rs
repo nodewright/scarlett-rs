@@ -7,13 +7,20 @@ mod proofs;
 /// A malformed descriptor stream or a configuration without the expected Solo endpoints.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ConfigurationError {
+    /// The descriptor stream is truncated or structurally invalid.
     Malformed,
+    /// The configuration lacks an unambiguous pair of supported streaming endpoints.
     UnsupportedStreams,
 }
 
 /// Check the endpoint topology of one complete high-speed Solo configuration.
 /// Device identity, negotiated speed, UAC2 formats and clock entities are
 /// separate checks. Class-specific descriptor payloads are skipped by length.
+///
+/// # Errors
+///
+/// Returns [`ConfigurationError::Malformed`] for invalid framing and
+/// [`ConfigurationError::UnsupportedStreams`] for missing or mismatched streams.
 pub fn validate_solo_streaming_endpoints(configuration: &[u8]) -> Result<(), ConfigurationError> {
     let [9, 2, low, high, _, _, _, _, _, body @ ..] = configuration else {
         return Err(Malformed);

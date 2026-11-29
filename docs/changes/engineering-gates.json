@@ -1,0 +1,13 @@
+{
+  "kind": "characterization",
+  "red": "f94b9b971f33b29880663f20271cca4e064484a7",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/configuration.rs"],
+  "package": "audio-core",
+  "suite": "configuration",
+  "test": "accepts_the_stock_configuration_and_adjacent_descriptors_in_either_order",
+  "adr": "docs/adrs/ADR-011-engineering-gates.md",
+  "spec": "docs/specs/SPEC-005-engineering-gates.md",
+  "criterion": "ENG-04",
+  "rationale": "Public documentation and must-use annotations satisfy strict linting; the validated Solo configuration and packet geometry do not change.",
+  "proofs": ["configuration::proofs::each_step_advances_and_respects_scope", "configuration::proofs::duplex_requires_both_interface_scopes", "proofs::endpoint_prefix_matches_descriptor_fields", "proofs::packet_range_is_exact_and_in_bounds"]
+}
