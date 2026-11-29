@@ -32,7 +32,9 @@ func TestImageSelection(t *testing.T) {
 	}{
 		{"hit", "select", "", "", ref, 0, 0},
 		{"registry denied", "publish", "denied", "", "", 0, 0},
-		{"PR miss", "select", "manifest unknown", "", id, 1, 0},
+		{"verification miss", "select", "manifest unknown", "", "", 0, 0},
+		{"verification mismatch", "select", "", "initial", "", 0, 0},
+		{"publisher miss", "publish", "manifest unknown", "", ref, 1, 1},
 		{"wrong installed tool", "publish", "", "initial", ref, 1, 1},
 		{"bad replacement", "publish", "", "always", "", 1, 0},
 	} {
