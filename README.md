@@ -40,6 +40,7 @@ See [AGENTS.md](AGENTS.md) and the [change evidence example](docs/changes/engine
 | [ADR-007: ALSA and PipeWire](docs/adrs/ADR-007-alsa-pipewire.md), [ADR-008: Desktop and CLI](docs/adrs/ADR-008-desktop-and-cli.md) | [SPEC-003: Studio workflows](docs/specs/SPEC-003-studio-workflows.md) |
 | [ADR-009: Guest-first qualification](docs/adrs/ADR-009-guest-first.md) | SPEC-004 |
 | [ADR-011: Engineering gates](docs/adrs/ADR-011-engineering-gates.md) | [SPEC-005: Engineering acceptance](docs/specs/SPEC-005-engineering-gates.md) · [Contributor instructions](AGENTS.md) |
+| [ADR-012: Private CI toolchain](docs/adrs/ADR-012-ci-toolchain-image.md) | SPEC-005 ENG-08–11 |
 
 ## Original plans
 
