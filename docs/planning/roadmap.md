@@ -22,7 +22,7 @@ The numbered delivery phases below are work packages inside the Scarlett-first a
 
 In parallel, the stock-driver bench session can settle the clock question; it needs no new driver. Record the trace and stock loopback baseline **before** switching device ownership.
 
-**Configuration walking:** `validate_solo_streaming_endpoints` checks the whole configuration’s framing and the two stream endpoint declarations, using the 271-byte stock configuration as a regression fixture. It skips class-specific payloads. **Next:** validate the AudioStreaming format descriptors in each selected altsetting (stereo, 24 significant bits in four-byte subslots); use the same fixture and add mismatched-format cases. Clock selection still requires the stock traces. Drop/fault accounting follows when a ring or driver exists.
+**Configuration walking:** `validate_solo_streaming_endpoints` checks the whole configuration’s framing and requires the matching endpoint and stereo PCM format in each selected altsetting. The [USB-01 format checks](../specs/SPEC-002-usb-and-controls.md#usb-01--solo-audiostreaming-formats) use the 271-byte stock fixture and mismatched declarations for both directions. **Next host-side M1 item:** establish the lifecycle model and replay its transitions against Rust (INV-01). The independent bench item remains the stock-driver clock trace; format descriptors do not settle pacing.
 
 ## Milestones and dependencies
 
