@@ -46,7 +46,7 @@ tasks:
       - go -C tools/quality vet ./...
       - '"${QUALITY_BIN:-target/quality-tools/bin}/actionlint"'
       - task: lint-container
-      - shellcheck ci/toolchain/install.sh ci/verify-image.sh tools/quality/versions.sh
+      - shellcheck ci/toolchain/*.sh ci/verify-image.sh tools/quality/versions.sh
 
   lint-container:
     desc: Check the pinned toolchain recipe before publication and during verification
@@ -97,6 +97,7 @@ tasks:
   install-tools:
     desc: Install pinned gate tools (except Kani) into the ignored target directory
     cmds:
+      - task: install-model-tools
       - cargo install --locked --root target/quality-tools --version "$LLVM_COV_VERSION" cargo-llvm-cov
       - cargo install --locked --root target/quality-tools --version "$AUDIT_VERSION" cargo-audit
       - cargo install --locked --root target/quality-tools --version "$LYCHEE_VERSION" lychee
@@ -108,3 +109,8 @@ tasks:
         curl --fail --silent --show-error --location --proto '=https' "https://github.com/hadolint/hadolint/releases/download/v$HADOLINT_VERSION/hadolint-linux-x86_64" -o "$archive"
         echo "$HADOLINT_LINUX_SHA256  $archive" | sha256sum --check
         install -m755 "$archive" target/quality-tools/bin/hadolint
+
+  install-model-tools:
+    desc: Install the pinned Quint evaluator, TLC/Apalache and model-checker JRE for native verification
+    cmds:
+      - QUALITY_BIN="$PWD/target/quality-tools/bin" bash ci/toolchain/install.sh models

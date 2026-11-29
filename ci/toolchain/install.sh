@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd /opt/recipe
+recipe=$(dirname "$(realpath "$0")")
+if [[ $1 == models ]]; then
+    cd tools/quality # standalone native install; QUALITY_BIN is absolute
+else
+    cd /opt/recipe
+fi
 # shellcheck disable=SC1091
 source versions.env
 temp=$(mktemp -d)
@@ -20,6 +25,25 @@ if [[ $1 == system ]]; then
     dpkg -i "$temp/download"
     exit
 fi
+
+install_models() {
+    local models="$QUALITY_BIN/models"
+    local evaluator="$models/quint/rust-evaluator-v$QUINT_EVALUATOR_VERSION"
+    local apalache="$models/quint/apalache-dist-$APALACHE_VERSION/apalache"
+    mkdir -p "$evaluator" "$apalache" "$models/jre"
+    fetch "https://github.com/quint-co/quint/releases/download/v$QUINT_VERSION/quint-linux-amd64" 97168714b661bda7383383f1104e1482d2fc5bda245ac8f49d292c17464c0b39
+    install -m755 "$temp/download" "$QUALITY_BIN/quint"
+    fetch "https://github.com/quint-co/quint/releases/download/evaluator/v$QUINT_EVALUATOR_VERSION/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz" 774020b648a887f511d040fd564a8223c62a996b80f8dc50ea24d8630235be51
+    tar -xf "$temp/download" -C "$evaluator" quint_evaluator
+    fetch "https://github.com/apalache-mc/apalache/releases/download/v$APALACHE_VERSION/apalache-$APALACHE_VERSION.tgz" a756e96af249bf33cd7629667a49472cb26ac8227c48583da139b414834d59df
+    tar -xf "$temp/download" -C "$apalache" --strip-components=1
+    fetch "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-$MODEL_JRE_VERSION/OpenJDK21U-jre_x64_linux_hotspot_${MODEL_JRE_VERSION/+/_}.tar.gz" 18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0
+    tar -xf "$temp/download" -C "$models/jre" --strip-components=1
+    # shellcheck source=/dev/null
+    source "$recipe/install-extractor.sh"
+    install_extractor
+}
+if [[ $1 == models ]]; then install_models; exit; fi
 
 mkdir -p "$QUALITY_BIN" "$HOME/lean"
 test "$(go env GOVERSION)" = "go$(cat go-version)"
@@ -54,3 +78,4 @@ rustup show active-toolchain # materialize the components from rust-toolchain.to
 CARGO_HOME="$temp/cargo" cargo install --locked --root "$HOME/.cargo" --version "=$KANI_VERSION" kani-verifier
 fetch "$release/model-checking/kani/releases/download/kani-$KANI_VERSION/kani-$KANI_VERSION-x86_64-unknown-linux-gnu.tar.gz" 32e2b484d73ede0bbf64a2cf0879c4259422497d8aec4ee67d448de9ae7843d3
 cargo kani setup --use-local-bundle "$temp/download"
+install_models
