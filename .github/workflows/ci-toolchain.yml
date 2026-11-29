@@ -36,15 +36,25 @@ jobs:
           url="$GITHUB_API_URL/users/EpicBlackWolfZ/packages/container/scarlett-rs-ci"
           metadata="$RUNNER_TEMP/package.json"
           status=$(curl --silent --show-error --output "$metadata" --write-out '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "$url")
-          private_linked() {
-            jq -e --arg repo "$GITHUB_REPOSITORY" '.visibility == "private" and .repository.full_name == $repo' "$metadata" >/dev/null
+          check_package() {
+            jq '{name, visibility, html_url, repository: .repository.full_name}' "$metadata"
+            # GHCR's package response can omit repository. Check the OCI source
+            # on the actual image as well; never accept a public or foreign package.
+            jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .name == "scarlett-rs-ci" and .visibility == "private" and
+              (.owner.login | ascii_downcase) == ($repo | split("/")[0] | ascii_downcase) and
+              (.repository == null or (.repository.full_name | ascii_downcase) == ($repo | ascii_downcase))
+            ' "$metadata" >/dev/null
           }
           case "$status" in
-            200) private_linked; mode=publish ;;
+            200) check_package; mode=publish ;;
             404) mode=seed ;; # GHCR creates a new package private on first publish
             *) echo "Package metadata lookup failed: HTTP $status" >&2; exit 1 ;;
           esac
           image=$(env -u GH_TOKEN GO111MODULE=off GOTOOLCHAIN=local go run ./tools/quality/cmd/ci-image/main.go "$mode")
           curl --fail --silent --show-error --retry 3 -H "Authorization: Bearer $GH_TOKEN" "$url" -o "$metadata"
-          private_linked
+          check_package
+          source_url=$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.source"}}')
+          test "${source_url,,}" = "${GITHUB_SERVER_URL,,}/${GITHUB_REPOSITORY,,}"
+          echo "Private CI toolchain: $image" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "image=$image" >> "$GITHUB_OUTPUT"
