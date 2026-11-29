@@ -6,6 +6,7 @@ use core::ops::Range;
 
 mod configuration;
 pub use configuration::{ConfigurationError, validate_solo_streaming_endpoints};
+pub mod lifecycle;
 
 #[cfg(kani)]
 mod proofs;
