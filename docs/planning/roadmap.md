@@ -2,6 +2,20 @@
 
 **Deliverable:** a daily-usable Phase 1 stack for the existing Solo; M5 demonstrates an extensibility boundary. Designing the IronWave PCB, analog front end, PCIe transport and firmware is a later project. Keep the [imported workspace layout](../../README.md#original-plans); create each directory when it has a buildable or checkable artifact.
 
+## Phases and first handoffs
+
+The numbered delivery phases below are work packages inside the Scarlett-first architecture. Only the last prepares the IronWave interface; it does not start the board build.
+
+| Delivery phase | Depends on | Start with | Exit / blocker |
+| --- | --- | --- | --- |
+| 0. Contracts and arithmetic | Accepted baseline and bench descriptor limits | Split records; model `floor(n × rate / 8000)` over natural numbers. | Check the cumulative error and packet bounds in Lean. No clock selection without stock traces. |
+| 1. First production proof (part of M1) | USB-01/02 and the observed altsetting | Pin the workspace and implement the endpoint prefix and byte-range validator. | Regression tests and Kani pass on production functions. Configuration walking, ring availability and DMA lifetime remain open. |
+| 2. Complete M1 | Phases 0–1; bench trace before finalizing pacing | Extend from the prefix to full configuration/altsetting validation; establish the model-to-Rust lifecycle replay. Work through ABI, ring, codec and pacing proofs in the register. | M1 gates below, including concurrency; unresolved ABI or ownership choices block their components. |
+| 3. Guest controls (M2) | M1 and a pinned instrumented guest | Establish probe/unwind and a read-only `GET_INFO` round trip before a reversible write. | Prove dispatch, validate guest teardown and reclaim the Solo with the stock driver. |
+| 4. Streaming (M3) | M2 and ADR-010 trace review | Playback alone and capture alone before first duplex run. | Guest and physical qualification tracked separately; no host trial before the guest gate. |
+| 5. Music workflows (M4) | M2 control ABI, M3 for real audio | Deliver one CLI profile round trip, then add failure recovery, the other profiles and the GPUI/tuner. | All APP-01–05 evidence, including live input isolation and post-lock latency. |
+| 6. IronWave readiness (M5) | Stable Phase 1 ABI/client | Replay an old client against a synthetic transport with a different capability map. | ABI-05 and M5 fixture checks; PCIe implementation/latency remain unverified. |
+
 ## First work item: one descriptor fixture and one checked parser
 
 Start in `crates/audio-core`, without loading a kernel module. Pair the [observed Solo](hardware-baseline.md) fixture with cases for a truncated descriptor, zero frame stride, a length above the endpoint limit, a partial stereo frame, and an offset beyond or crossing the DMA buffer end. Check that valid lengths yield only the requested frames, malformed packets are rejected without a slice, and unrelated packets remain processable. Exercise the production validator with ordinary tests and the bounded Kani harness for INV-02. Record the exact input domain and unwinding bounds. This finishes one vertical slice of M1, not M1 itself.

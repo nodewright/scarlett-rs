@@ -1,6 +1,19 @@
 # Verification and release evidence
 
-**Status:** planned. The read-only [bench inventory](hardware-baseline.md) is the only device evidence so far. There is no production source to prove yet. SPEC-004 and ADR-005 define required proof tools and cadence; this page maps those obligations to work products.
+The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-004](../specs/SPEC-004-verification-and-release.md) and [ADR-005](../adrs/ADR-005-verification-tiers.md) define required tools and cadence. Each row below remains open unless a checked result is listed for that exact target.
+
+## Kickoff and remaining obligations
+
+| Criteria | Checked target or planned target | Status at contract approval |
+| --- | --- | --- |
+| USB-01/02, part of INV-02 | Production endpoint prefix recognizer (arbitrary ≤256-byte slices) and checked packet byte range (arbitrary `u32` lengths and host offsets/capacities); Kani + fixture tests | Approved for kickoff. Whole configuration parsing, ring availability and safe DMA ownership remain open. |
+| USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | Approved for kickoff. Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
+| ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | Blocked on wire schema, snapshot/lifetime policy and dispatch. |
+| USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings: Quint/TLA+, Verus, Loom; Miri and guest teardown | Blocked on production FSM/ring/FFI; see law domains below. |
+| USB-05; P1-01/02 | Creusot codec round trips; model and test that probes, profiles, rejected/cancelled setup never issue a persistent write | Blocked on provenance-backed commands and dispatch; device readback remains a bench test. |
+| APP-01–03, ABI-05 | Model switch/compensation and prove success implies intended mapping, absent caps have no effect, failed switches cannot report success. Replay failpoints against the real coordinator and exercise live routing. | Blocked on quiesce/retry/rollback contract and coordinator. |
+| APP-04/05 | Prove DSP range, termination and bounded indexing (Creusot/Kani); test UI rendering for both cap sets. Measure pitch accuracy, tracking delay, FPS and CPU. | Blocked on DSP and UI; physical signal and rendering metrics require measurements. |
+| VER-04/05 | Model buffer/lifecycle invariants, enforce unsafe footprint, run instrumented guest and real host release suite below | Blocked on module and bench candidate. Tests and timing distributions do not prove WCET. |
 
 ## Laws and what counts as a result
 

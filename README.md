@@ -2,7 +2,7 @@
 
 Phase 1 is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux USB/ALSA driver, `scarlettctl`, and a native GPUI control surface with a guitar tuner. Phase 2 is IronWave, a custom PCIe audio interface. The shared control ABI, capability-driven tools, and audio core are the bridge between them.
 
-**Status (2026-11-29):** planning baseline. The Solo has been identified on the target workstation using the stock driver. There is no project driver, proof result, or measured round-trip latency yet.
+**Status:** Phase 1 kickoff. The Solo has been identified using the stock driver. See the [obligation register](docs/planning/verification.md) for exact proof coverage. The kernel driver and physical latency qualification are pending.
 
 ## Start here
 
@@ -10,6 +10,18 @@ Phase 1 is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux U
 2. [Hardware baseline](docs/planning/hardware-baseline.md) — what this Solo actually reports, how to reproduce the observations, and which measurements are still needed.
 3. [Verification plan](docs/planning/verification.md) — SPEC-004 obligations, evidence boundaries, and bench release criteria.
 4. [ADR-010: Solo clock selection](docs/adrs/ADR-010-solo-clock-selection.md) and [Phase 1 clarifications](docs/specs/phase-1-clarifications.md) — decisions from the review. In particular, do not build playback around mandatory capture feedback.
+
+## Decision and specification index
+
+| Decision | Affected specification |
+| --- | --- |
+| [ADR-001: Two-phase stack](docs/adrs/ADR-001-two-phase-stack.md) | [SPEC-001: Control ABI and telemetry](docs/specs/SPEC-001-control-telemetry-abi.md) |
+| [ADR-002: Kernel FFI](docs/adrs/ADR-002-kernel-ffi.md), [ADR-003: Stock firmware](docs/adrs/ADR-003-stock-firmware.md) | [SPEC-002: Solo USB and controls](docs/specs/SPEC-002-usb-and-controls.md) |
+| [ADR-004: Control and telemetry ABI](docs/adrs/ADR-004-control-telemetry-abi.md) | SPEC-001 |
+| [ADR-005: Verification tiers](docs/adrs/ADR-005-verification-tiers.md) | [SPEC-004: Verification and release](docs/specs/SPEC-004-verification-and-release.md) |
+| [ADR-006: USB packing and pacing](docs/adrs/ADR-006-usb-packing-and-pacing.md), amended by [ADR-010: Clock selection](docs/adrs/ADR-010-solo-clock-selection.md) | SPEC-002 |
+| [ADR-007: ALSA and PipeWire](docs/adrs/ADR-007-alsa-pipewire.md), [ADR-008: Desktop and CLI](docs/adrs/ADR-008-desktop-and-cli.md) | [SPEC-003: Studio workflows](docs/specs/SPEC-003-studio-workflows.md) |
+| [ADR-009: Guest-first qualification](docs/adrs/ADR-009-guest-first.md) | SPEC-004 |
 
 ## Original plans
 
