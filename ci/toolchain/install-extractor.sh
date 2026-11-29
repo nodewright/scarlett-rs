@@ -34,4 +34,6 @@ install_extractor() (
     install -m755 "$temp/$lean/bin/lean" "$extraction/lean/bin"
     tar -C "$temp/$lean/lib" --exclude='*.a' -cf - lean |
         tar -C "$extraction/lean/lib" -xf -
+    # Upstream .olean files can be mode 0600; verify runs as the caller's UID.
+    chmod -R a+rX "$extraction"
 )

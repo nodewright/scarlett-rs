@@ -41,4 +41,4 @@ expect charon '0.1.329 (d8d7ce8db0d39b017f79d139ecf838134e22c14e)' "$("$extracto
 expect charon-rust "$CHARON_RUST_TOOLCHAIN" "$("$extractor/charon" toolchain-version)"
 rustup run "$CHARON_RUST_TOOLCHAIN" rustc -V >/dev/null
 expect extraction-lean "$EXTRACTION_LEAN_VERSION" "$("$extractor/lean/bin/lean" --version | sed -n 's/^Lean (version \([^,]*\),.*/\1/p')"
-test -f "$extractor/lib/Aeneas.olean"
+echo 'import Aeneas' | LEAN_PATH="$extractor/lib" "$extractor/lean/bin/lean" --stdin
