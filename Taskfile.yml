@@ -46,7 +46,7 @@ tasks:
       - go -C tools/quality vet ./...
       - '"${QUALITY_BIN:-target/quality-tools/bin}/actionlint"'
       - task: lint-container
-      - shellcheck ci/toolchain/*.sh ci/verify-image.sh tools/quality/versions.sh
+      - shellcheck ci/toolchain/*.sh ci/*.sh tools/quality/versions.sh
 
   lint-container:
     desc: Check the pinned toolchain recipe before publication and during verification
