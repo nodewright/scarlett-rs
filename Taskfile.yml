@@ -145,7 +145,7 @@ tasks:
         mkdir -p target/quality
         report=$(mktemp target/quality/ring-verus.XXXXXX)
         trap 'rm -f "$report"' EXIT
-        "$tools/verus-x86-linux/verus" --edition=2024 --crate-type=lib --no-cheating --output-json crates/audio-core/src/ring.rs > "$report"
+        "$tools/verus-x86-linux/verus" --edition=2024 --crate-type=lib --no-cheating --output-json proofs/verus/ring_pair.rs > "$report"
         mv "$report" target/quality/ring-verus.json
       - go -C tools/quality test -count=1 -run '^TestRingProof$' -v
 
