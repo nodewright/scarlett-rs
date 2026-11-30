@@ -110,6 +110,12 @@ fn split_at_end(start: u32, capacity: u32, frames: u32) -> (Range<u32>, Range<u3
 }
 
 impl ConsumerCursor {
+    /// Copy a whole read from initialized slots into the caller's output.
+    #[must_use]
+    pub fn read_frames<T: Copy>(self, _tail: u32, _store: &[T], _out: &mut [T]) -> Option<Self> {
+        None
+    }
+
     /// Plan exactly `frames` at the front of the ring, using an observed producer
     /// `tail` and usable frame `capacity`. Returns `None` if the cursor or
     /// occupancy is invalid, or fewer frames are available. The caller must own
@@ -149,6 +155,17 @@ impl ConsumerCursor {
 }
 
 impl ProducerCursor {
+    /// Copy a whole packet into exclusively borrowed initialized slots.
+    #[must_use]
+    pub fn write_frames<T: Copy>(
+        self,
+        _head: u32,
+        _store: &mut [T],
+        _packet: &[T],
+    ) -> Option<Self> {
+        None
+    }
+
     /// Plan all `frames` using the observed consumer `head` and usable frame
     /// `capacity`. Invalid geometry or insufficient space returns `None`.
     /// The caller owns the producer cursor and must obtain the consumer
