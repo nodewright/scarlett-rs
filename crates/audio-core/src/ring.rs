@@ -207,6 +207,79 @@ impl ProducerCursor {
 mod proofs {
     use super::{ConsumerCursor, ProducerCursor};
 
+    // Independent oracle: a coherent producer is `used` physical frames ahead
+    // of the consumer. Widen the sum before subtracting the capacity at wrap.
+    fn slot_ahead(start: u32, used: u32, capacity: u32) -> u64 {
+        let end = u64::from(start) + u64::from(used);
+        if end >= u64::from(capacity) {
+            end - u64::from(capacity)
+        } else {
+            end
+        }
+    }
+
+    #[kani::proof]
+    fn same_snapshot_keeps_reads_and_writes_disjoint() {
+        let capacity: u32 = kani::any();
+        let used: u32 = kani::any();
+        let head = ConsumerCursor {
+            sequence: kani::any(),
+            slot: kani::any(),
+        };
+        kani::assume(head.slot < capacity && used <= capacity);
+        let tail = ProducerCursor {
+            sequence: head.sequence.wrapping_add(used),
+            slot: u32::try_from(slot_ahead(head.slot, used, capacity)).unwrap(),
+        };
+        let reads: u32 = kani::any();
+        let writes: u32 = kani::any();
+        let read = head.plan_read(tail.sequence, capacity, reads);
+        let write = tail.plan_write(head.sequence, capacity, writes);
+        kani::assert(
+            read.is_some() == (reads <= used),
+            "admit exactly the available prefix",
+        );
+        kani::assert(
+            write.is_some() == (writes <= capacity - used),
+            "admit exactly within free space",
+        );
+        if let (Some(read), Some(write)) = (&read, &write) {
+            let slot: u32 = kani::any();
+            let reading = read.first.contains(&slot) || read.second.contains(&slot);
+            let writing = write.first.contains(&slot) || write.second.contains(&slot);
+            kani::assert(
+                !(reading && writing),
+                "a slot cannot be in both accepted plans",
+            );
+            kani::cover!(
+                reads > 0 && writes > 0 && read.second.end > 0 && tail.sequence < head.sequence
+            );
+            kani::cover!(
+                reads > 0
+                    && writes > 0
+                    && write.second.end > 0
+                    && write.next.sequence < tail.sequence
+            );
+        }
+        let next_head = read.map_or(head, |plan| plan.next);
+        let next_tail = write.map_or(tail, |plan| plan.next);
+        let remaining = if reads <= used { used - reads } else { used };
+        let occupied = if writes <= capacity - used {
+            remaining + writes
+        } else {
+            remaining
+        };
+        kani::assert(
+            next_tail.sequence.wrapping_sub(next_head.sequence) == occupied,
+            "exact paired occupancy",
+        );
+        kani::assert(
+            u64::from(next_tail.slot) == slot_ahead(next_head.slot, occupied, capacity),
+            "paired physical slots stay aligned",
+        );
+        kani::cover!(capacity == u32::MAX && used == capacity && reads == capacity && writes == 0);
+    }
+
     #[kani::proof]
     fn exact_read_visits_each_requested_frame_in_order() {
         let consumer = ConsumerCursor {

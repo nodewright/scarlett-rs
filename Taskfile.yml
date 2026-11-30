@@ -135,7 +135,7 @@ tasks:
         test -s "$root/decode_solo_clock_rate.coma"
 
   ring:
-    desc: Check the production ring read and write ranges for arbitrary counters and capacities
+    desc: Check ring range planning, paired cursor alignment and disjoint snapshot transfers
     cmds:
       - |
         set -eu
