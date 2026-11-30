@@ -58,7 +58,7 @@ Request:       00 00 80 00 08 00 34 12 00 00 00 00 00 00 00 00 09 00 00 00 01 00
 Reply, Air on: 00 00 80 00 01 00 34 12 00 00 00 00 00 00 00 00 01
 ```
 
-For an ordinary read, check command, sequence, declared and transferred sizes, zero error and reserved word before interpreting the byte. [Upstream's response check][response] describes a sequence-1/response-0 initialization quirk; the example does not exercise it. These bytes give an independent Rust codec a known-answer test. Codec proofs, physical readback and licensing review of any implementation remain open.
+For an ordinary read, check command, sequence, declared and transferred sizes, zero error and reserved word before interpreting the byte. [Upstream's response check][response] calls request sequence 1 / reply sequence 0 an initialization quirk, but the condition tests the numbers, not the command or initialization phase. The fixture uses an exact match; it supplies no evidence for tolerating a stale response after a sequence wrap. Codec proofs, physical readback and licensing review of any implementation remain open.
 
 [mixer]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c
 [id]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2474
