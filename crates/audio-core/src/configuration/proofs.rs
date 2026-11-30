@@ -79,7 +79,7 @@ fn each_step_advances_and_respects_scope() {
     let type_i = scoped_cs && consumed >= 3 && input[2] == 2;
     if general {
         kani::assert(
-            !old.general
+            old.terminal_link.is_none()
                 && consumed == 16
                 && input[5] == 1
                 && u32::from_le_bytes([input[6], input[7], input[8], input[9]]) == 1
@@ -94,7 +94,13 @@ fn each_step_advances_and_respects_scope() {
         );
     }
     kani::assert(
-        new.general == (old.general || general) && new.type_i == (old.type_i || type_i),
+        new.terminal_link
+            == (if general {
+                Some(input[3])
+            } else {
+                old.terminal_link
+            })
+            && new.type_i == (old.type_i || type_i),
         "only the matching descriptor in this interface supplies its format",
     );
     kani::cover!(input.len() == usize::from(u16::MAX) && consumed == 255);

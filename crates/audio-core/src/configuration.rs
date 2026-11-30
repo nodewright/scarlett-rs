@@ -1,6 +1,9 @@
 use super::{SoloEndpoint, parse_solo_endpoint};
 use ConfigurationError::{Malformed, UnsupportedStreams};
 
+mod clock;
+pub use clock::{SoloStreamClock, solo_configuration_clock};
+
 #[cfg(kani)]
 mod proofs;
 
@@ -22,22 +25,34 @@ pub enum ConfigurationError {
 /// Returns [`ConfigurationError::Malformed`] for invalid framing and
 /// [`ConfigurationError::UnsupportedStreams`] for missing, duplicate or incompatible declarations.
 pub fn validate_solo_streaming_endpoints(configuration: &[u8]) -> Result<(), ConfigurationError> {
+    let mut remaining = configuration_body(configuration)?;
+    let mut streams = Streams::default();
+    while !remaining.is_empty() {
+        remaining = streams.consume(remaining)?;
+    }
+    if streams.complete() {
+        Ok(())
+    } else {
+        Err(UnsupportedStreams)
+    }
+}
+
+fn configuration_body(configuration: &[u8]) -> Result<&[u8], ConfigurationError> {
     let [9, 2, low, high, _, _, _, _, _, body @ ..] = configuration else {
         return Err(Malformed);
     };
     if usize::from(u16::from_le_bytes([*low, *high])) != configuration.len() {
         return Err(Malformed);
     }
-    let mut streams = Streams::default();
-    let mut remaining = body;
-    while !remaining.is_empty() {
-        remaining = streams.consume(remaining)?;
+    Ok(body)
+}
+
+fn split_descriptor(remaining: &[u8]) -> Result<(&[u8], &[u8]), ConfigurationError> {
+    let &length = remaining.first().ok_or(Malformed)?;
+    if length < 2 {
+        return Err(Malformed);
     }
-    if streams.playback.complete() && streams.capture.complete() {
-        Ok(())
-    } else {
-        Err(UnsupportedStreams)
-    }
+    remaining.split_at_checked(length.into()).ok_or(Malformed)
 }
 
 #[derive(Clone, Copy, Default, Eq, PartialEq)]
@@ -53,29 +68,29 @@ enum Status {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 struct Stream {
     endpoint: Status,
-    general: bool,
+    terminal_link: Option<u8>,
     type_i: bool,
 }
 
 impl Stream {
     fn complete(self) -> bool {
-        self.endpoint == Status::Found && self.general && self.type_i
+        self.endpoint == Status::Found && self.terminal_link.is_some() && self.type_i
     }
 
     fn record_format(&mut self, descriptor: &[u8]) -> Result<(), ConfigurationError> {
-        let seen = match descriptor {
+        match descriptor {
             // AS_GENERAL: Type I, bmFormats = PCM alone (little endian), stereo.
-            [16, 0x24, 1, _, _, 1, 1, 0, 0, 0, 2, _, _, _, _, _] => &mut self.general,
-            [6, 0x24, 2, 1, 4, 24] => &mut self.type_i,
+            [16, 0x24, 1, link, _, 1, 1, 0, 0, 0, 2, _, _, _, _, _]
+                if self.terminal_link.is_none() =>
+            {
+                self.terminal_link = Some(*link);
+            }
+            [6, 0x24, 2, 1, 4, 24] if !self.type_i => self.type_i = true,
             [16, 0x24, 1, ..] | [6, 0x24, 2, 1, ..] => return Err(UnsupportedStreams),
             [_, 0x24, 2, ty, ..] if *ty != 1 => return Err(UnsupportedStreams),
             [_, 0x24] | [_, 0x24, 1 | 2, ..] => return Err(Malformed),
-            _ => return Ok(()), // unrelated AudioStreaming subtype
-        };
-        if *seen {
-            return Err(UnsupportedStreams);
+            _ => {} // unrelated AudioStreaming subtype
         }
-        *seen = true;
         Ok(())
     }
 }
@@ -89,6 +104,10 @@ struct Streams {
 }
 
 impl Streams {
+    fn complete(self) -> bool {
+        self.playback.complete() && self.capture.complete()
+    }
+
     fn stream_mut(&mut self, direction: SoloEndpoint) -> &mut Stream {
         match direction {
             SoloEndpoint::Playback => &mut self.playback,
@@ -98,11 +117,12 @@ impl Streams {
 
     /// Consume exactly one length-delimited descriptor, or abort the scan.
     fn consume<'a>(&mut self, remaining: &'a [u8]) -> Result<&'a [u8], ConfigurationError> {
-        let &length = remaining.first().ok_or(Malformed)?;
-        if length < 2 {
-            return Err(Malformed);
-        }
-        let (descriptor, tail) = remaining.split_at_checked(length.into()).ok_or(Malformed)?;
+        let (descriptor, tail) = split_descriptor(remaining)?;
+        self.record(descriptor)?;
+        Ok(tail)
+    }
+
+    fn record(&mut self, descriptor: &[u8]) -> Result<(), ConfigurationError> {
         match descriptor {
             [9, 4, number, alt, count, class, subclass, protocol, _] => {
                 self.active = match (number, alt) {
@@ -142,6 +162,6 @@ impl Streams {
             }
             _ => {}
         }
-        Ok(tail)
+        Ok(())
     }
 }
