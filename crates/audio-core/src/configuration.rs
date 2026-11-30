@@ -3,6 +3,8 @@ use ConfigurationError::{Malformed, UnsupportedStreams};
 
 mod clock;
 pub use clock::{SoloStreamClock, solo_configuration_clock};
+mod vendor;
+pub use vendor::solo_vendor_interface;
 
 #[cfg(kani)]
 mod proofs;
