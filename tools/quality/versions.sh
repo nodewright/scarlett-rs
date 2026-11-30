@@ -65,3 +65,23 @@ d38a79cf984592785eda41ec888d94ca107ac1f13058740238041e28c8472e51  cvc4
 b265759b80da81b51df0eac26f6289630860617ed7cdce86f93352e4ce84e59f  cvc5
 SOLVERS
 )
+
+# Check in scratch: publisher validation mounts its checkout read-only. Compile
+# an obligation so a version string cannot mask a missing driver, vstd or Z3.
+(
+    cd "$scratch"
+    verus="$models/verus/verus-x86-linux"
+    export RUSTUP_HOME="$models/verus/rustup" RUSTUP_TOOLCHAIN="$VERUS_RUST_TOOLCHAIN" RUSTUP_AUTO_INSTALL=0
+    export VERUS_Z3_PATH="$verus/z3"
+    # rustup can create an empty home even with auto-install disabled.
+    test -x "$RUSTUP_HOME/toolchains/$VERUS_RUST_TOOLCHAIN-x86_64-unknown-linux-gnu/bin/rustc" || { echo 'Missing private Verus compiler' >&2; exit 1; }
+    expect verus-rust "$VERUS_RUST_TOOLCHAIN" "$(rustup run "$VERUS_RUST_TOOLCHAIN" rustc -vV | sed -n 's/^release: //p')"
+    expect verus "$VERUS_VERSION" "$("$verus/verus" --version | awk '$1 == "Version:" {print $2}')"
+    echo "e583c4186a45e72411fa2cb2048401eed03f0f8e5f24694676a8f6271a50b765  $VERUS_Z3_PATH" | sha256sum --check --status
+    cat > verus_probe.rs <<'RUST'
+use vstd::prelude::*;
+#[verus_spec(value => ensures value as int == x as int + 1)]
+pub fn widen_then_increment(x: u8) -> u16 { x as u16 + 1 }
+RUST
+    "$verus/verus" --crate-type=lib --edition=2024 --no-cheating verus_probe.rs | grep -Fx 'verification results:: 1 verified, 0 errors'
+)

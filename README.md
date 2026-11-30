@@ -47,6 +47,8 @@ To update a tool, change its manifest and installer checksum (or base digest) an
 
 `task install-creusot` provisions the [Creusot 0.15.0 release](https://github.com/creusot-rs/creusot/tree/fd4d85b2c237ef93147e99f6a0c04acfc89a6a17) for codec proofs. Native Linux builds need a C build toolchain, autoconf, GMP and zlib development files, and bubblewrap for opam. Install `rsync`, `unzip` and `bzip2` for the local registry and source archives. The [recipe](ci/toolchain/install-creusot.sh) pins the Rust verification compiler, the opam registry snapshot, upstream Why3/Why3find revisions, and solver downloads. It builds a private switch; the selected tools live under `target/quality-tools/bin/models/creusot`. Product compilation continues to use `rust-toolchain.toml`.
 
+`task install-verus` installs the checksum-pinned [Verus x86-64 Linux release](https://github.com/verus-lang/verus/releases/tag/release%2F0.2026.11.29.f823b28), its Z3 solver and a private minimal Rust 1.100.0 toolchain under `target/quality-tools/bin/models/verus`. `task versions` runs an executable postcondition in scratch space using `--no-cheating`. This checks that the verifier works; the [ring proof](docs/planning/verification.md#ring-capacity-and-wrap--inv-03) still needs a production ring implementation.
+
 ## Decision and specification index
 
 | Decision | Affected specification |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 recipe=$(dirname "$(realpath "$0")")
-if [[ $1 == models || $1 == creusot ]]; then
+if [[ $1 == models || $1 == creusot || $1 == verus ]]; then
     cd tools/quality # standalone native install; QUALITY_BIN is absolute
 else
     cd /opt/recipe
@@ -63,6 +63,23 @@ install_models() {
     install_extractor
 }
 if [[ $1 == models ]]; then install_models; exit; fi
+install_verus() (
+    set -euo pipefail
+    mkdir -p "$QUALITY_BIN/models"
+    local generation
+    generation=$(mktemp -d "$QUALITY_BIN/models/verus-$VERUS_VERSION.XXXXXX")
+    trap 'rm -rf -- "$generation" "$generation.link"' EXIT
+    fetch "https://github.com/verus-lang/verus/releases/download/release/$VERUS_VERSION/verus-$VERUS_VERSION-x86-linux.zip" 1cb9ec46bb68674a46697f1abb50b2471eda7bd91604cc5fca616821678acb16
+    unzip -q "$temp/download" -d "$generation"
+    export RUSTUP_HOME="$generation/rustup"
+    rustup toolchain install "$VERUS_RUST_TOOLCHAIN" --profile minimal --no-self-update
+    rustup run "$VERUS_RUST_TOOLCHAIN" "$generation/verus-x86-linux/verus" --version
+    chmod -R a+rX "$generation"
+    ln -s "${generation##*/}" "$generation.link"
+    mv -Tf "$generation.link" "$QUALITY_BIN/models/verus"
+    trap - EXIT
+)
+if [[ $1 == verus ]]; then install_verus; exit; fi
 if [[ $1 == creusot || $1 == image-creusot ]]; then
     # shellcheck source=/dev/null
     source "$recipe/install-creusot.sh"
@@ -104,3 +121,4 @@ CARGO_HOME="$temp/cargo" cargo install --locked --root "$HOME/.cargo" --version 
 fetch "$release/model-checking/kani/releases/download/kani-$KANI_VERSION/kani-$KANI_VERSION-x86_64-unknown-linux-gnu.tar.gz" 32e2b484d73ede0bbf64a2cf0879c4259422497d8aec4ee67d448de9ae7843d3
 cargo kani setup --use-local-bundle "$temp/download"
 install_models
+install_verus
