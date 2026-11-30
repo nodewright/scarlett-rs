@@ -23,7 +23,7 @@ const label = "org.scarlett-rs.toolchain-key"
 // Only these files are sent to the builder. The Go language version, not
 // the module's dependency graph, is also a provisioning input.
 func prepare(dir string) error {
-	for _, file := range []string{"ci/toolchain/Dockerfile", "ci/toolchain/install.sh", "ci/toolchain/install-extractor.sh", "tools/quality/versions.env", "rust-toolchain.toml", "lean-toolchain"} {
+	for _, file := range []string{"ci/toolchain/Dockerfile", "ci/toolchain/install.sh", "ci/toolchain/install-extractor.sh", "ci/toolchain/install-creusot.sh", "tools/quality/versions.env", "rust-toolchain.toml", "lean-toolchain"} {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return err

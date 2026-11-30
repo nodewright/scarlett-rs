@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 recipe=$(dirname "$(realpath "$0")")
-if [[ $1 == models ]]; then
+if [[ $1 == models || $1 == creusot ]]; then
     cd tools/quality # standalone native install; QUALITY_BIN is absolute
 else
     cd /opt/recipe
@@ -17,9 +17,28 @@ fetch() {
 }
 
 if [[ $1 == system ]]; then
-    # The base fixes the dependency closure. Install the two missing decompressors
-    # by verified package content; never refresh a floating apt index.
+    # Add missing build prerequisites by verified Debian package content.
     fetch https://deb.debian.org/debian-security/pool/updates/main/libz/libzstd/zstd_1.5.7+dfsg-1+deb13u1_amd64.deb eec2690bbe69b317ae9adda028e87e44b60e11b39aeca44b83e325a765cc4a0a
+    dpkg -i "$temp/download"
+    deb=https://deb.debian.org/debian/pool/main
+    # opam extracts zip and tar.bz2 archives and syncs the pinned local registry.
+    fetch "$deb/b/bzip2/bzip2_1.0.8-6_amd64.deb" 6b5fbe71f0fc41e85919bc4b3c514e6c47577c5005dbf1f5af6e4a49cc221aab
+    dpkg -i "$temp/download"
+    fetch "$deb/u/unzip/unzip_6.0-29+deb13u1_amd64.deb" fc11f8736bdec6fc46a6864f75bce0c8206a790df37dbcab5ddb25b1bf0f58f0
+    dpkg -i "$temp/download"
+    fetch "$deb/p/popt/libpopt0_1.19+dfsg-2_amd64.deb" 07f649b706852af937654295697dcfc7858f3295718ec18681dce1704663e4f2
+    dpkg -i "$temp/download"
+    fetch "$deb/r/rsync/rsync_3.5.0+ds1-0+deb13u2_amd64.deb" ae4136280d73f307f0908d9aa8e0f05d94b9ad8c35124ba9b83cb994c2f337e8
+    dpkg -i "$temp/download"
+    fetch "$deb/m/m4/m4_1.4.19-8_amd64.deb" 221b3e224708c1da2a1a88b6824380593579b2254ae7d914afa14cbd5d343334
+    dpkg -i "$temp/download"
+    fetch "$deb/a/autoconf/autoconf_2.72-3.1_all.deb" 0de76b647b0afb6c7934999aaefeb463656c147672464a367df1019969e77af3
+    dpkg -i "$temp/download"
+    fetch "$deb/g/gmp/libgmpxx4ldbl_6.3.0+dfsg-3_amd64.deb" 344c4cc65d955ac1b0f0a390d8bf5ad288fb1fda9e9f31f86d43ea6098eae603
+    dpkg -i "$temp/download"
+    fetch "$deb/g/gmp/libgmp-dev_6.3.0+dfsg-3_amd64.deb" 68f392cc03f896ecc3764eb4844d2a898ff016f47dda160465f152f811152b81
+    dpkg -i "$temp/download"
+    fetch "$deb/z/zlib/zlib1g-dev_1.3.dfsg+really1.3.1-1+deb13u1_amd64.deb" 88ebb839a7a54c97dceb647e2a2bfa2451d6f440801ceef3d56f654022637eb9
     dpkg -i "$temp/download"
     fetch https://deb.debian.org/debian/pool/main/x/xz-utils/xz-utils_5.8.1-1+deb13u2_amd64.deb 66b060ef2f09722c947ba019da5e9a63f6bac9d7bf90b32339a72c0390acc53f
     dpkg -i "$temp/download"
@@ -44,6 +63,12 @@ install_models() {
     install_extractor
 }
 if [[ $1 == models ]]; then install_models; exit; fi
+if [[ $1 == creusot || $1 == image-creusot ]]; then
+    # shellcheck source=/dev/null
+    source "$recipe/install-creusot.sh"
+    install_creusot "$1"
+    exit
+fi
 
 mkdir -p "$QUALITY_BIN" "$HOME/lean"
 test "$(go env GOVERSION)" = "go$(cat go-version)"

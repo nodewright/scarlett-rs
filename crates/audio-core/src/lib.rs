@@ -22,6 +22,14 @@ pub enum SoloEndpoint {
     Capture,
 }
 
+/// Match the Solo Gen 3 using host-endian USB IDs and the negotiated link
+/// classification (`USB_SPEED_HIGH` exactly). Check the streaming configuration
+/// separately with [`validate_solo_streaming_endpoints`].
+#[must_use]
+pub const fn matches_solo_device(vendor_id: u16, product_id: u16, is_high_speed: bool) -> bool {
+    is_high_speed && vendor_id == 0x1235 && product_id == 0x8211
+}
+
 /// Recognize a standard endpoint prefix at a known descriptor boundary in
 /// the observed Solo high-speed altsetting. Additional descriptors may follow.
 #[must_use]

@@ -46,3 +46,18 @@ expect charon-rust "$CHARON_RUST_TOOLCHAIN" "$("$extractor/charon" toolchain-ver
 rustup run "$CHARON_RUST_TOOLCHAIN" rustc -V >/dev/null
 expect extraction-lean "$EXTRACTION_LEAN_VERSION" "$("$extractor/lean/bin/lean" --version | sed -n 's/^Lean (version \([^,]*\),.*/\1/p')"
 echo 'import Aeneas' | LEAN_PATH="$extractor/lib" "$extractor/lean/bin/lean" --stdin
+
+export CREUSOT_DATA_HOME="$models/creusot" XDG_CONFIG_HOME="$scratch"
+codec="$CREUSOT_DATA_HOME/bin"
+expect creusot "cargo-creusot $CREUSOT_VERSION" "$("$codec/cargo-creusot" creusot version | sed -n '1p')"
+expect why3 'Why3 platform, version 1.8.2+git' "$("$codec/why3" --version)"
+expect why3find 'why3find v1.3.0+dev' "$("$codec/why3find" --version)"
+driver="$CREUSOT_DATA_HOME/toolchains/$CREUSOT_RUST_TOOLCHAIN/bin/creusot-rustc"
+expect creusot-rust "$(rustup run "$CREUSOT_RUST_TOOLCHAIN" rustc -V)" "$(rustup run "$CREUSOT_RUST_TOOLCHAIN" "$driver" --version)"
+(cd "$codec" && sha256sum --check --status <<'SOLVERS'
+80d41dd9cf4b024be7412e499f81960ddc63978f5d78a29311a05aaab125681a  alt-ergo
+44d6ba3c78204de660489b282a6b2159fafbf57813e6795ca8b2e2b83257328e  z3
+d38a79cf984592785eda41ec888d94ca107ac1f13058740238041e28c8472e51  cvc4
+b265759b80da81b51df0eac26f6289630860617ed7cdce86f93352e4ce84e59f  cvc5
+SOLVERS
+)

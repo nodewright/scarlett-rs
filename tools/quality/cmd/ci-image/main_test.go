@@ -95,6 +95,7 @@ func TestProductChangesReuseToolchain(t *testing.T) {
 	files := map[string]string{
 		"ci/toolchain/Dockerfile": "FROM base", "ci/toolchain/install.sh": "echo install",
 		"ci/toolchain/install-extractor.sh": "echo install extractor",
+		"ci/toolchain/install-creusot.sh":   "echo install creusot",
 		"rust-toolchain.toml":               "rust", "lean-toolchain": "lean",
 		"tools/quality/versions.env": "VERSION=1", "tools/quality/go.mod": "module fixture\n\ngo 1.27.4\n",
 	}
