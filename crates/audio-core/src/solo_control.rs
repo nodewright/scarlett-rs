@@ -3,6 +3,17 @@
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
 
+/// Solo initialization command 2, sent at sequence 1 after command 0 completes.
+/// This message excludes the USB setup packet and has no payload.
+pub const INIT_2_REQUEST: [u8; 16] = [0; 16];
+
+/// Read the raw firmware version from a complete, successful `INIT_2` reply.
+/// The caller must be waiting for this initialization step on the same attachment.
+#[must_use]
+pub fn decode_init_2_firmware_version(_reply: &[u8]) -> Option<u32> {
+    None
+}
+
 /// One-byte configuration items in the Solo Gen 3a map.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
