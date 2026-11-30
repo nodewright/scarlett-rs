@@ -113,10 +113,10 @@ func TestRingProof(t *testing.T) {
 		t.Fatal("expected a successful full-crate Verus proof")
 	}
 	for _, function := range []string{
-		"ring_pair::ring::ProducerCursor::plan_write",
-		"ring_pair::ring::ConsumerCursor::plan_read",
-		"ring_pair::empty_cursors_align",
-		"ring_pair::check_snapshot",
+		"ring::ProducerCursor::plan_write",
+		"ring::ConsumerCursor::plan_read",
+		"ring::empty_cursors_align",
+		"ring::check_snapshot",
 	} {
 		if _, ok := report.Functions[function]; !ok {
 			t.Fatalf("missing required Verus function %s", function)
