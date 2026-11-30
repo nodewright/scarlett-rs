@@ -37,3 +37,36 @@ amixer -c USB contents
 2. Measure stock physical round-trip latency and xruns on the same port and graph that the candidate will use. Patch a line output to **input 2 in line mode**, keep direct monitoring off to avoid a feedback path, and use conservative levels. Record effective settings, load, levels and the full measurement distribution. Restore prior routing and controls afterward.
 3. Inventory vendor operations using public references and observed behavior. Separate “readable”, “writable”, “persistent”, and “unknown”; leave undocumented capabilities unadvertised until verified. Skip persistent writes during discovery.
 4. Reserve the guest exclusively for the Solo when testing the new driver. Exercise disconnect, teardown and rebind there before any host trial. No physical stream, passthrough, unbind, persistent write or benchmark was part of the planning inspection.
+
+### Vendor control provenance — Solo Gen 3
+
+Source for [P1-01/02](../specs/phase-1-clarifications.md): upstream Linux **v7.3**, [`sound/usb/mixer_scarlett2.c`][mixer], commit `c03c1a14507dfaf8b856c2608f9ac216021fc222` (blob `ed5fe746d4385631a71f715d6224b05651057e33`, SPDX `GPL-2.0`). The [USB ID table][id] selects `solo_gen3_info` for `1235:8211`; its [device entry][solo] selects the [Gen 3a config map][gen3a]. This identifies a source for the wire facts. It is not a trace of the distribution kernel or clearance to redistribute its implementation.
+
+| Operation | What upstream reads | Evidence from this unit and remaining check |
+| --- | --- | --- |
+| Initialization and firmware | [Initialization][init] requests 24 bytes, starts interrupt notification handling, then issues commands `0` and `2`, each with sequence `1`. The second reply has an 84-byte payload; firmware is its little-endian `u32` at payload offset 8. | Stock ALSA reported `1605`. The exchange and interrupt ACKs have not been observed on the bench. |
+| Air, input 1 | Gen 3a byte `0x09`, bit 0. | Stock Air control listed read/write; independent read, reversible change and readback pending. |
+| Line/Inst, input 2 | Gen 3a byte `0x08`, bit 0. The Solo has **one** level switch, for the second physical input. | Stock input 2 control listed read/write; verify indexing and readback on the Solo. |
+| Direct Monitor | Gen 3a byte `0x07`; Solo has the single-switch variant. | Stock control listed read/write. Do not assume the multi-mode control from the 2i2. |
+| Easy Start / MSD | [Startup reads][startup] byte `0x04`. The stock driver can [hide the control][msd] when the mode is off. | No mixer control listed; actual status remains unknown here. A persistent change requires the separately confirmed setup operation; probe and profiles only read. |
+| Hardware meters | A meter opcode in the shared driver does not establish Solo support. | No hardware-meter mixer control listed; no verified operation to advertise. |
+
+**First offline codec fixture:** [message framing][frame] uses a 16-byte little-endian header; [GET_DATA][get] carries a `u32` offset and `u32` byte count. The bit-sized read fetches one byte and extracts bit 0 for the first switch. For example, reading Air at sequence `0x1234` gives these **source-derived** bytes (no USB setup packet included):
+
+```text
+Request:       00 00 80 00 08 00 34 12 00 00 00 00 00 00 00 00 09 00 00 00 01 00 00 00
+Reply, Air on: 00 00 80 00 01 00 34 12 00 00 00 00 00 00 00 00 01
+```
+
+For an ordinary read, check command, sequence, declared and transferred sizes, zero error and reserved word before interpreting the byte. [Upstream's response check][response] calls request sequence 1 / reply sequence 0 an initialization quirk, but the condition tests the numbers, not the command or initialization phase. The fixture uses an exact match; it supplies no evidence for tolerating a stale response after a sequence wrap. Codec proofs, physical readback and licensing review of any implementation remain open.
+
+[mixer]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c
+[id]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2474
+[solo]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L1699-L1710
+[gen3a]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L699-L720
+[init]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8812-L8868
+[startup]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8955-L8985
+[msd]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L7627-L7641
+[frame]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2564-L2603
+[get]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2728-L2805
+[response]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2663-L2713
