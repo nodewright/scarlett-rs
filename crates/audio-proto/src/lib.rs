@@ -42,6 +42,27 @@ pub enum Capability {
     OnboardDsp = 20,
 }
 
+/// Air mode mask.
+pub const CAP_MIC_AIR: u64 = 0;
+/// Switchable instrument impedance mask.
+pub const CAP_INST_HIZ: u64 = 0;
+/// Hardware direct monitoring mask.
+pub const CAP_DIRECT_MONITOR: u64 = 0;
+/// MSD / Easy Start control mask.
+pub const CAP_MSD_MODE_LOCK: u64 = 0;
+/// Hardware meters mask.
+pub const CAP_HW_METERS: u64 = 0;
+/// SPI preamp gain mask.
+pub const CAP_SPI_PREAMP_GAIN: u64 = 0;
+/// Switchable phantom power mask.
+pub const CAP_PHANTOM_48V_SW: u64 = 0;
+/// Variable guitar impedance mask.
+pub const CAP_VAR_GUITAR_Z: u64 = 0;
+/// Re-amp matrix mask.
+pub const CAP_REAMP_MATRIX: u64 = 0;
+/// Onboard DSP mask.
+pub const CAP_ONBOARD_DSP: u64 = 0;
+
 impl DeviceCaps {
     /// Whether the device advertises this specific capability.
     #[must_use]
