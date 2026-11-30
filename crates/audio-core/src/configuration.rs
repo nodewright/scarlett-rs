@@ -1,6 +1,9 @@
 use super::{SoloEndpoint, parse_solo_endpoint};
 use ConfigurationError::{Malformed, UnsupportedStreams};
 
+mod clock;
+pub use clock::{SoloStreamClock, solo_configuration_clock};
+
 #[cfg(kani)]
 mod proofs;
 
