@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "92316c9db739b7c6ec5127d0aeb3b97f36907932",
+  "paths": ["crates/audio-core/src/ring.rs"],
+  "package": "audio-core",
+  "suite": "ring_payload",
+  "test": "an_exact_read_copies_fifo_order_or_leaves_output_untouched",
+  "failure": "copy exactly the oldest frames",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Copy exactly the oldest requested frames from stable initialized storage, including across wrap. A rejected read changes no output frames.",
+  "proofs": ["ring::proofs::three_slot_copies_preserve_fifo_data_or_reject_without_change"],
+  "empirical": "The sequential consumer borrows a stable slice. Synchronizing retirement and slot reuse with a concurrent producer or device remains open."
+}

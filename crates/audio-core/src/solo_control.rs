@@ -3,6 +3,84 @@
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
 
+/// Read the sampling-frequency `RANGE` of a resolved, frequency-readable source.
+#[derive(Clone, Copy, Debug)]
+pub struct ClockRangeRead {
+    /// `AudioControl` interface number.
+    pub control_interface: u8,
+    /// Clock source entity ID on that interface.
+    pub clock_source: u8,
+}
+
+impl ClockRangeRead {
+    #[cfg_attr(creusot, ensures((result == None) == (self.clock_source == 0u8)))]
+    #[cfg_attr(creusot, ensures(match result {
+        Some(wire) => wire[0] == 161u8 && wire[1] == 2u8 && wire[2] == 0u8 && wire[3] == 1u8 &&
+            wire[4] == self.control_interface && wire[5] == self.clock_source &&
+            wire[6]@ + 256 * wire[7]@ == length@,
+        None => true,
+    }))]
+    fn request(self, length: u16) -> Option<[u8; 8]> {
+        if self.clock_source == 0 {
+            return None;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "remainder modulo 256 is at most 255"
+        )]
+        let low = (length % 256) as u8;
+        let high = (length / 256) as u8;
+        Some([
+            0xa1,
+            2,
+            0,
+            1,
+            self.control_interface,
+            self.clock_source,
+            low,
+            high,
+        ])
+    }
+
+    /// Request just the two-byte `wNumSubRanges` prefix.
+    #[must_use]
+    #[cfg_attr(creusot, ensures((result == None) == (self.clock_source == 0u8)))]
+    #[cfg_attr(creusot, ensures(match result {
+        Some(wire) => wire[0] == 161u8 && wire[1] == 2u8 && wire[2] == 0u8 && wire[3] == 1u8 &&
+            wire[4] == self.control_interface && wire[5] == self.clock_source && wire[6] == 2u8 && wire[7] == 0u8,
+        None => true,
+    }))]
+    pub fn count_request(self) -> Option<[u8; 8]> {
+        self.request(2)
+    }
+
+    /// Request the complete table after a successful two-byte count read on
+    /// this source and attachment. An empty list needs no follow-up request;
+    /// the entire nonempty response must fit in USB's 16-bit `wLength`.
+    #[must_use]
+    #[cfg_attr(creusot, ensures(if count_reply@.len() == 2 {
+        let count = count_reply[0]@ + 256 * count_reply[1]@;
+        (result != None) == (self.clock_source != 0u8 && count > 0 && 2 + 12 * count <= 65535)
+    } else { result == None }))]
+    #[cfg_attr(creusot, ensures(match result {
+        Some(wire) => count_reply@.len() == 2 && wire[0] == 161u8 && wire[1] == 2u8 &&
+            wire[2] == 0u8 && wire[3] == 1u8 && wire[4] == self.control_interface &&
+            wire[5] == self.clock_source &&
+            wire[6]@ + 256 * wire[7]@ == 2 + 12 * (count_reply[0]@ + 256 * count_reply[1]@),
+        None => true,
+    }))]
+    pub fn table_request(self, count_reply: &[u8]) -> Option<[u8; 8]> {
+        if count_reply.len() != 2 {
+            return None;
+        }
+        let count = u16::from(count_reply[0]) + 256 * u16::from(count_reply[1]);
+        if count == 0 || count > (u16::MAX - 2) / 12 {
+            return None;
+        }
+        self.request(2 + 12 * count)
+    }
+}
+
 /// Build a UAC2 clock-validity `CUR` read. Pass `bmControls` from the
 /// resolved source on this interface. No request is available if the source
 /// lacks the validity read bit, even if frequency reads are supported.
@@ -73,10 +151,17 @@ pub fn decode_solo_clock_rate(reply: &[u8]) -> Option<u32> {
         return None;
     }
     let hz = little_endian_u32([reply[0], reply[1], reply[2], reply[3]]);
-    match hz {
-        44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000 => Some(hz),
-        _ => None,
+    if solo_rate_supported(hz) {
+        Some(hz)
+    } else {
+        None
     }
+}
+
+#[cfg_attr(creusot, ensures(result == (hz@ == 44100 || hz@ == 48000 || hz@ == 88200 ||
+    hz@ == 96000 || hz@ == 176400 || hz@ == 192000)))]
+fn solo_rate_supported(hz: u32) -> bool {
+    matches!(hz, 44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000)
 }
 
 #[cfg_attr(creusot, ensures(result@ == bytes[0]@ + 256 * bytes[1]@ +
@@ -87,6 +172,10 @@ fn little_endian_u32(bytes: [u8; 4]) -> u32 {
         + 0x1_0000 * u32::from(bytes[2])
         + 0x100_0000 * u32::from(bytes[3])
 }
+
+#[path = "clock_range.rs"]
+mod clock_range;
+pub use clock_range::solo_clock_range_supports;
 
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -246,10 +335,56 @@ pub fn recover_encoded_read(read: ConfigRead) -> Option<ConfigRead> {
 #[cfg(kani)]
 mod proofs {
     use super::{
-        ConfigItem, ConfigRead, INIT_1_REQUEST, INIT_2_REQUEST, clock_frequency_request,
-        clock_validity_request, decode_clock_validity, decode_init_2_firmware_version,
-        decode_solo_clock_rate, valid_init_1_reply,
+        ClockRangeRead, ConfigItem, ConfigRead, INIT_1_REQUEST, INIT_2_REQUEST,
+        clock_frequency_request, clock_validity_request, decode_clock_validity,
+        decode_init_2_firmware_version, decode_solo_clock_rate, valid_init_1_reply,
     };
+
+    #[kani::proof]
+    fn clock_range_requests_preserve_target_and_fit_control_length() {
+        let read = ClockRangeRead {
+            control_interface: kani::any(),
+            clock_source: kani::any(),
+        };
+        let bytes = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let probe = read.count_request();
+        let table = read.table_request(bytes);
+        kani::assert(
+            probe.is_some() == (read.clock_source != 0),
+            "nonzero source for count read",
+        );
+        // Compute the wire length in u32, independently of the encoder's u16 arithmetic.
+        let complete_size = if bytes.len() == 2 {
+            2 + 12 * u32::from(u16::from_le_bytes([bytes[0], bytes[1]]))
+        } else {
+            0
+        };
+        kani::assert(
+            table.is_some()
+                == (read.clock_source != 0 && complete_size > 2 && complete_size <= 65535),
+            "request a nonempty complete representable table",
+        );
+        let first: bool = kani::any();
+        if let Some(wire) = if first { probe } else { table } {
+            kani::assert(
+                wire[0] == 0xa1 && wire[1] == 2 && u16::from_le_bytes([wire[2], wire[3]]) == 0x0100,
+                "GET RANGE for sampling frequency on the master channel",
+            );
+            kani::assert(
+                u16::from_le_bytes([wire[4], wire[5]])
+                    == 256 * u16::from(read.clock_source) + u16::from(read.control_interface),
+                "read the resolved source on its own interface",
+            );
+            kani::assert(
+                u32::from(u16::from_le_bytes([wire[6], wire[7]]))
+                    == if first { 2 } else { complete_size },
+                "request exactly the probe or the entire table without truncation",
+            );
+        }
+        kani::cover!(first && probe.is_some() && bytes.is_empty());
+        kani::cover!(!first && table.is_some() && complete_size == 65534);
+        kani::cover!(read.clock_source != 0 && table.is_none() && complete_size == 65546);
+    }
 
     #[kani::proof]
     fn clock_validity_request_requires_readable_source() {

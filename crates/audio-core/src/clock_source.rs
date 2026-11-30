@@ -14,6 +14,15 @@ pub fn resolve_solo_clock_source(
     direction: SoloEndpoint,
     terminal_link: u8,
 ) -> Option<u8> {
+    linked_source(audio_control, direction, terminal_link).map(|(id, _)| id)
+}
+
+/// Return the entity ID and bmControls from the same linked source.
+pub(crate) fn linked_source(
+    audio_control: &[u8],
+    direction: SoloEndpoint,
+    terminal_link: u8,
+) -> Option<(u8, u8)> {
     let [9, 0x24, 1, 0, 2, _, low, high, _, entities @ ..] = audio_control else {
         return None;
     };
@@ -35,7 +44,7 @@ pub fn resolve_solo_clock_source(
         return None;
     };
     // Sampling Frequency Control occupies bits 1:0; 01 and 11 permit a read.
-    (controls & 1 != 0).then_some(*source)
+    (controls & 1 != 0).then_some((*source, *controls))
 }
 
 fn unique_entity(mut entities: &[u8], id: u8) -> Option<&[u8]> {
