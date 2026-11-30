@@ -109,11 +109,60 @@ fn split_at_end(start: u32, capacity: u32, frames: u32) -> (Range<u32>, Range<u3
     (start..end, 0..wrapped, next)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_spec(
+    requires old(to)@.len() == from@.len(),
+    ensures final(to)@ == from@,
+))]
+fn copy_span<T: Copy>(to: &mut [T], from: &[T]) {
+    let mut i = 0;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant i <= from@.len(), to@.len() == from@.len(),
+            forall|j: int| 0 <= j < i ==> to@[j] == #[trigger] from@[j],
+        decreases from@.len() - i,
+    ))]
+    while i < from.len() {
+        to[i] = from[i];
+        i += 1;
+    }
+}
+
 impl ConsumerCursor {
-    /// Copy a whole read from initialized slots into the caller's output.
+    /// Copy exactly `out.len()` frames, oldest first. Use the same ring and peer
+    /// observation as [`Self::plan_read`]; keep the slots stable for the read.
+    /// Return the next cursor only after the copy. Rejection leaves `out` untouched.
     #[must_use]
-    pub fn read_frames<T: Copy>(self, _tail: u32, _store: &[T], _out: &mut [T]) -> Option<Self> {
-        None
+    #[cfg_attr(verus_keep_ghost, verus_spec(result =>
+        ensures match result {
+            None => final(out)@ == old(out)@ && (
+                store@.len() > u32::MAX || self.slot >= store@.len() ||
+                tail.wrapping_sub(self.sequence) > store@.len() ||
+                old(out)@.len() > tail.wrapping_sub(self.sequence)
+            ),
+            Some(next) => {
+                let capacity = store@.len() as int;
+                let start = self.slot as int;
+                let first = if old(out)@.len() < capacity - start { old(out)@.len() as int } else { capacity - start };
+                &&& start < capacity <= u32::MAX
+                &&& old(out)@.len() <= tail.wrapping_sub(self.sequence) <= capacity
+                &&& next.sequence == self.sequence.wrapping_add(old(out).len() as u32)
+                &&& next.slot as int == (start + old(out)@.len() as int) % capacity
+                &&& final(out)@ == store@.subrange(start, start + first)
+                    + store@.take(old(out)@.len() as int - first)
+            }
+        },
+    ))]
+    pub fn read_frames<T: Copy>(self, tail: u32, store: &[T], out: &mut [T]) -> Option<Self> {
+        let capacity = u32::try_from(store.len()).ok()?;
+        let count = u32::try_from(out.len()).ok()?;
+        let plan = self.plan_read(tail, capacity, count)?;
+        let first_len = (plan.first.end - plan.first.start) as usize;
+        let (leading, trailing) = out.split_at_mut(first_len);
+        copy_span(
+            leading,
+            &store[plan.first.start as usize..plan.first.end as usize],
+        );
+        copy_span(trailing, &store[..plan.second.end as usize]);
+        Some(plan.next)
     }
 
     /// Plan exactly `frames` at the front of the ring, using an observed producer
@@ -155,15 +204,42 @@ impl ConsumerCursor {
 }
 
 impl ProducerCursor {
-    /// Copy a whole packet into exclusively borrowed initialized slots.
+    /// Copy a whole packet into exclusively borrowed initialized slots. Use the
+    /// same ring and peer observation as [`Self::plan_write`]. Return the next
+    /// cursor only after both spans are filled. Rejection leaves `store` untouched.
     #[must_use]
-    pub fn write_frames<T: Copy>(
-        self,
-        _head: u32,
-        _store: &mut [T],
-        _packet: &[T],
-    ) -> Option<Self> {
-        None
+    #[cfg_attr(verus_keep_ghost, verus_spec(result =>
+        ensures match result {
+            None => final(store)@ == old(store)@ && (
+                old(store)@.len() > u32::MAX || self.slot >= old(store)@.len() ||
+                self.sequence.wrapping_sub(head) as int + packet@.len() > old(store)@.len()
+            ),
+            Some(next) => {
+                let capacity = old(store)@.len() as int;
+                let start = self.slot as int;
+                let first = if packet@.len() < capacity - start { packet@.len() as int } else { capacity - start };
+                let wrapped = packet@.len() as int - first;
+                &&& start < capacity <= u32::MAX
+                &&& self.sequence.wrapping_sub(head) as int + packet@.len() <= capacity
+                &&& next.sequence == self.sequence.wrapping_add(packet.len() as u32)
+                &&& next.slot as int == (start + packet@.len() as int) % capacity
+                &&& final(store)@ == packet@.skip(first) + old(store)@.subrange(wrapped, start)
+                    + packet@.take(first) + old(store)@.skip(start + first)
+            }
+        },
+    ))]
+    pub fn write_frames<T: Copy>(self, head: u32, store: &mut [T], packet: &[T]) -> Option<Self> {
+        let capacity = u32::try_from(store.len()).ok()?;
+        let count = u32::try_from(packet.len()).ok()?;
+        let plan = self.plan_write(head, capacity, count)?;
+        let first_len = (plan.first.end - plan.first.start) as usize;
+        let (leading, trailing) = packet.split_at(first_len);
+        copy_span(
+            &mut store[plan.first.start as usize..plan.first.end as usize],
+            leading,
+        );
+        copy_span(&mut store[..plan.second.end as usize], trailing);
+        Some(plan.next)
     }
 
     /// Plan all `frames` using the observed consumer `head` and usable frame
@@ -359,6 +435,25 @@ fn check_cached_plans(
 
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    // Compose the shipped methods, with an arbitrary initial physical slot,
+    // counter and initialized backing store. No concurrent owner participates.
+    fn empty_ring_roundtrip<T: Copy>(cursor: ProducerCursor, store: &mut [T], packet: &[T], out: &mut [T])
+        requires
+            cursor.slot < old(store)@.len() <= u32::MAX,
+            packet@.len() <= old(store)@.len(),
+            old(out)@.len() == packet@.len(),
+        ensures final(out)@ == packet@,
+    {
+        let consumer = ConsumerCursor { sequence: cursor.sequence, slot: cursor.slot };
+        let next = cursor.write_frames(cursor.sequence, store, packet).unwrap();
+        let done = consumer.read_frames(next.sequence, store, out).unwrap();
+        assert(done.sequence == next.sequence && done.slot == next.slot);
+        assert(out@ =~= packet@);
+    }
+}
+
 #[cfg(kani)]
 mod proofs {
     use super::{ConsumerCursor, ProducerCursor};
@@ -372,6 +467,54 @@ mod proofs {
         } else {
             end
         }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(9)] // includes the eight-byte output comparison
+    fn three_slot_copies_preserve_fifo_data_or_reject_without_change() {
+        let sequence: u32 = kani::any();
+        let slot: u32 = kani::any();
+        let peer: u32 = kani::any();
+        let before: [u16; 3] = kani::any();
+        let packet: [u16; 4] = kani::any();
+        let n: usize = kani::any();
+        kani::assume(n <= packet.len());
+        let mut slots = before;
+        let producer = ProducerCursor { sequence, slot };
+        let write = producer.write_frames(peer, &mut slots, &packet[..n]);
+        let used = u64::from(sequence.wrapping_sub(peer));
+        let fits = slot < 3 && used + n as u64 <= 3;
+        kani::assert(write.is_some() == fits, "whole write admission");
+        let mut expected = before;
+        if fits {
+            for i in 0..n {
+                expected[(slot as usize + i) % 3] = packet[i];
+            }
+        }
+        kani::assert(
+            slots == expected,
+            "exact slot contents after accepted or rejected write",
+        );
+
+        let consumer = ConsumerCursor { sequence, slot };
+        let mut out = packet;
+        let read = consumer.read_frames(peer, &before, &mut out[..n]);
+        let available = peer.wrapping_sub(sequence);
+        let readable = slot < 3 && available <= 3 && n <= available as usize;
+        kani::assert(read.is_some() == readable, "whole read admission");
+        let mut expected_out = packet;
+        if readable {
+            for i in 0..n {
+                expected_out[i] = before[(slot as usize + i) % 3];
+            }
+        }
+        kani::assert(
+            out == expected_out,
+            "exact output after accepted or rejected read",
+        );
+        kani::cover!(sequence == u32::MAX && slot == 2 && n == 2 && write.is_some());
+        kani::cover!(sequence == u32::MAX && slot == 2 && n == 2 && read.is_some());
+        kani::cover!(slot < 3 && n == 4 && write.is_none() && read.is_none());
     }
 
     #[kani::proof]
