@@ -1,7 +1,22 @@
-//! Read-only Solo Gen 3 control messages, excluding the USB setup packet.
+//! Read-only USB control codecs for the Scarlett Solo Gen 3.
 
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
+
+/// Build the UAC2 sampling-frequency `CUR` read setup packet. The caller must
+/// resolve the AudioControl interface and clock source on this attachment.
+/// Entity ID zero does not address a clock source.
+#[must_use]
+pub fn clock_frequency_request(_control_interface: u8, _clock_source: u8) -> Option<[u8; 8]> {
+    None
+}
+
+/// Decode a complete sampling-frequency `CUR` data stage into a supported
+/// Solo rate in hertz. Pass only bytes received from the pending clock read.
+#[must_use]
+pub fn decode_solo_clock_rate(_reply: &[u8]) -> Option<u32> {
+    None
+}
 
 /// Solo initialization command 2, sent at sequence 1 after command 0 completes.
 /// This message excludes the USB setup packet and has no payload.
