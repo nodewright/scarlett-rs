@@ -76,6 +76,12 @@ impl ConfigRead {
 
     /// Decode the raw configuration byte of a successful, matching reply.
     /// The transport must associate the reply with this outstanding request.
+    #[cfg_attr(creusot, ensures((result != None) == (
+        reply@.len() == 17 && reply[0] == 0u8 && reply[1] == 0u8 &&
+        reply[2] == 128u8 && reply[3] == 0u8 && reply[4] == 1u8 && reply[5] == 0u8 &&
+        reply[6]@ + 256 * reply[7]@ == self.sequence@ &&
+        (forall<i> 8 <= i && i < 16 ==> reply[i] == 0u8)
+    )))]
     #[cfg_attr(creusot, ensures(match result {
         Some(value) => reply@.len() == 17 && reply[16] == value,
         None => true,
@@ -87,12 +93,21 @@ impl ConfigRead {
     }
 }
 
-/// Verification entry point: equality of wire requests implies equality of
-/// both logical fields, including across the full sequence number space.
+/// Verification entry point: recover the original request by reading its
+/// wire fields in little-endian order. A left inverse also proves injectivity.
 #[cfg(creusot)]
-#[ensures(result ==> left.sequence == right.sequence && left.item == right.item)]
-pub fn equal_requests_identify_the_same_read(left: ConfigRead, right: ConfigRead) -> bool {
-    left.encode() == right.encode()
+#[ensures(result == Some(read))]
+pub fn recover_encoded_read(read: ConfigRead) -> Option<ConfigRead> {
+    let wire = read.encode();
+    let item = match wire[16] {
+        4 => ConfigItem::Msd,
+        7 => ConfigItem::DirectMonitor,
+        8 => ConfigItem::InputLevel,
+        9 => ConfigItem::Air,
+        _ => return None,
+    };
+    let sequence = u16::from(wire[6]) + 256 * u16::from(wire[7]);
+    Some(ConfigRead { item, sequence })
 }
 
 #[cfg(kani)]
