@@ -112,11 +112,16 @@ func TestRingProof(t *testing.T) {
 	if !report.Results.Success || !report.Results.EntireCrate || report.Results.Verified < 1 {
 		t.Fatal("expected a successful full-crate Verus proof")
 	}
-	for _, method := range []string{"ring::ProducerCursor::plan_write", "ring::ConsumerCursor::plan_read"} {
-		if _, ok := report.Functions[method]; !ok {
-			t.Fatalf("missing required executable Verus method %s", method)
+	for _, function := range []string{
+		"ring::ProducerCursor::plan_write",
+		"ring::ConsumerCursor::plan_read",
+		"ring::empty_cursors_align",
+		"ring::check_snapshot",
+	} {
+		if _, ok := report.Functions[function]; !ok {
+			t.Fatalf("missing required Verus function %s", function)
 		}
-		t.Logf("Verus checked %s; %d verified in module", method, report.Results.Verified)
+		t.Logf("Verus checked %s; %d verified in crate", function, report.Results.Verified)
 	}
 }
 

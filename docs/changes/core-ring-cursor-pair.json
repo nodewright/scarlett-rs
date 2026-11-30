@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "94a81b2e4915e4b79c14f2769e77a261e76b3fd2",
+  "paths": ["crates/audio-core/src/ring.rs"],
+  "package": "audio-core",
+  "suite": "ring_read",
+  "test": "exact_reads_return_the_oldest_frames_across_both_wraps",
+  "failure": "",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-004-verification-and-release.md",
+  "criterion": "VER-01",
+  "rationale": "Check INV-03 on the actual producer and consumer range planners together: a coherent snapshot yields disjoint accepted ranges and remains aligned under either or both cursor updates. The production operations are unchanged.",
+  "proofs": ["ring::proofs::same_snapshot_keeps_reads_and_writes_disjoint"],
+  "empirical": "Independent atomic observations need not be a single coherent snapshot. Stale-peer bounds, storage ownership, memory ordering and DMA retirement remain separate obligations."
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "d63f99f1fb4db99baa102ff264109e2d85692a48",
+  "paths": ["proofs/verus/ring_pair.rs", "crates/audio-core/src/ring.rs"],
+  "package": "audio-core",
+  "suite": "ring",
+  "test": "whole_packet_ranges_survive_independent_sequence_and_slot_wraps",
+  "failure": "",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-004-verification-and-release.md",
+  "criterion": "VER-03",
+  "rationale": "The standalone verifier at 6115095 had no LLVM runtime coverage. Move its two proof functions into the existing verifier-only section of the production ring module. The unchanged producer regression also ran green on 6115095 before the move. The named proofs remain mandatory, without a production coverage exclusion.",
+  "proofs": ["ring::proofs::same_snapshot_keeps_reads_and_writes_disjoint", "ring::proofs::whole_write_respects_free_frames_and_both_wraps"],
+  "empirical": "This verifier relocation does not change cursor calculation, slot ownership or the ordering of memory accesses."
+}

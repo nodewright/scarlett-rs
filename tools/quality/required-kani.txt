@@ -16,3 +16,4 @@ solo_control::proofs::clock_frequency_readback_requires_supported_rate
 lifecycle::proofs::transitions_preserve_resources_and_quiescence
 ring::proofs::whole_write_respects_free_frames_and_both_wraps
 ring::proofs::exact_read_visits_each_requested_frame_in_order
+ring::proofs::same_snapshot_keeps_reads_and_writes_disjoint
