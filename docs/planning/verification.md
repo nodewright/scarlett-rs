@@ -130,6 +130,16 @@ The response echoes the command and sequence, not the register address. The tran
 
 The [trusted Creusot toolchain rollout](https://github.com/EpicBlackWolfZ/Scarlett-RS/actions/runs/46361739646) published `ghcr.io/epicblackwolfz/scarlett-rs-ci@sha256:2eef1b7dd3a788ab31d3fd195b6d78d32593a35a3dab88032df2220a2536b8e4`. The separate hosted verifier pulled that digest, reached `task verify` in 403 seconds and passed on the prerequisite merge `1509b22`. The full codec gate at `3e9c7d4` passed natively and in the independently built rootless image, including both red/green replays and 181/181 production lines covered.
 
+### Solo interrupt notifications — USB-05
+
+[`NotificationMode::decode`](../../crates/audio-core/src/solo_notification.rs) interprets a successful eight-byte interrupt IN packet from the Solo's vendor interface. The [pinned Gen 3a table and callback](hardware-baseline.md#vendor-control-provenance--solo-gen-3) give `0x00000001` for a command ACK, `0x00800000` for input-control changes, and `0x01000000` for direct-monitor changes. The first word is little-endian; unrelated bits and the final four bytes produce no flags. Before ACK handling is enabled, any packet is ignored. During initialization only the ACK is delivered; once controls are ready all three flags can arrive together. A valid packet with no recognized flag is distinct from a disabled receiver, an error, or an incomplete transfer.
+
+The [known-answer tests](../../crates/audio-core/tests/solo_notification.rs) use synthetic packets, including a 64-byte endpoint buffer with different actual lengths. The Kani oracle checks the decoded flags against the 32-bit masks for all three modes, `i32` statuses and arbitrary valid byte slices on x86-64 (0/133 checks failed; 4/4 covers reached). In isolated copies, delivering input changes during ACK-only initialization and ignoring a failed transfer each failed the applicable regression and Kani assertion.
+
+`task codec` checks the production decoder's Creusot contract: a result exists exactly for an enabled mode, successful status, and eight received bytes. Each returned flag is specified by its wire byte and bit, including the initialization mask. This establishes that changing the last four bytes cannot change any flag.
+
+A cancellation may wake a waiting transport during teardown; it supplies no device ACK. A real ACK carries no command or sequence. The driver must serialize requests, reject stale events and validate the subsequent framed reply. Control-change hints require readback. This decoder does not establish interrupt registration, URB requeue behavior or hardware delivery.
+
 ### Solo INIT_1 header — USB-05
 
 After the initial unframed 24-byte read and notification setup, [upstream](https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8812-L8868) sends command zero (`INIT_1`) at sequence one. Both request and reply have empty payloads. The [offline regression](../../crates/audio-core/tests/solo_init_1.rs) accepts the exact echoed 16-byte header or a complete all-zero header (the sequence-zero substitution). It rejects short transfers, extra bytes and changes to the command, size, status or padding. This is the framed control reply following the interrupt ACK, not the ACK itself. No device transfer was performed.

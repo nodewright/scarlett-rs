@@ -52,6 +52,7 @@ Source for [P1-01/02](../specs/phase-1-clarifications.md): upstream Linux **v7.3
 | Direct Monitor | Gen 3a byte `0x07`; Solo has the single-switch variant. | Stock control listed read/write. Do not assume the multi-mode control from the 2i2. |
 | Easy Start / MSD | [Startup reads][startup] byte `0x04`. The stock driver can [hide the control][msd] when the mode is off. | No mixer control listed; actual status remains unknown here. A persistent change requires the separately confirmed setup operation; probe and profiles only read. |
 | Hardware meters | A meter opcode in the shared driver does not establish Solo support. | No hardware-meter mixer control listed; no verified operation to advertise. |
+| Interrupt notifications | The [Gen 3a table][notices] maps bits 0, 23 and 24 of the first little-endian word to command ACK, input-control change and direct-monitor change. The [callback][interrupt] checks for a successful eight-byte transfer. | The cached interrupt endpoint has a 64-byte maximum. No eight-byte notification or control state change was observed on the device. |
 
 **First offline codec fixture:** [message framing][frame] uses a 16-byte little-endian header; [GET_DATA][get] carries a `u32` offset and `u32` byte count. The bit-sized read fetches one byte and extracts bit 0 for the first switch. For example, reading Air at sequence `0x1234` gives these **source-derived** bytes (no USB setup packet included):
 
@@ -72,3 +73,5 @@ For an ordinary read, check command, sequence, declared and transferred sizes, z
 [frame]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2564-L2603
 [get]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2728-L2805
 [response]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2663-L2713
+[notices]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L470-L475
+[interrupt]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8534-L8591

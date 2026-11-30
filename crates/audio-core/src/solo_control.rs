@@ -177,6 +177,10 @@ fn little_endian_u32(bytes: [u8; 4]) -> u32 {
 mod clock_range;
 pub use clock_range::solo_clock_range_supports;
 
+#[path = "solo_notification.rs"]
+mod notification;
+pub use notification::{NotificationMode, SoloNotification};
+
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
