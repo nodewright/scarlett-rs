@@ -12,6 +12,7 @@ pub use configuration::{
     validate_solo_streaming_endpoints,
 };
 pub mod lifecycle;
+pub mod packing;
 pub mod ring;
 pub mod solo_control;
 
