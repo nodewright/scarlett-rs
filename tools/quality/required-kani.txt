@@ -9,4 +9,6 @@ solo_control::proofs::config_read_request_encodes_exact_fields
 solo_control::proofs::config_read_reply_requires_exact_header
 solo_control::proofs::init_2_request_has_only_command_and_sequence
 solo_control::proofs::init_2_reply_returns_exact_firmware_version
+solo_control::proofs::clock_frequency_request_preserves_target
+solo_control::proofs::clock_frequency_readback_requires_supported_rate
 lifecycle::proofs::transitions_preserve_resources_and_quiescence

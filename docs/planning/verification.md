@@ -6,7 +6,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 
 | Criteria | Checked target or planned target | Current status |
 | --- | --- | --- |
-| USB-01/02, part of INV-02 | Device match, endpoint prefix, packet byte range, configuration walking, scoped endpoints and AudioStreaming PCM formats; Kani + fixture tests | See the [identity check](#device-identity-and-link-speed--usb-01), kickoff, walker, format and [capture grant](#capture-packet-admission--usb-02) results. Clock entities/rates, obtaining the ring grant and safe DMA ownership remain open. |
+| USB-01/02, part of INV-02 | Device match, descriptor and packet validation, clock-frequency readback | See the [identity](#device-identity-and-link-speed--usb-01), [clock read](#clock-frequency-readback--usb-01), walker, format and [capture grant](#capture-packet-admission--usb-02) results. Resolving clock entities, discovering available rates, obtaining the ring grant and safe DMA ownership remain open. |
 | USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | **Pass for the ideal model.** Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
 | ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | [Assigned capability bits](#abi-02--assigned-capability-bits) checked. The containing wire schema, snapshot/lifetime policy and dispatch remain open. |
 | USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings | Serialized host lifecycle: see [INV-01 results](#host-lifecycle--usb-04-inv-01). Ring, FFI and guest teardown remain open. |
@@ -32,6 +32,12 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 [`matches_solo_device`](../../crates/audio-core/src/lib.rs) accepts the [stock unit's](hardware-baseline.md) host-endian VID:PID `1235:8211` only when the negotiated speed is exactly USB high speed. The caller supplies the link classification from the USB core, not from `bcdUSB` or the endpoint descriptors. The [integration test](../../crates/audio-core/tests/device_match.rs) failed at `3e2ba4c` on the stock identity, then passed unchanged.
 
 `cargo kani -p audio-core --harness proofs::solo_match_requires_both_ids_and_high_speed` checked all `u16` vendor and product IDs and both speed classifications on x86-64 (Kani 0.68.0 / CBMC 6.11.0, no assumptions or stubs, 0/2 failed, 2/2 covers reached). Masking off the product ID's low bit in an isolated copy admitted `1235:8210` and failed the exact-match assertion. Configuration validation remains a separate check; kernel binding and real speed reporting still require guest evidence.
+
+### Clock-frequency readback — USB-01
+
+The [offline codec](../../crates/audio-core/src/solo_control.rs) constructs a UAC2 sampling-frequency `CUR` setup packet for a resolved interface and nonzero clock-source ID. It accepts a reply only at four bytes and returns its little-endian value only for the six Solo rates in SPEC-002. The [fixtures](../../crates/audio-core/tests/solo_clock.rs) include the [stock descriptor's target](hardware-baseline.md#configuration-fixture), a second target, all six rates and malformed replies. Both named assertions failed at `6a39ae1` and passed unchanged on the implementation.
+
+On x86-64, Kani checked both `u8` request fields (0/31 failed, 2/2 covers) and arbitrary bytes with symbolic valid slice length (0/161 failed, 4/4 covers). Creusot checks when the request exists, all eight setup bytes including recovery of the target, and exact acceptance and value for arbitrary reply slices. Swapping the interface and source bytes or admitting 64 kHz failed the corresponding Kani assertion and Creusot contract. A readback is one reported rate: the driver still has to resolve the clock source, check clock validity and supported ranges, associate the actual transfer with its request, and compare the reported rate to the requested one. The [stock pacing trace](../adrs/ADR-010-solo-clock-selection.md) and guest clock qualification remain open.
 
 ### Configuration-walker review — local x86-64 Linux
 

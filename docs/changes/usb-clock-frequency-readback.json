@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "6a39ae1ae71899bd6c03aa5c205fea50ed62820d",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_clock",
+  "test": "clock_readback_requires_one_complete_supported_frequency",
+  "failure": "matching Solo clock frequency in hertz",
+  "adr": "docs/adrs/ADR-010-solo-clock-selection.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Accept only a complete UAC2 sample-frequency reply encoding one of the six specified Solo rates and return that rate unchanged in hertz.",
+  "proofs": ["solo_control::proofs::clock_frequency_readback_requires_supported_rate"],
+  "empirical": "A read of the current rate does not establish the full set of rates implemented by the hardware, physical clock validity or playback pacing."
+}

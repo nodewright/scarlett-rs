@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "6a39ae1ae71899bd6c03aa5c205fea50ed62820d",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_clock",
+  "test": "clock_read_addresses_the_source_on_its_control_interface",
+  "failure": "exact UAC2 sampling-frequency read setup",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Encode the UAC2 sampling-frequency CUR read with the resolved AudioControl interface and nonzero source ID in their specified wire positions.",
+  "proofs": ["solo_control::proofs::clock_frequency_request_preserves_target"],
+  "empirical": "The caller must resolve the actual control interface and clock source, submit the read and handle completion on the correct attachment."
+}
