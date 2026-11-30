@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "a1b6303d8b70d3f75f34e42ea0ca085abecdfa2e",
+  "red": "d4096b95678f2942fc40ea4d358e5f487d1f078f",
   "paths": ["crates/audio-core/src/solo_control.rs"],
   "package": "audio-core",
   "suite": "clock_range_request",
