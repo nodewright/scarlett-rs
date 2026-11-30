@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "cd4b26b3f907e44452852daa4c1f94901ba84116",
+  "paths": ["crates/audio-core/src/ring.rs"],
+  "package": "audio-core",
+  "suite": "ring_cached",
+  "test": "cached_positions_can_refuse_but_do_not_move_an_accepted_transfer",
+  "failure": "",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-004-verification-and-release.md",
+  "criterion": "VER-01",
+  "rationale": "Characterize accepted plans from bounded older peer counters, their exact available frame counts and how that window is preserved across transfers and forward refresh. The production planners are unchanged.",
+  "proofs": ["ring::proofs::cached_plans_reject_conservatively"],
+  "empirical": "A future SPSC implementation must establish initialization, sole ownership and where refreshed observations come from. These arithmetic checks model neither Rust atomic loads nor synchronization of payloads or DMA."
+}
