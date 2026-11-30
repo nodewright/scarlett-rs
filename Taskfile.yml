@@ -13,6 +13,7 @@ tasks:
       - task: security
       - cargo fetch --locked
       - cargo fetch --locked --manifest-path proofs/creusot/Cargo.toml
+      - cargo fetch --locked --manifest-path proofs/loom/Cargo.toml
       - task: lint
       - task: docs
       - cargo test --workspace --all-features --frozen
@@ -20,6 +21,7 @@ tasks:
       - task: lifecycle
       - task: codec
       - task: ring
+      - task: loom
       - task: kani
       - task: policy
       - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
@@ -41,12 +43,15 @@ tasks:
       - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file Cargo.lock'
       - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file specs/quint/Cargo.lock'
       - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file proofs/creusot/Cargo.lock'
+      - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file proofs/loom/Cargo.lock'
       - '"${QUALITY_BIN:-target/quality-tools/bin}/zizmor" --offline --pedantic --no-progress --config .github/zizmor.yml .github/workflows'
 
   lint:
     cmds:
       - cargo fmt --all -- --check
       - cargo fmt --manifest-path specs/quint/Cargo.toml -- --check
+      - cargo fmt --manifest-path proofs/loom/Cargo.toml -- --check
+      - cargo clippy --manifest-path proofs/loom/Cargo.toml --all-targets --frozen -- -D warnings -D clippy::pedantic
       - cargo clippy --frozen --manifest-path specs/quint/Cargo.toml --all-targets -- -D warnings -D clippy::pedantic
       - cargo clippy --workspace --all-features --all-targets --frozen -- -D warnings -D clippy::pedantic -D clippy::todo -D clippy::unimplemented -D clippy::dbg_macro
       - cargo clippy --workspace --all-features --lib --bins --frozen -- -D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic
@@ -148,6 +153,14 @@ tasks:
         "$tools/verus-x86-linux/verus" --edition=2024 --crate-type=lib --no-cheating --output-json crates/audio-core/src/ring.rs > "$report"
         mv "$report" target/quality/ring-verus.json
       - go -C tools/quality test -count=1 -run '^TestRingProof$' -v
+
+  loom:
+    desc: Explore publication and retirement of one ring slot in the bounded host model
+    cmds:
+      - |
+        set -eu
+        outcomes=$(cargo test --manifest-path proofs/loom/Cargo.toml --frozen --test handoff)
+        printf '%s\n' "$outcomes" | grep -Ex 'Handoff executions: [1-9][0-9]* still full, [1-9][0-9]* published but not observed, [1-9][0-9]* delivered'
 
   policy:
     desc: Replay Git/test evidence, validate records and compare two frozen release builds
