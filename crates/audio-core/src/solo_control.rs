@@ -53,6 +53,16 @@ fn little_endian_u32(bytes: [u8; 4]) -> u32 {
         + 0x100_0000 * u32::from(bytes[3])
 }
 
+/// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
+pub const INIT_1_REQUEST: [u8; 16] = [0; 16];
+
+/// Validate the actual bytes of the `INIT_1` response. Only meaningful while
+/// this command is outstanding on the same attachment, after the interrupt ACK.
+#[must_use]
+pub fn valid_init_1_reply(_reply: &[u8]) -> bool {
+    false
+}
+
 /// Solo initialization command 2, sent at sequence 1 after command 0 completes.
 /// This message excludes the USB setup packet and has no payload.
 pub const INIT_2_REQUEST: [u8; 16] = [2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
