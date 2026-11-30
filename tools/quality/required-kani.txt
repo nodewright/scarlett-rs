@@ -41,3 +41,4 @@ ring::proofs::cached_plans_reject_conservatively
 ring::proofs::three_slot_copies_preserve_fifo_data_or_reject_without_change
 solo_rate::proofs::playback_packet_admits_exactly_the_rate_and_endpoint_window
 playback::proofs::playback_copy_changes_exactly_the_admitted_fifo_prefix
+solo_control::clock_write::proofs::clock_write_requires_access_and_roundtrips_the_rate
