@@ -22,7 +22,9 @@ The numbered delivery phases below are work packages inside the Scarlett-first a
 
 In parallel, the stock-driver bench session can settle the clock question; it needs no new driver. Record the trace and stock loopback baseline **before** switching device ownership.
 
-**Configuration walking:** `validate_solo_streaming_endpoints` checks the whole configuration’s framing and requires the matching endpoint and stereo PCM format in each selected altsetting. The [USB-01 format checks](../specs/SPEC-002-usb-and-controls.md#usb-01--solo-audiostreaming-formats) use the 271-byte stock fixture and mismatched declarations for both directions. **Next host-side M1 item:** establish the lifecycle model and replay its transitions against Rust (INV-01). The independent bench item remains the stock-driver clock trace; format descriptors do not settle pacing.
+**Configuration walking:** `validate_solo_streaming_endpoints` checks the whole configuration’s framing and requires the matching endpoint and stereo PCM format in each selected altsetting. The [USB-01 format checks](../specs/SPEC-002-usb-and-controls.md#usb-01--solo-audiostreaming-formats) use the 271-byte stock fixture and mismatched declarations for both directions.
+
+**Lifecycle:** the [host-side INV-01 model and Rust replay](verification.md#host-lifecycle--usb-04-inv-01) cover probe, streaming, drain, resume, recovery and unplug with explicit restart. The driver must connect those events to real URB, control and power callbacks in the guest. **Next host-side decision:** settle the ABI wire layout and coherent telemetry snapshot/lifetime contract at the M1 ABI checkpoint below. The independent bench item remains the stock-driver clock trace.
 
 ## Milestones and dependencies
 

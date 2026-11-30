@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "104b7fd7ee8f8a7fd30f3420c2aa177ea8e63b7c",
+  "red": "33c78a4308004deb2aa62ded9726a0be0ad9affb",
   "paths": ["crates/audio-proto/src/lib.rs"],
   "package": "audio-proto",
   "suite": "capabilities",
