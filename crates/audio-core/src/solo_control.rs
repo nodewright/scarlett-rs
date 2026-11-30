@@ -54,13 +54,18 @@ fn little_endian_u32(bytes: [u8; 4]) -> u32 {
 }
 
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
-pub const INIT_1_REQUEST: [u8; 16] = [0; 16];
+pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
-/// Validate the actual bytes of the `INIT_1` response. Only meaningful while
-/// this command is outstanding on the same attachment, after the interrupt ACK.
+/// Validate the `INIT_1` response after its interrupt ACK. Pass only the bytes
+/// actually received in a successful control read for this outstanding command
+/// on the same attachment: a full, all-zero reply is valid.
 #[must_use]
-pub fn valid_init_1_reply(_reply: &[u8]) -> bool {
-    false
+#[cfg_attr(creusot, ensures(result == (reply@.len() == 16 && reply[6]@ <= 1 &&
+    (forall<i> 0 <= i && i < 16 && i != 6 ==> reply[i] == 0u8))))]
+pub fn valid_init_1_reply(reply: &[u8]) -> bool {
+    // The normal reply echoes this empty request. With the initialization-only
+    // substitution of sequence zero, the entire 16-byte reply is zero.
+    reply == INIT_1_REQUEST || reply == [0; 16]
 }
 
 /// Solo initialization command 2, sent at sequence 1 after command 0 completes.
@@ -206,9 +211,39 @@ pub fn recover_encoded_read(read: ConfigRead) -> Option<ConfigRead> {
 #[cfg(kani)]
 mod proofs {
     use super::{
-        ConfigItem, ConfigRead, INIT_2_REQUEST, clock_frequency_request,
-        decode_init_2_firmware_version, decode_solo_clock_rate,
+        ConfigItem, ConfigRead, INIT_1_REQUEST, INIT_2_REQUEST, clock_frequency_request,
+        decode_init_2_firmware_version, decode_solo_clock_rate, valid_init_1_reply,
     };
+
+    #[kani::proof]
+    fn init_1_request_is_empty_at_sequence_one() {
+        let index: usize = kani::any();
+        kani::assume(index < INIT_1_REQUEST.len());
+        kani::assert(
+            INIT_1_REQUEST[index] == u8::from(index == 6),
+            "exact INIT_1 request byte",
+        );
+        kani::cover!(index == 6);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(17)]
+    fn init_1_reply_matches_only_a_successful_empty_response() {
+        let reply = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let accepted = valid_init_1_reply(reply);
+        if reply.len() == 16 {
+            let command = u32::from_le_bytes([reply[0], reply[1], reply[2], reply[3]]);
+            let payload = u16::from_le_bytes([reply[4], reply[5]]);
+            let sequence = u16::from_le_bytes([reply[6], reply[7]]);
+            let success = command == 0 && payload == 0 && sequence <= 1 && reply[8..16] == [0; 8];
+            kani::assert(accepted == success, "complete successful INIT_1 response");
+            kani::cover!(accepted && sequence == 0);
+            kani::cover!(accepted && sequence == 1);
+            kani::cover!(!accepted && command == 2);
+        } else {
+            kani::assert(!accepted, "reject any other transfer length");
+        }
+    }
 
     #[kani::proof]
     fn clock_frequency_request_preserves_target() {

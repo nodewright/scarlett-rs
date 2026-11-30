@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "4f2b7ca96ae897b1dd486fde3605118fd06f4abe",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_init_1",
+  "test": "init_1_accepts_only_a_complete_success_header",
+  "failure": "complete INIT_1 echoed response",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Accept exactly a complete 16-byte command-zero success response with no payload, clear reserved fields and the echoed or initialization-substituted sequence.",
+  "proofs": ["solo_control::proofs::init_1_reply_matches_only_a_successful_empty_response"],
+  "empirical": "The byte predicate cannot distinguish an actual all-zero response from a zero-filled allocation. The transport must check transfer status and actual length, and associate the response with the pending INIT_1 on this attachment."
+}

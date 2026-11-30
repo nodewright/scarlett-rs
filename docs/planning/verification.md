@@ -77,7 +77,15 @@ The response echoes the command and sequence, not the register address. The tran
 
 The [trusted Creusot toolchain rollout](https://github.com/EpicBlackWolfZ/Scarlett-RS/actions/runs/46361739646) published `ghcr.io/epicblackwolfz/scarlett-rs-ci@sha256:2eef1b7dd3a788ab31d3fd195b6d78d32593a35a3dab88032df2220a2536b8e4`. The separate hosted verifier pulled that digest, reached `task verify` in 403 seconds and passed on the prerequisite merge `1509b22`. The full codec gate at `3e9c7d4` passed natively and in the independently built rootless image, including both red/green replays and 181/181 production lines covered.
 
+### Solo INIT_1 header — USB-05
+
+After the initial unframed 24-byte read and notification setup, [upstream](https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8812-L8868) sends command zero (`INIT_1`) at sequence one. Both request and reply have empty payloads. The [offline regression](../../crates/audio-core/tests/solo_init_1.rs) accepts the exact echoed 16-byte header or a complete all-zero header (the sequence-zero substitution). It rejects short transfers, extra bytes and changes to the command, size, status or padding. This is the framed control reply following the interrupt ACK, not the ACK itself. No device transfer was performed.
+
+Kani checked every request byte (0/3 failed, 1/1 cover) and the reply predicate on a symbolic slice (0/154 failed, 3/3 covers); Creusot proved exact acceptance for arbitrary slices. In an isolated copy, accepting the first 16 bytes of a longer transfer failed the 17-byte regression, Kani's transfer-length assertion and the Creusot `valid_init_1_reply` postcondition. An outstanding request on the same attachment, successful USB status and actual transferred length are transport preconditions. Passing a zero-initialized receive buffer at its capacity would turn a missing reply into apparent success.
+
 ### Solo initialization firmware reply — USB-05
+
+This exchange follows the [INIT_1 header](#solo-init_1-header--usb-05); both commands start at sequence one, so match their command fields as well as their sequences.
 
 The [source-derived fixtures](../../crates/audio-core/tests/solo_initialization.rs) check the 16-byte `INIT_2` request and a 100-byte reply with a synthetic firmware value. The command is `2`; the request payload is empty and the reply declares 84 bytes. Only reply sequences `0` and `1` are valid for this initialization step at request sequence `1`. Status and padding must be zero. The firmware value occupies bytes 24–27 in little-endian order; other payload bytes are opaque.
 
