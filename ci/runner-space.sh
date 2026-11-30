@@ -29,6 +29,18 @@ if [[ -s $packages ]]; then
 fi
 after=$(available)
 printf 'Docker store after releasing Android packages: %s KiB free\n' "$after"
+# A publication needs room for both source archives and finished OCI layers.
+# Evict only the runner image's completed, versioned CodeQL cache entries.
+if [[ $1 == publish ]] && (( after < minimum )); then
+    for bundle in /opt/hostedtoolcache/CodeQL/*/x64; do
+        [[ $bundle =~ /CodeQL/[0-9]+\.[0-9]+\.[0-9]+/x64$ ]] || continue
+        [[ -f $bundle/pinned-version && -f $bundle.complete ]] || continue
+        printf 'Evicting unused hosted toolcache bundle: %s\n' "$bundle"
+        sudo -n rm -r --one-file-system -- "$bundle" "$bundle.complete"
+    done
+    after=$(available)
+    printf 'Docker store after releasing CodeQL cache: %s KiB free\n' "$after"
+fi
 if (( after < minimum )); then
     echo "Insufficient space for $1; stopping before registry access" >&2
     exit 1
