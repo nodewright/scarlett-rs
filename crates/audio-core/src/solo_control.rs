@@ -3,6 +3,41 @@
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
 
+/// Build a UAC2 clock-validity `CUR` read. Pass `bmControls` from the
+/// resolved source on this interface. No request is available if the source
+/// lacks the validity read bit, even if frequency reads are supported.
+#[must_use]
+#[cfg_attr(creusot, ensures((result != None) == (clock_source != 0u8 && (source_controls & 4u8) != 0u8)))]
+#[cfg_attr(creusot, ensures(match result {
+    Some(wire) => wire[0] == 161u8 && wire[1] == 1u8 && wire[2] == 0u8 && wire[3] == 2u8 &&
+        wire[4] == control_interface && wire[5] == clock_source && wire[6] == 1u8 && wire[7] == 0u8,
+    None => true,
+}))]
+pub fn clock_validity_request(
+    control_interface: u8,
+    clock_source: u8,
+    source_controls: u8,
+) -> Option<[u8; 8]> {
+    if clock_source == 0 || source_controls & 0x04 == 0 {
+        return None;
+    }
+    Some([0xa1, 1, 0, 2, control_interface, clock_source, 1, 0])
+}
+
+/// Decode the single byte received for a successful, matching validity read.
+/// Zero reports an invalid clock; nonzero reports valid, as in the stock
+/// driver. A transfer with any other length supplies no validity reading.
+#[must_use]
+#[cfg_attr(creusot, ensures(if reply@.len() == 1 {
+    result == Some(reply[0] != 0u8)
+} else { result == None }))]
+pub fn decode_clock_validity(reply: &[u8]) -> Option<bool> {
+    if reply.len() != 1 {
+        return None;
+    }
+    Some(reply[0] != 0)
+}
+
 /// Build the UAC2 sampling-frequency `CUR` read setup packet. The caller must
 /// resolve the `AudioControl` interface and clock source on this attachment.
 /// Entity ID zero does not address a clock source.
@@ -212,8 +247,56 @@ pub fn recover_encoded_read(read: ConfigRead) -> Option<ConfigRead> {
 mod proofs {
     use super::{
         ConfigItem, ConfigRead, INIT_1_REQUEST, INIT_2_REQUEST, clock_frequency_request,
-        decode_init_2_firmware_version, decode_solo_clock_rate, valid_init_1_reply,
+        clock_validity_request, decode_clock_validity, decode_init_2_firmware_version,
+        decode_solo_clock_rate, valid_init_1_reply,
     };
+
+    #[kani::proof]
+    fn clock_validity_request_requires_readable_source() {
+        let interface: u8 = kani::any();
+        let source: u8 = kani::any();
+        let controls: u8 = kani::any();
+        let request = clock_validity_request(interface, source, controls);
+        let validity = (controls >> 2) & 3;
+        kani::assert(
+            request.is_some() == (source != 0 && matches!(validity, 1 | 3)),
+            "require source ID and readable validity control",
+        );
+        if let Some(wire) = request {
+            kani::assert(
+                wire[0] == 0xa1 && wire[1] == 1 && u16::from_le_bytes([wire[2], wire[3]]) == 0x0200,
+                "class interface CUR read of master clock validity",
+            );
+            kani::assert(
+                u16::from_le_bytes([wire[4], wire[5]])
+                    == 256 * u16::from(source) + u16::from(interface)
+                    && u16::from_le_bytes([wire[6], wire[7]]) == 1,
+                "one byte from the resolved source and interface",
+            );
+        }
+        kani::cover!(controls == 7 && request.is_some());
+        kani::cover!(source != 0 && controls == 3 && request.is_none());
+    }
+
+    #[kani::proof]
+    fn clock_validity_reply_requires_one_received_byte() {
+        let reply = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let result = decode_clock_validity(reply);
+        if reply.len() == 1 {
+            kani::assert(
+                result == Some(reply[0] != 0),
+                "decode complete device validity flag",
+            );
+        } else {
+            kani::assert(
+                result.is_none(),
+                "reject incomplete or overlong validity reply",
+            );
+        }
+        kani::cover!(result == Some(false));
+        kani::cover!(result == Some(true) && reply[0] == 255);
+        kani::cover!(reply.len() > 1 && result.is_none());
+    }
 
     #[kani::proof]
     fn init_1_request_is_empty_at_sequence_one() {
