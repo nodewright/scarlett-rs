@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "83fe4066218b6bb30780dae62bc9dbb961a85d3b",
+  "red": "dcc1fe3433b0bb6120702acbce9db45e7010318b",
   "paths": ["crates/audio-core/src/capture.rs", "crates/audio-core/src/lib.rs"],
   "package": "audio-core",
   "suite": "capture_batch",
