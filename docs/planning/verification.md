@@ -60,7 +60,7 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 
 At `a450187`, `QUALITY_BASE=cfa47085601389017014477c9485bc782811e2f3 task verify` passed natively and in the locally built image. Both runs covered 130/130 production Rust lines and produced identical frozen release libraries (SHA-256 `aab1b252d358fa356bc5be098137548459267f5e30cbe0fcf5c82c86137bb314`). In isolated copies, admitting `Submit` in `Recovering` failed Kani's exact admission check, and changing failed restore to `Idle` failed Rust replay at trace 5, row 107.
 
-The [verification workflow](../../.github/workflows/verify.yml) runs the shared gate on pushes, pull requests, nightly and on release publication. Hosted lifecycle verification awaits publication of the [prerequisite image](https://github.com/EpicBlackWolfZ/Scarlett-RS/pull/6).
+The [verification workflow](../../.github/workflows/verify.yml) runs the shared gate on pushes, pull requests, nightly and on release publication. The [trusted `main` rollout](https://github.com/EpicBlackWolfZ/Scarlett-RS/actions/runs/46328622387) published `ghcr.io/epicblackwolfz/scarlett-rs-ci@sha256:d220b7f3d2e719a6a24ca5f956bc44404d84ff77ba86ce49ecff6fddfc5fcf62`; a separate hosted job pulled that digest, reached verification in 204 seconds and passed the prerequisite gate.
 
 The owner is serialized. The adapter must account once for each successful PM operation and request retirement, segregate callbacks by attachment, and acknowledge restoration only after controls are restored. These are obligations for guest integration; the host checks do not exercise Linux PM, ALSA or hardware.
 
