@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "6be1ace999494f8a468de8a1853d66583f701ee5",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_initialization",
+  "test": "firmware_version_requires_a_complete_init_2_reply",
+  "failure": "valid INIT_2 reply yields its firmware version",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Return the raw little-endian firmware field only from a complete successful INIT_2 reply, allowing either of the two initialization sequence values.",
+  "proofs": ["solo_control::proofs::init_2_reply_returns_exact_firmware_version"],
+  "empirical": "The transport must supply the actual received bytes for the pending initialization request on this attachment. Reading the unit's version independently remains a guest/bench check."
+}
