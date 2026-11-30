@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "6be1ace999494f8a468de8a1853d66583f701ee5",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_initialization",
+  "test": "init_2_request_has_no_payload_and_uses_sequence_one",
+  "failure": "exact Solo INIT_2 request",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Represent the fixed, empty-payload initialization command 2 at sequence 1, including all reserved header bytes.",
+  "proofs": ["solo_control::proofs::init_2_request_has_only_command_and_sequence"],
+  "empirical": "The caller must select the correct device and initialization step. USB setup, interrupt ACKs and device acceptance require guest and bench testing."
+}

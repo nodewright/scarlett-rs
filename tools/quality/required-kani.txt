@@ -7,4 +7,6 @@ proofs::packet_range_is_exact_and_in_bounds
 proofs::capture_range_respects_dma_and_ring_grant
 solo_control::proofs::config_read_request_encodes_exact_fields
 solo_control::proofs::config_read_reply_requires_exact_header
+solo_control::proofs::init_2_request_has_only_command_and_sequence
+solo_control::proofs::init_2_reply_returns_exact_firmware_version
 lifecycle::proofs::transitions_preserve_resources_and_quiescence

@@ -3,6 +3,42 @@
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
 
+/// Solo initialization command 2, sent at sequence 1 after command 0 completes.
+/// This message excludes the USB setup packet and has no payload.
+pub const INIT_2_REQUEST: [u8; 16] = [2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+/// Read the raw firmware version from a complete, successful `INIT_2` reply.
+/// Pass the bytes actually received, including the message header. Either the
+/// echoed sequence (1) or its initialization-only substitute (0) is accepted.
+/// The caller must be waiting for this initialization step on the same attachment.
+#[must_use]
+#[cfg_attr(creusot, ensures((result != None) == (
+    reply@.len() == 100 && reply[0] == 2u8 && reply[1] == 0u8 &&
+    reply[2] == 0u8 && reply[3] == 0u8 && reply[4] == 84u8 && reply[5] == 0u8 &&
+    reply[6]@ <= 1 && (forall<i> 7 <= i && i < 16 ==> reply[i] == 0u8)
+)))]
+#[cfg_attr(creusot, ensures(match result {
+    Some(version) => version@ == reply[24]@ + 256 * reply[25]@ +
+        65536 * reply[26]@ + 16777216 * reply[27]@,
+    None => true,
+}))]
+pub fn decode_init_2_firmware_version(reply: &[u8]) -> Option<u32> {
+    if reply.len() != 100 {
+        return None;
+    }
+    // Command 2, 84 payload bytes, sequence 0 or 1, zero status and pad.
+    if reply[..6] != [2, 0, 0, 0, 84, 0] || reply[6] > 1 || reply[7..16] != [0; 9] {
+        return None;
+    }
+    // The firmware version is a little-endian u32 at payload offset eight.
+    Some(
+        u32::from(reply[24])
+            + 0x100 * u32::from(reply[25])
+            + 0x1_0000 * u32::from(reply[26])
+            + 0x100_0000 * u32::from(reply[27]),
+    )
+}
+
 /// One-byte configuration items in the Solo Gen 3a map.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
@@ -112,7 +148,41 @@ pub fn recover_encoded_read(read: ConfigRead) -> Option<ConfigRead> {
 
 #[cfg(kani)]
 mod proofs {
-    use super::{ConfigItem, ConfigRead};
+    use super::{ConfigItem, ConfigRead, INIT_2_REQUEST, decode_init_2_firmware_version};
+
+    #[kani::proof]
+    fn init_2_request_has_only_command_and_sequence() {
+        let wire = INIT_2_REQUEST;
+        let index: usize = kani::any();
+        kani::assume(index < wire.len());
+        let expected = match index {
+            0 => 2, // command, little endian
+            6 => 1, // sequence, little endian
+            _ => 0,
+        };
+        kani::assert(wire[index] == expected, "exact INIT_2 request byte");
+        kani::cover!(index == 15);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(17)]
+    fn init_2_reply_returns_exact_firmware_version() {
+        let wire: [u8; 101] = kani::any();
+        let len: usize = kani::any();
+        kani::assume(len <= wire.len());
+        let result = decode_init_2_firmware_version(&wire[..len]);
+        let sequence = u16::from_le_bytes([wire[6], wire[7]]);
+        let valid = len == 100
+            && u32::from_le_bytes([wire[0], wire[1], wire[2], wire[3]]) == 2
+            && u16::from_le_bytes([wire[4], wire[5]]) == 84
+            && sequence <= 1
+            && wire[8..16] == [0; 8];
+        let firmware = u32::from_le_bytes([wire[24], wire[25], wire[26], wire[27]]);
+        kani::assert(result == valid.then_some(firmware), "exact INIT_2 reply");
+        kani::cover!(sequence == 0 && result == Some(u32::MAX));
+        kani::cover!(sequence == 1 && result == Some(0));
+        kani::cover!(len == 100 && sequence == 2 && result.is_none());
+    }
 
     #[kani::proof]
     #[kani::unwind(25)]
