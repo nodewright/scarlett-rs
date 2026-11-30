@@ -100,19 +100,7 @@ func copyCandidate(t *testing.T, dir string) string {
 }
 
 func TestRingProof(t *testing.T) {
-	var report struct {
-		Results struct {
-			Success     bool
-			EntireCrate bool `json:"is-verifying-entire-crate"`
-			Verified    int
-		} `json:"verification-results"`
-		Functions map[string]json.RawMessage `json:"func-details"`
-	}
-	decode(t, filepath.Join(root(t), "target/quality/ring-verus.json"), &report)
-	if !report.Results.Success || !report.Results.EntireCrate || report.Results.Verified < 1 {
-		t.Fatal("expected a successful full-crate Verus proof")
-	}
-	for _, function := range []string{
+	requireVerusFunctions(t, "ring",
 		"ring::ProducerCursor::plan_write",
 		"ring::ConsumerCursor::plan_read",
 		"ring::empty_cursors_align",
@@ -123,7 +111,28 @@ func TestRingProof(t *testing.T) {
 		"ring::copy_span",
 		"ring::ConsumerCursor::read_frames",
 		"ring::empty_ring_roundtrip",
-	} {
+	)
+}
+
+func TestPlaybackPacketProof(t *testing.T) {
+	requireVerusFunctions(t, "solo_rate", "solo_rate::solo_rate_supported", "solo_rate::solo_playback_packet_bytes")
+}
+
+func requireVerusFunctions(t *testing.T, module string, functions ...string) {
+	t.Helper()
+	var report struct {
+		Results struct {
+			Success     bool
+			EntireCrate bool `json:"is-verifying-entire-crate"`
+			Verified    int
+		} `json:"verification-results"`
+		Functions map[string]json.RawMessage `json:"func-details"`
+	}
+	decode(t, filepath.Join(root(t), "target/quality", module+"-verus.json"), &report)
+	if !report.Results.Success || !report.Results.EntireCrate || report.Results.Verified < 1 {
+		t.Fatal("expected a successful full-crate Verus proof")
+	}
+	for _, function := range functions {
 		if _, ok := report.Functions[function]; !ok {
 			t.Fatalf("missing required Verus function %s", function)
 		}
