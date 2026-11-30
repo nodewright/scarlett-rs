@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "db4af19852280d157e57523b35a030bb596beaa3",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/playback.rs"],
+  "package": "audio-core",
+  "suite": "playback_copy",
+  "test": "copy_exactly_one_playback_packet_from_the_fifo_grant",
+  "failure": "fill the reserved playback slot from the wrapped FIFO grant",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "Prepare one admitted Solo playback packet from the readable FIFO prefix. Check the entire slot and the available grant before modifying any transfer byte.",
+  "proofs": ["playback::proofs::playback_copy_changes_exactly_the_admitted_fifo_prefix", "solo_rate::proofs::playback_packet_admits_exactly_the_rate_and_endpoint_window"],
+  "empirical": "The caller supplies stable readable spans in FIFO order and a CPU-owned transfer buffer with its actual reservation. Returning a byte count does not advance a cursor, choose pacing, submit DMA or qualify an ALSA stream."
+}

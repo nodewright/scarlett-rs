@@ -6,7 +6,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 
 | Criteria | Checked target or planned target | Current status |
 | --- | --- | --- |
-| USB-01/02, part of INV-02 | Device match, descriptor and packet validation, clock-frequency readback | See [identity](#device-identity-and-link-speed--usb-01), [configuration clock lookup](#clock-lookup-from-a-complete-configuration--usb-01), [clock read](#clock-frequency-readback--usb-01), walker, format and [capture grant](#capture-packet-admission--usb-02). Live altsetting and rate discovery, obtaining the ring grant, and DMA ownership remain open. |
+| USB-01/02, part of INV-02 | Device match, descriptor and packet validation, clock-frequency readback | See [identity](#device-identity-and-link-speed--usb-01), [configuration clock lookup](#clock-lookup-from-a-complete-configuration--usb-01), [clock read](#clock-frequency-readback--usb-01), walker, format, [capture grant](#capture-packet-admission--usb-02) and [playback copy](#playback-slot-preparation--usb-02). Live altsetting and rate discovery, obtaining the ring grant, and DMA ownership remain open. |
 | USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule; [production playback packet bounds](#playback-packet-admission--usb-03-inv-04) | The ideal model and per-packet admission are separate checks. Stock traces, a verified scheduler, cumulative behavior and real duplex remain open. |
 | ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | [Assigned capability bits](#abi-02--assigned-capability-bits) checked. The containing wire schema, snapshot/lifetime policy and dispatch remain open. |
 | USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings | See [host lifecycle](#host-lifecycle--usb-04-inv-01), [paired cursor alignment](#paired-ring-cursors--inv-03), [cached observations](#cached-peer-positions--inv-03), [sequential payload copies](#sequential-frame-copies--inv-03) and the [one-slot Loom model](#one-slot-publication-and-retirement--inv-03). Concurrent storage ownership, FFI and guest teardown remain open. |
@@ -36,6 +36,16 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 In isolated copies, rounding 44.1 kHz down before subtracting one admitted four frames, and changing the endpoint comparison to reject equality rejected valid exact fits. Both changes failed the boundary test, the Kani oracle and the Verus postcondition.
 
 A scheduler could repeatedly select a legal packet size and still drift. The checked bound does not establish the active rate, measured feedback, cumulative accuracy, data availability, or a functioning stream. [ADR-010](../adrs/ADR-010-solo-clock-selection.md) still requires stock playback-only and duplex traces before choosing the pacing algorithm.
+
+### Playback slot preparation — USB-02
+
+[`fill_solo_playback_packet`](../../crates/audio-core/src/playback.rs) first applies the [per-packet size bound](#playback-packet-admission--usb-03-inv-04). The entire reserved range must be in the CPU-owned transfer buffer, the packet must fit the reservation, and the two readable grant spans must supply every byte. Success returns the payload length and fills just that prefix of the slot, in FIFO order. Failure returns `None` and preserves the whole buffer. Only the returned length is ready for submission; a larger reservation may still contain old bytes after the payload.
+
+The [integration suite](../../crates/audio-core/tests/playback_copy.rs) covers a 48-byte packet across a ring wrap, incomplete grants and reservations, unchanged guard bytes, and exact 200-byte packets split across either or both spans. The wrapped-copy assertion failed on `db4af19` and passed unchanged on the implementation.
+
+`playback_copy_changes_exactly_the_admitted_fifo_prefix` (Kani 0.68.0, x86-64) compares the return value and an arbitrary output byte against the logical FIFO prefix or original byte. It checks all possible bytes and wrapped grants in a 52-byte ring, a 54-byte transfer buffer, arbitrary `usize` reservation endpoints, and all rate, frame-count and endpoint-limit inputs. The **copy proof is bounded**: only 40- and 48-byte packets can succeed in that fixture. There were 0/183 failures and all three cover goals were reached. Replacing the wrapped copy with zeros in an isolated checkout failed the ordinary test and the Kani byte assertion.
+
+The caller supplies the real reservation and a stable grant. Cursor release, handling an underrun, DMA submission and retirement, and stock playback-only and duplex scheduling still need integration evidence.
 
 ### Device identity and link speed — USB-01
 
