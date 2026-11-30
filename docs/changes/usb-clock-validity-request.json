@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "b659a203a73ae00598f6e51a2dffa400da735e6c",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "clock_validity",
+  "test": "clock_validity_read_requires_the_sources_own_readable_control",
+  "failure": "read the advertised Solo clock validity control",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Emit the one-byte UAC2 validity CUR read only for a resolved nonzero clock source advertising a readable validity control.",
+  "proofs": ["solo_control::proofs::clock_validity_request_requires_readable_source"],
+  "empirical": "The caller must select the descriptor and control interface on the same attachment. No control transfer was submitted."
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "b659a203a73ae00598f6e51a2dffa400da735e6c",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "clock_validity",
+  "test": "clock_validity_readback_distinguishes_invalid_from_missing",
+  "failure": "a complete zero byte reports an invalid clock",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Interpret a single validity byte as the stock driver does, while distinguishing a reported invalid clock from missing or malformed data.",
+  "proofs": ["solo_control::proofs::clock_validity_reply_requires_one_received_byte"],
+  "empirical": "Only bytes actually received from a successful, matching request may be decoded. This reading does not establish continued stability or playback timing."
+}
