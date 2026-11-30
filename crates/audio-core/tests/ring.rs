@@ -20,6 +20,15 @@ fn whole_packet_ranges_survive_independent_sequence_and_slot_wraps() {
         "whole packet splits at the physical end even when the sequence wraps"
     );
     let next = plan.unwrap().next;
+    // MAX % 3 and 0 % 3 are both zero. Two live frames must use different slots.
+    let near_wrap = ProducerCursor {
+        sequence: u32::MAX,
+        slot: 0,
+    };
+    let first = near_wrap.plan_write(u32::MAX, 3, 1).unwrap();
+    let second = first.next.plan_write(u32::MAX, 3, 1).unwrap();
+    assert_eq!(first.first, 0..1);
+    assert_eq!(second.first, 1..2);
     assert_eq!(next.plan_write(u32::MAX, 3, 2), None);
     assert_eq!(
         next.plan_write(u32::MAX, 3, 1),
