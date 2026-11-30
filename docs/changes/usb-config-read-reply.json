@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "79ea548413a4305f470ee71608eabb19aee8351f",
+  "red": "65e5909e5853752ceb74b012a3cbd84f8c7b9f5f",
   "paths": ["crates/audio-core/src/solo_control.rs"],
   "package": "audio-core",
   "suite": "solo_control",
