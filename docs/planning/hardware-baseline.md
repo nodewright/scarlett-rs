@@ -9,7 +9,7 @@
 | Playback | Interface 1 alt 1, OUT `0x01`, synchronous isochronous **data**, `wMaxPacketSize=200`, `bInterval=1` | At high speed the service interval here is 125 µs. Check a maximum of 25 complete 8-byte stereo frames per packet on this altsetting. |
 | Capture | Interface 2 alt 1, IN `0x81`, same type, packet limit and interval | Both directions were stopped. No actual packet cadence or clock drift was measured. See [ADR-010](../adrs/ADR-010-solo-clock-selection.md). |
 | PCM | Both directions: 2 channels, `S32_LE`, 24 significant bits; ALSA lists 44.1, 48, 88.2, 96, 176.4 and 192 kHz | Validates the format/rate fixture for this unit. `FL FR` in the channel map does not establish the physical mic/guitar wiring; test isolation using separate inputs. |
-| Vendor interface | Interface 3, vendor-specific; interrupt IN `0x83`, 64 bytes | Investigate notifications independently from audio clocking. |
+| Vendor interface | Interface 3 alt 0, class/subclass/protocol `ff/01/20`; interrupt IN `0x83`, 64 bytes, `bInterval=1` | The [host lookup](verification.md#solo-vendor-interface-discovery--usb-05) finds the EP0 target in the cached configuration. |
 | Stock controls | Stock ALSA reports firmware value `1605`; Air, input 2 Line/Inst, Direct Monitor, phantom power and phantom persistence are listed read/write | No control was changed. No MSD or hardware-meter mixer control was listed; this does **not** prove the protocol lacks them. A listed phantom switch does not expand the Phase 1 product scope. |
 
 ### Reproduce the inspection
@@ -67,6 +67,8 @@ The [Gen 3a map][gen3a] and [bit unpacking][get] select bit 0 for Air and input 
 
 The [EP0 helpers][ep0] use **class/interface** requests on the resolved vendor interface, with `wValue=0`. The [request numbers][ep0-codes] distinguish the initial unframed read (`0`), sending a framed command (`2`), and reading the framed reply (`3`). For the Air fixture above and vendor interface 3, the derived setup bytes are `21 02 00 00 03 00 18 00` to send and `a1 03 00 00 03 00 11 00` to receive. These are setup packets for the documented messages, not observed traffic.
 
+The [upstream lookup][fc-interface] obtains the interface number and endpoint geometry from the vendor interface. The host lookup recognizes the default altsetting and endpoint profile in the [cached configuration](../../crates/audio-core/tests/fixtures/solo-0645-config.bin); a different or ambiguous profile supplies no EP0 target.
+
 [mixer]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c
 [id]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2474
 [solo]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L1699-L1710
@@ -83,3 +85,4 @@ The [EP0 helpers][ep0] use **class/interface** requests on the resolved vendor i
 [ep0-codes]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2518-L2520
 [monitor-bool]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L7232-L7247
 [msd-bool]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L7581-L7625
+[fc-interface]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8743-L8774
