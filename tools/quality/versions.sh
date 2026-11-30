@@ -53,7 +53,11 @@ expect creusot "cargo-creusot $CREUSOT_VERSION" "$("$codec/cargo-creusot" creuso
 expect why3 'Why3 platform, version 1.8.2+git' "$("$codec/why3" --version)"
 expect why3find 'why3find v1.3.0+dev' "$("$codec/why3find" --version)"
 driver="$CREUSOT_DATA_HOME/toolchains/$CREUSOT_RUST_TOOLCHAIN/bin/creusot-rustc"
-expect creusot-rust "$(rustup run "$CREUSOT_RUST_TOOLCHAIN" rustc -V)" "$(rustup run "$CREUSOT_RUST_TOOLCHAIN" "$driver" --version)"
+# Check command status before comparing: two failed rustup invocations both
+# produce empty stdout when the proof-only toolchain is missing.
+compiler_version=$(rustup run "$CREUSOT_RUST_TOOLCHAIN" rustc -V)
+driver_version=$(rustup run "$CREUSOT_RUST_TOOLCHAIN" "$driver" --version)
+expect creusot-rust "$compiler_version" "$driver_version"
 (cd "$codec" && sha256sum --check --status <<'SOLVERS'
 80d41dd9cf4b024be7412e499f81960ddc63978f5d78a29311a05aaab125681a  alt-ergo
 44d6ba3c78204de660489b282a6b2159fafbf57813e6795ca8b2e2b83257328e  z3
