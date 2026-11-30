@@ -162,6 +162,7 @@ tasks:
     cmds:
       - task: install-model-tools
       - task: install-creusot
+      - task: install-verus
       - cargo install --locked --root target/quality-tools --version "$LLVM_COV_VERSION" cargo-llvm-cov
       - cargo install --locked --root target/quality-tools --version "$AUDIT_VERSION" cargo-audit
       - cargo install --locked --root target/quality-tools --version "$LYCHEE_VERSION" lychee
@@ -183,3 +184,8 @@ tasks:
     desc: Install the pinned offline codec verifier and solvers (native build needs autoconf, GMP/zlib development files and opam sandbox support)
     cmds:
       - QUALITY_BIN="$PWD/target/quality-tools/bin" bash ci/toolchain/install.sh creusot
+
+  install-verus:
+    desc: Install the pinned Verus release, its solver and private proof compiler
+    cmds:
+      - QUALITY_BIN="$PWD/target/quality-tools/bin" bash ci/toolchain/install.sh verus

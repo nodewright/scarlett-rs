@@ -119,6 +119,8 @@ Two allocation-free candidates expose safe, borrowed producer/consumer handles. 
 
 No dependency or capacity policy is selected. A safe caller still relies on the library's internal unsafe storage access and atomic publication. An implementation review must connect the chosen counters, slot ownership and capacity to the executable Verus FIFO proof, and check producer/consumer interleavings with Loom. These sequential examples do not establish IRQ ordering, DMA lifetime or kernel suitability.
 
+**Verifier prerequisite:** [`task install-verus`](../../Taskfile.yml) installs Verus `0.2026.11.29.f823b28` for Linux x86-64, including Z3 4.16.0 and a private Rust 1.100.0 compiler. `task versions` verifies one executable widening/increment postcondition from scratch with `--no-cheating`. Removing the increment fails that postcondition; a missing private compiler fails before rustup can create its home. The probe also passed with the checkout and tools mounted read-only and networking disabled. This establishes tool availability, not FIFO or atomic ordering. Roll back provisioning by reverting the recipe and version pins to the previous published key.
+
 ## Engineering gate evidence (ENG-01–07)
 
 `task verify` is the local/CI entry point. The first local qualification used x86-64 Linux, Rust 1.100.1, Lean 4.34.0 and the [pinned gate tools](../../tools/quality/versions.env).
