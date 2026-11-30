@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 recipe=$(dirname "$(realpath "$0")")
-if [[ $1 == models ]]; then
+if [[ $1 == models || $1 == creusot ]]; then
     cd tools/quality # standalone native install; QUALITY_BIN is absolute
 else
     cd /opt/recipe
@@ -17,9 +17,19 @@ fetch() {
 }
 
 if [[ $1 == system ]]; then
-    # The base fixes the dependency closure. Install the two missing decompressors
-    # by verified package content; never refresh a floating apt index.
+    # Add missing build prerequisites by verified Debian package content.
     fetch https://deb.debian.org/debian-security/pool/updates/main/libz/libzstd/zstd_1.5.7+dfsg-1+deb13u1_amd64.deb eec2690bbe69b317ae9adda028e87e44b60e11b39aeca44b83e325a765cc4a0a
+    dpkg -i "$temp/download"
+    deb=https://deb.debian.org/debian/pool/main
+    fetch "$deb/m/m4/m4_1.4.19-8_amd64.deb" 221b3e224708c1da2a1a88b6824380593579b2254ae7d914afa14cbd5d343334
+    dpkg -i "$temp/download"
+    fetch "$deb/a/autoconf/autoconf_2.72-3.1_all.deb" 0de76b647b0afb6c7934999aaefeb463656c147672464a367df1019969e77af3
+    dpkg -i "$temp/download"
+    fetch "$deb/g/gmp/libgmpxx4ldbl_6.3.0+dfsg-3_amd64.deb" 344c4cc65d955ac1b0f0a390d8bf5ad288fb1fda9e9f31f86d43ea6098eae603
+    dpkg -i "$temp/download"
+    fetch "$deb/g/gmp/libgmp-dev_6.3.0+dfsg-3_amd64.deb" 68f392cc03f896ecc3764eb4844d2a898ff016f47dda160465f152f811152b81
+    dpkg -i "$temp/download"
+    fetch "$deb/z/zlib/zlib1g-dev_1.3.dfsg+really1.3.1-1+deb13u1_amd64.deb" 88ebb839a7a54c97dceb647e2a2bfa2451d6f440801ceef3d56f654022637eb9
     dpkg -i "$temp/download"
     fetch https://deb.debian.org/debian/pool/main/x/xz-utils/xz-utils_5.8.1-1+deb13u2_amd64.deb 66b060ef2f09722c947ba019da5e9a63f6bac9d7bf90b32339a72c0390acc53f
     dpkg -i "$temp/download"
@@ -44,6 +54,12 @@ install_models() {
     install_extractor
 }
 if [[ $1 == models ]]; then install_models; exit; fi
+if [[ $1 == creusot || $1 == image-creusot ]]; then
+    # shellcheck source=/dev/null
+    source "$recipe/install-creusot.sh"
+    install_creusot "$1"
+    exit
+fi
 
 mkdir -p "$QUALITY_BIN" "$HOME/lean"
 test "$(go env GOVERSION)" = "go$(cat go-version)"
