@@ -140,6 +140,8 @@ tasks:
         test -s "$root/decode_solo_clock_rate.coma"
         test -s "$root/clock_validity_request.coma"
         test -s "$root/decode_clock_validity.coma"
+        test -s "$root/impl_ClockRangeRead/count_request.coma"
+        test -s "$root/impl_ClockRangeRead/table_request.coma"
 
   ring:
     desc: Check ring plans, cursor alignment and sequential frame copies
