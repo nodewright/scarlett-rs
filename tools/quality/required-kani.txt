@@ -15,6 +15,8 @@ solo_control::proofs::init_1_reply_matches_only_a_successful_empty_response
 solo_control::proofs::init_2_reply_returns_exact_firmware_version
 solo_control::proofs::clock_frequency_request_preserves_target
 solo_control::proofs::clock_frequency_readback_requires_supported_rate
+solo_control::clock_range::proofs::range_frame_matches_probe_and_usb_limit
+solo_control::clock_range::proofs::range_membership_checks_even_the_row_after_a_hit
 solo_control::proofs::clock_validity_request_requires_readable_source
 solo_control::proofs::clock_validity_reply_requires_one_received_byte
 lifecycle::proofs::transitions_preserve_resources_and_quiescence

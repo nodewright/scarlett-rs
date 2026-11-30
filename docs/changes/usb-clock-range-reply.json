@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "54c5e58c453d11523cc1e689ffc809a25fa3030d",
+  "paths": ["crates/audio-core/src/clock_range.rs", "crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "clock_range_reply",
+  "test": "only_report_solo_rates_on_the_grid_of_a_complete_range",
+  "failure": "report exactly the Solo rates advertised by the complete table",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Check the echoed count, complete byte length, ordering and resolution of every frequency subrange before reporting membership in the Solo rate profile. Invalid or unsupported encodings supply no observation.",
+  "proofs": ["solo_control::clock_range::proofs::range_frame_matches_probe_and_usb_limit", "solo_control::clock_range::proofs::range_membership_checks_even_the_row_after_a_hit"],
+  "empirical": "The caller supplies the probed count and actual bytes from successful matching transfers on the same source and attachment. Synthetic range data does not demonstrate the device's live rates, current setting or pacing."
+}

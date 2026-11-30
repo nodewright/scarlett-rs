@@ -138,6 +138,9 @@ tasks:
         test -s "$root/decode_init_2_firmware_version.coma"
         test -s "$root/clock_frequency_request.coma"
         test -s "$root/decode_solo_clock_rate.coma"
+        test -s "$root/clock_range/solo_clock_range_supports.coma"
+        test -s "$root/clock_range/complete_table.coma"
+        test -s "$root/clock_range/check_subrange.coma"
         test -s "$root/clock_validity_request.coma"
         test -s "$root/decode_clock_validity.coma"
 
