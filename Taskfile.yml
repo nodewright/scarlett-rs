@@ -134,7 +134,7 @@ tasks:
         test -s "$root/decode_solo_clock_rate.coma"
 
   ring:
-    desc: Check the production ring write geometry for arbitrary counters and capacities
+    desc: Check the production ring read and write ranges for arbitrary counters and capacities
     cmds:
       - |
         set -eu

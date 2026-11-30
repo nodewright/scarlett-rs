@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "9b4500463fd12c8a38c2673340041f95064f2ca0",
+  "paths": ["crates/audio-core/src/ring.rs"],
+  "package": "audio-core",
+  "suite": "ring_read",
+  "test": "exact_reads_return_the_oldest_frames_across_both_wraps",
+  "failure": "read the oldest complete prefix across both wraps",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Return the oldest requested frames in FIFO index order only if the complete read is available. Advance the physical and logical cursors independently and retire exactly that count, including across wrap.",
+  "proofs": ["ring::proofs::exact_read_visits_each_requested_frame_in_order"],
+  "empirical": "The caller must own the consumer cursor, acquire a same-ring producer sequence and release the head only after reading the payload. This method does not synchronize storage or choose a playback underrun policy."
+}
