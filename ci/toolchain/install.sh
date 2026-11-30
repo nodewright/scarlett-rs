@@ -21,6 +21,13 @@ if [[ $1 == system ]]; then
     fetch https://deb.debian.org/debian-security/pool/updates/main/libz/libzstd/zstd_1.5.7+dfsg-1+deb13u1_amd64.deb eec2690bbe69b317ae9adda028e87e44b60e11b39aeca44b83e325a765cc4a0a
     dpkg -i "$temp/download"
     deb=https://deb.debian.org/debian/pool/main
+    # opam requires unzip and uses rsync for the pinned local registry.
+    fetch "$deb/u/unzip/unzip_6.0-29+deb13u1_amd64.deb" fc11f8736bdec6fc46a6864f75bce0c8206a790df37dbcab5ddb25b1bf0f58f0
+    dpkg -i "$temp/download"
+    fetch "$deb/p/popt/libpopt0_1.19+dfsg-2_amd64.deb" 07f649b706852af937654295697dcfc7858f3295718ec18681dce1704663e4f2
+    dpkg -i "$temp/download"
+    fetch "$deb/r/rsync/rsync_3.5.0+ds1-0+deb13u2_amd64.deb" ae4136280d73f307f0908d9aa8e0f05d94b9ad8c35124ba9b83cb994c2f337e8
+    dpkg -i "$temp/download"
     fetch "$deb/m/m4/m4_1.4.19-8_amd64.deb" 221b3e224708c1da2a1a88b6824380593579b2254ae7d914afa14cbd5d343334
     dpkg -i "$temp/download"
     fetch "$deb/a/autoconf/autoconf_2.72-3.1_all.deb" 0de76b647b0afb6c7934999aaefeb463656c147672464a367df1019969e77af3
