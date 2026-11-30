@@ -338,7 +338,10 @@ impl ConfigRead {
         }
     )))]
     #[cfg_attr(creusot, ensures(match result {
-        Some(enabled) => enabled == ((reply[16] & 1u8) != 0u8),
+        Some(enabled) => enabled == match self.item {
+            ConfigItem::Air | ConfigItem::InputLevel => (reply[16] & 1u8) != 0u8,
+            ConfigItem::DirectMonitor | ConfigItem::Msd => reply[16] == 1u8,
+        },
         None => true,
     }))]
     #[must_use]
