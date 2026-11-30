@@ -1,0 +1,18 @@
+{
+  "kind": "behavior",
+  "red": "dcc1fe3433b0bb6120702acbce9db45e7010318b",
+  "paths": ["crates/audio-core/src/capture.rs", "crates/audio-core/src/lib.rs"],
+  "package": "audio-core",
+  "suite": "capture_batch",
+  "test": "drop_a_bad_slot_without_losing_its_neighbors",
+  "failure": "count only rejected packets and deliver both valid neighbors",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "Check the per-packet completion status and submitted slot before copying. Preserve the order of whole accepted payloads, count each rejected packet once and continue without consuming its grant space.",
+  "proofs": [
+    "capture::proofs::completion_range_is_confined_to_its_submitted_slot",
+    "capture::proofs::batch_preserves_packet_order_and_every_unwritten_byte"
+  ],
+  "empirical": "The caller supplies a deliverable URB, matched submitted slots, stable initialized transfer bytes, verified format and a producer-owned split grant. No kernel DMA retirement, ring publication or device throughput is demonstrated."
+}
