@@ -1,11 +1,10 @@
 //! Read-only Solo Gen 3 control messages, excluding the USB setup packet.
 
 #[cfg(creusot)]
-use creusot_std::prelude::{DeepModel, ensures};
+use creusot_std::prelude::ensures;
 
 /// One-byte configuration items in the Solo Gen 3a map.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[cfg_attr(creusot, derive(DeepModel))]
+#[derive(Clone, Copy, Debug)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum ConfigItem {
     /// Air mode of input 1.
@@ -19,8 +18,7 @@ pub enum ConfigItem {
 }
 
 /// A single `GET_DATA` request and the sequence expected in its reply.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[cfg_attr(creusot, derive(DeepModel))]
+#[derive(Clone, Copy, Debug)]
 pub struct ConfigRead {
     /// Register being queried.
     pub item: ConfigItem,
@@ -30,6 +28,9 @@ pub struct ConfigRead {
 
 impl ConfigRead {
     #[cfg_attr(creusot, ensures(result[6]@ + 256 * result[7]@ == self.sequence@))]
+    #[cfg_attr(creusot, ensures(result[0] == 0u8 && result[1] == 0u8 && result[2] == 128u8 && result[3] == 0u8))]
+    #[cfg_attr(creusot, ensures(result[4] == payload_length && result[5] == 0u8))]
+    #[cfg_attr(creusot, ensures(forall<i> 8 <= i && i < 16 ==> result[i] == 0u8))]
     fn header(self, payload_length: u8) -> [u8; 16] {
         let mut header = [0; 16];
         // GET_DATA = 0x0080_0000, little endian; error and pad stay zero.
@@ -47,11 +48,16 @@ impl ConfigRead {
     }
 
     /// Encode the header and eight-byte `GET_DATA` payload in wire order.
+    #[cfg_attr(creusot, ensures(result[0] == 0u8 && result[1] == 0u8 && result[2] == 128u8 && result[3] == 0u8))]
+    #[cfg_attr(creusot, ensures(result[4] == 8u8 && result[5] == 0u8))]
     #[cfg_attr(creusot, ensures(result[6]@ + 256 * result[7]@ == self.sequence@))]
+    #[cfg_attr(creusot, ensures(forall<i> 8 <= i && i < 16 ==> result[i] == 0u8))]
     #[cfg_attr(creusot, ensures(result[16] == match self.item {
         ConfigItem::Air => 9u8, ConfigItem::InputLevel => 8u8,
         ConfigItem::DirectMonitor => 7u8, ConfigItem::Msd => 4u8,
     }))]
+    #[cfg_attr(creusot, ensures(result[20] == 1u8 &&
+        forall<i> 17 <= i && i < 24 && i != 20 ==> result[i] == 0u8))]
     #[must_use]
     pub fn encode(self) -> [u8; 24] {
         let mut message = [0; 24];
@@ -70,11 +76,23 @@ impl ConfigRead {
 
     /// Decode the raw configuration byte of a successful, matching reply.
     /// The transport must associate the reply with this outstanding request.
+    #[cfg_attr(creusot, ensures(match result {
+        Some(value) => reply@.len() == 17 && reply[16] == value,
+        None => true,
+    }))]
     #[must_use]
     pub fn decode_reply(self, reply: &[u8]) -> Option<u8> {
         let (value, header) = reply.split_last()?;
         (header == self.header(1)).then_some(*value)
     }
+}
+
+/// Verification entry point: equality of wire requests implies equality of
+/// both logical fields, including across the full sequence number space.
+#[cfg(creusot)]
+#[ensures(result ==> left.sequence == right.sequence && left.item == right.item)]
+pub fn equal_requests_identify_the_same_read(left: ConfigRead, right: ConfigRead) -> bool {
+    left.encode() == right.encode()
 }
 
 #[cfg(kani)]

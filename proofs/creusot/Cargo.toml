@@ -13,4 +13,5 @@ path = "../../crates/audio-core/src/solo_control.rs"
 creusot-std = { version = "=0.15.0", default-features = false, features = ["creusot-deps"] }
 
 [lints.rust]
+warnings = "deny"
 unexpected_cfgs = { level = "deny", check-cfg = ['cfg(creusot)', 'cfg(kani)'] }

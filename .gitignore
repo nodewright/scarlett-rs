@@ -2,4 +2,6 @@
 /specs/quint/target/
 /proofs/creusot/target/
 /proofs/creusot/verif/**/*.coma
+/proofs/creusot/.why3find/
+/proofs/creusot/why3find.proofs/
 /kani-list.json
