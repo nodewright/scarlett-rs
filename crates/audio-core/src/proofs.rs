@@ -1,4 +1,21 @@
-use super::{SoloEndpoint, capture_packet_range, packet_range, parse_solo_endpoint};
+use super::{
+    SoloEndpoint, capture_packet_range, matches_solo_device, packet_range, parse_solo_endpoint,
+};
+
+#[kani::proof]
+fn solo_match_requires_both_ids_and_high_speed() {
+    let vendor: u16 = kani::any();
+    let product: u16 = kani::any();
+    let high_speed: bool = kani::any();
+    let matched = matches_solo_device(vendor, product, high_speed);
+    let id = (u32::from(vendor) << 16) | u32::from(product);
+    kani::assert(
+        matched == (id == 0x1235_8211 && high_speed),
+        "only the high-speed Solo ID pair matches",
+    );
+    kani::cover!(matched);
+    kani::cover!(id == 0x1235_8211 && !matched);
+}
 
 #[kani::proof]
 #[kani::unwind(257)]

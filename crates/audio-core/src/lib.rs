@@ -25,8 +25,8 @@ pub enum SoloEndpoint {
 /// classification (`USB_SPEED_HIGH` exactly). Check the streaming configuration
 /// separately with [`validate_solo_streaming_endpoints`].
 #[must_use]
-pub const fn matches_solo_device(_vendor_id: u16, _product_id: u16, _is_high_speed: bool) -> bool {
-    false
+pub const fn matches_solo_device(vendor_id: u16, product_id: u16, is_high_speed: bool) -> bool {
+    is_high_speed && vendor_id == 0x1235 && product_id == 0x8211
 }
 
 /// Recognize a standard endpoint prefix at a known descriptor boundary in

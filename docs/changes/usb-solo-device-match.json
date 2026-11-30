@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "3e2ba4c353632e7f6f4df3a68b58699aa5a44308",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/proofs.rs"],
+  "package": "audio-core",
+  "suite": "device_match",
+  "test": "matches_only_the_high_speed_solo_gen3",
+  "failure": "stock high-speed Solo must match",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Match the observed Solo Gen 3 IDs only at the negotiated USB high-speed link required by the transport.",
+  "proofs": ["proofs::solo_match_requires_both_ids_and_high_speed"],
+  "empirical": "The USB adapter must supply host-endian IDs and compare the bus-reported speed to USB_SPEED_HIGH. This match does not validate any interface, claim a device or qualify a physical channel."
+}

@@ -6,7 +6,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 
 | Criteria | Checked target or planned target | Current status |
 | --- | --- | --- |
-| USB-01/02, part of INV-02 | Endpoint prefix, packet byte range, configuration walking, scoped endpoints and AudioStreaming PCM formats; Kani + fixture tests | See the kickoff, walker, format and [capture grant](#capture-packet-admission--usb-02) results. Clock entities/rates, obtaining the ring grant and safe DMA ownership remain open. |
+| USB-01/02, part of INV-02 | Device match, endpoint prefix, packet byte range, configuration walking, scoped endpoints and AudioStreaming PCM formats; Kani + fixture tests | See the [identity check](#device-identity-and-link-speed--usb-01), kickoff, walker, format and [capture grant](#capture-packet-admission--usb-02) results. Clock entities/rates, obtaining the ring grant and safe DMA ownership remain open. |
 | USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | **Pass for the ideal model.** Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
 | ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | [Assigned capability bits](#abi-02--assigned-capability-bits) checked. The containing wire schema, snapshot/lifetime policy and dispatch remain open. |
 | USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings | Serialized host lifecycle: see [INV-01 results](#host-lifecycle--usb-04-inv-01). Ring, FFI and guest teardown remain open. |
@@ -26,6 +26,12 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 | `lean -DwarningAsError=true proofs/lean4/ClockBounds.lean` · [model](../../proofs/lean4/ClockBounds.lean) blob `388c886f` | **Pass**, Lean 4.34.0. `cumulative_error` and `packets_telescope` hold for every natural rate and microframe count; `packet_bounds` covers the six specified rates, eight-byte frames and a 200-byte limit. No jitter, missed service or device feedback in the model. Transitive axiom audits are checked in the file: only Lean's `propext`, `Quot.sound`, and (for the first two declarations in source order) `Classical.choice`; no `sorryAx` or user axioms. |
 
 **Negative controls:** in an isolated copy, changing the capture address `0x81 → 0x82` and rejecting exact buffer ends (`<=` → `<`) each caused its respective Kani harness to fail. Adding one to the ideal cumulative count caused Lean to reject the error bound and the packet-sum base case. No altered sources enter the gate.
+
+### Device identity and link speed — USB-01
+
+[`matches_solo_device`](../../crates/audio-core/src/lib.rs) accepts the [stock unit's](hardware-baseline.md) host-endian VID:PID `1235:8211` only when the negotiated speed is exactly USB high speed. The caller supplies the link classification from the USB core, not from `bcdUSB` or the endpoint descriptors. The [integration test](../../crates/audio-core/tests/device_match.rs) failed at `3e2ba4c` on the stock identity, then passed unchanged.
+
+`cargo kani -p audio-core --harness proofs::solo_match_requires_both_ids_and_high_speed` checked all `u16` vendor and product IDs and both speed classifications on x86-64 (Kani 0.68.0 / CBMC 6.11.0, no assumptions or stubs, 0/2 failed, 2/2 covers reached). Masking off the product ID's low bit in an isolated copy admitted `1235:8210` and failed the exact-match assertion. Configuration validation remains a separate check; kernel binding and real speed reporting still require guest evidence.
 
 ### Configuration-walker review — local x86-64 Linux
 
