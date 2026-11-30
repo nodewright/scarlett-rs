@@ -39,6 +39,13 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Check verification disk capacity
+        run: |
+          mode=verify
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && ! git diff --quiet "$QUALITY_BASE"...HEAD -- ci/runner-space.sh ci/toolchain .github/workflows/ci-toolchain.yml; then
+            mode=publish
+          fi
+          bash ci/runner-space.sh "$mode"
       - name: Pull published toolchain and verify
         env:
           REGISTRY_TOKEN: ${{ github.token }}
