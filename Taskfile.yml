@@ -19,6 +19,7 @@ tasks:
       - task: coverage
       - task: lifecycle
       - task: codec
+      - task: ring
       - task: kani
       - task: policy
       - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
@@ -131,6 +132,21 @@ tasks:
         test -s "$root/decode_init_2_firmware_version.coma"
         test -s "$root/clock_frequency_request.coma"
         test -s "$root/decode_solo_clock_rate.coma"
+
+  ring:
+    desc: Check the production ring write geometry for arbitrary counters and capacities
+    cmds:
+      - |
+        set -eu
+        tools=$(realpath "${QUALITY_BIN:-target/quality-tools/bin}/models/verus")
+        export RUSTUP_HOME="$tools/rustup" RUSTUP_TOOLCHAIN="$VERUS_RUST_TOOLCHAIN" RUSTUP_AUTO_INSTALL=0
+        export VERUS_Z3_PATH="$tools/verus-x86-linux/z3"
+        mkdir -p target/quality
+        report=$(mktemp target/quality/ring-verus.XXXXXX)
+        trap 'rm -f "$report"' EXIT
+        "$tools/verus-x86-linux/verus" --edition=2024 --crate-type=lib --no-cheating --output-json crates/audio-core/src/ring.rs > "$report"
+        mv "$report" target/quality/ring-verus.json
+      - go -C tools/quality test -count=1 -run '^TestRingProof$' -v
 
   policy:
     desc: Replay Git/test evidence, validate records and compare two frozen release builds

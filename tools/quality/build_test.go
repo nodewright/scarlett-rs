@@ -99,6 +99,26 @@ func copyCandidate(t *testing.T, dir string) string {
 	return checkout
 }
 
+func TestRingProof(t *testing.T) {
+	var report struct {
+		Results struct {
+			Success     bool
+			EntireCrate bool `json:"is-verifying-entire-crate"`
+			Verified    int
+		} `json:"verification-results"`
+		Functions map[string]json.RawMessage `json:"func-details"`
+	}
+	decode(t, filepath.Join(root(t), "target/quality/ring-verus.json"), &report)
+	if !report.Results.Success || !report.Results.EntireCrate || report.Results.Verified < 1 {
+		t.Fatal("expected a successful full-crate Verus proof")
+	}
+	const method = "ring::ProducerCursor::plan_write"
+	if _, ok := report.Functions[method]; !ok {
+		t.Fatalf("missing required executable Verus method %s", method)
+	}
+	t.Logf("Verus checked %s; %d verified in module", method, report.Results.Verified)
+}
+
 func TestProductionCoverage(t *testing.T) {
 	var report struct {
 		Data []struct {

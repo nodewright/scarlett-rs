@@ -12,3 +12,4 @@ solo_control::proofs::init_2_reply_returns_exact_firmware_version
 solo_control::proofs::clock_frequency_request_preserves_target
 solo_control::proofs::clock_frequency_readback_requires_supported_rate
 lifecycle::proofs::transitions_preserve_resources_and_quiescence
+ring::proofs::whole_write_respects_free_frames_and_both_wraps

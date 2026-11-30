@@ -1,10 +1,13 @@
 //! Whole-packet write geometry for a single-producer, single-consumer frame ring.
 
 use core::ops::Range;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 /// The producer's logical and physical positions. Advance them together: after
 /// a `u32` wrap, `sequence % capacity` need not address the correct slot.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub struct ProducerCursor {
     /// Sequence of the next frame to write, modulo 2³².
     pub sequence: u32,
@@ -14,6 +17,7 @@ pub struct ProducerCursor {
 
 /// Disjoint frame ranges in FIFO write order and the cursor after the whole write.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub struct WritePlan {
     /// Range starting at the producer's current slot, up to the allocation end.
     pub first: Range<u32>,
@@ -29,7 +33,110 @@ impl ProducerCursor {
     /// The caller owns the producer cursor and must obtain the consumer
     /// position from the same ring. A plan does not grant access to storage.
     #[must_use]
-    pub fn plan_write(self, _head: u32, _capacity: u32, _frames: u32) -> Option<WritePlan> {
-        None
+    #[cfg_attr(verus_keep_ghost, verus_spec(result =>
+        ensures match result {
+            None => self.slot >= capacity ||
+                self.sequence.wrapping_sub(head) as int + frames as int > capacity,
+            Some(plan) => {
+                &&& self.slot < capacity
+                &&& plan.first.start == self.slot
+                &&& self.slot <= plan.first.end <= capacity
+                &&& plan.second.start == 0
+                &&& plan.second.end <= self.slot
+                &&& plan.first.end as int - self.slot as int + plan.second.end as int == frames
+                &&& plan.second.end > 0 ==> plan.first.end == capacity
+                &&& plan.next.slot < capacity
+                &&& plan.next.slot as int == (self.slot as int + frames as int) % (capacity as int)
+                &&& plan.next.sequence == self.sequence.wrapping_add(frames)
+                &&& plan.next.sequence.wrapping_sub(head) as int ==
+                    self.sequence.wrapping_sub(head) as int + frames as int
+                &&& plan.next.sequence.wrapping_sub(head) <= capacity
+            },
+        },
+    ))]
+    pub fn plan_write(self, head: u32, capacity: u32, frames: u32) -> Option<WritePlan> {
+        let used = self.sequence.wrapping_sub(head);
+        if self.slot >= capacity || used > capacity || frames > capacity - used {
+            return None;
+        }
+        let to_end = capacity - self.slot;
+        let (end, wrapped, slot) = if frames >= to_end {
+            let wrapped = frames - to_end;
+            (capacity, wrapped, wrapped)
+        } else {
+            let end = self.slot + frames;
+            (end, 0, end)
+        };
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            // Euclidean division of slot + frames has quotient zero or one.
+            let total = self.slot as int + frames as int;
+            if frames >= to_end {
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse_mod(total, capacity as int, 1, slot as int);
+            } else {
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse_mod(total, capacity as int, 0, slot as int);
+            }
+        }
+        Some(WritePlan {
+            first: self.slot..end,
+            second: 0..wrapped,
+            next: Self {
+                sequence: self.sequence.wrapping_add(frames),
+                slot,
+            },
+        })
+    }
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::ProducerCursor;
+
+    #[kani::proof]
+    fn whole_write_respects_free_frames_and_both_wraps() {
+        let head: u32 = kani::any();
+        let capacity: u32 = kani::any();
+        let frames: u32 = kani::any();
+        let producer = ProducerCursor {
+            sequence: kani::any(),
+            slot: kani::any(),
+        };
+        let result = producer.plan_write(head, capacity, frames);
+
+        let modulus = 1u64 << 32;
+        let used = (u64::from(producer.sequence) + modulus - u64::from(head)) % modulus;
+        let count = u64::from(frames);
+        let limit = u64::from(capacity);
+        kani::assert(
+            result.is_some() == (producer.slot < capacity && used + count <= limit),
+            "admit the entire write exactly when it fits",
+        );
+        if let Some(plan) = result {
+            let end = u64::from(producer.slot) + count;
+            kani::assert(
+                plan.first.start == producer.slot && u64::from(plan.first.end) == end.min(limit),
+                "first physical span",
+            );
+            kani::assert(
+                plan.second.start == 0 && u64::from(plan.second.end) == end.saturating_sub(limit),
+                "remaining frames start at zero",
+            );
+            let next_slot = if end < limit { end } else { end - limit };
+            kani::assert(
+                u64::from(plan.next.slot) == next_slot,
+                "advance the physical cursor",
+            );
+            kani::assert(
+                u64::from(plan.next.sequence) == (u64::from(producer.sequence) + count) % modulus,
+                "advance the logical sequence independently",
+            );
+            kani::cover!(
+                capacity == 3 && plan.next.sequence < producer.sequence && plan.second.end > 0
+            );
+            kani::cover!(frames == capacity && capacity == u32::MAX);
+            kani::cover!(frames == 0 && used == limit);
+        } else {
+            kani::cover!(producer.slot < capacity && used < limit && used + count > limit);
+        }
     }
 }
