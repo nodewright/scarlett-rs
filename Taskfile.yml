@@ -133,6 +133,7 @@ tasks:
     desc: Install pinned gate tools (except Kani) into the ignored target directory
     cmds:
       - task: install-model-tools
+      - task: install-creusot
       - cargo install --locked --root target/quality-tools --version "$LLVM_COV_VERSION" cargo-llvm-cov
       - cargo install --locked --root target/quality-tools --version "$AUDIT_VERSION" cargo-audit
       - cargo install --locked --root target/quality-tools --version "$LYCHEE_VERSION" lychee
@@ -149,3 +150,8 @@ tasks:
     desc: Install the pinned Quint evaluator, TLC/Apalache and model-checker JRE for native verification
     cmds:
       - QUALITY_BIN="$PWD/target/quality-tools/bin" bash ci/toolchain/install.sh models
+
+  install-creusot:
+    desc: Install the pinned offline codec verifier and solvers (native build needs autoconf, GMP/zlib development files and opam sandbox support)
+    cmds:
+      - QUALITY_BIN="$PWD/target/quality-tools/bin" bash ci/toolchain/install.sh creusot
