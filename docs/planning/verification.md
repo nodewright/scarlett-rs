@@ -53,6 +53,8 @@ The [shared `audio-proto` crate](../../crates/audio-proto/src/lib.rs) carries th
 
 The [regression test](../../crates/audio-proto/tests/capabilities.rs) probes all ten features with each of the 64 single-bit masks. `cargo kani -p audio-proto` checks `DeviceCaps::supports` for an arbitrary `u64` and every named capability against its specified mask (Kani 0.68.0 / CBMC 6.11.0, Linux x86-64, no assumptions or stubs). Both the unknown-only and mixed known/unknown cover goals were reached; moving the DSP bit from 20 to 21 failed the named assertion in an isolated checkout. Producer-side discovery and unsupported-command rejection still need driver and dispatch evidence.
 
+The [raw-mask client test](../../crates/audio-proto/tests/published_masks.rs) imports all ten `CAP_*` names from original SPEC-001 §1.2. The same Kani harness checks each exported mask's exact numerical value independently of the typed query.
+
 ### Host lifecycle — USB-04, INV-01
 
 `task lifecycle` checks the [model](../../specs/quint/driver_fsm.qnt) (blob `fa5ad1d`), [Rust transition function](../../crates/audio-core/src/lifecycle.rs) (blob `377eee7`) and [extracted Lean obligations](../../proofs/aeneas/LifecycleChecks.lean). `task kani` checks the same Rust function. `task verify` runs both. The [change record](../changes/usb-lifecycle.json) anchors the original `64a65e3` unplug regression on the merged runner/toolchain base and replays it against the candidate.
