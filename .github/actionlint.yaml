@@ -1,0 +1,5 @@
+# actionlint 1.7.12 predates this GitHub-hosted x64 label. Remove this
+# entry when the pinned checker recognizes it in its built-in label list.
+# https://github.com/actions/runner-images/blob/b5fe94923bb682f9054a06b78ec6cc91340aaf8d/README.md#available-images
+self-hosted-runner:
+  labels: [ubuntu-26.04]
