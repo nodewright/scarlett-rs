@@ -68,7 +68,7 @@ pub fn capture_packet_range(
     frame_bytes: u32,
     endpoint_max: u16,
     dma_capacity: usize,
-    _writable_ring_bytes: usize,
+    writable_ring_bytes: usize,
 ) -> Option<Range<usize>> {
     packet_range(
         offset,
@@ -77,4 +77,5 @@ pub fn capture_packet_range(
         endpoint_max,
         dma_capacity,
     )
+    .filter(|packet| packet.len() <= writable_ring_bytes)
 }

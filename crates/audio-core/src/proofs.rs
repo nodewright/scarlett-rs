@@ -1,4 +1,4 @@
-use super::{SoloEndpoint, packet_range, parse_solo_endpoint};
+use super::{SoloEndpoint, capture_packet_range, packet_range, parse_solo_endpoint};
 
 #[kani::proof]
 #[kani::unwind(257)]
@@ -58,4 +58,33 @@ fn packet_range_is_exact_and_in_bounds() {
         kani::cover!(length == 0 && offset == capacity);
     }
     kani::cover!(end > usize::MAX as u128 && length <= u32::from(limit));
+}
+
+#[kani::proof]
+#[kani::unwind(2)]
+fn capture_range_respects_dma_and_ring_grant() {
+    let offset: usize = kani::any();
+    let length: u32 = kani::any();
+    let stride: u32 = kani::any();
+    let limit: u16 = kani::any();
+    let dma_capacity: usize = kani::any();
+    let writable: usize = kani::any();
+    let packet = capture_packet_range(offset, length, stride, limit, dma_capacity, writable);
+    let end = offset as u128 + u128::from(length);
+    let valid_geometry = length <= u32::from(limit)
+        && stride != 0
+        && length.is_multiple_of(stride)
+        && end <= dma_capacity as u128;
+    kani::assert(
+        packet.is_some() == (valid_geometry && u128::from(length) <= writable as u128),
+        "whole packet fits both DMA and writable ring grant",
+    );
+    if let Some(range) = packet {
+        kani::assert(
+            range.start == offset && range.end as u128 == end,
+            "capture returns the exact DMA source range",
+        );
+        kani::cover!(length > 0 && range.len() == writable && range.end == dma_capacity);
+    }
+    kani::cover!(valid_geometry && writable as u128 + 1 == u128::from(length));
 }

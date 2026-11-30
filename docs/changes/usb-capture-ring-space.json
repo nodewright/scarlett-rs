@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "3de7636ea020b0872f22e21603b9506c63b6fd38",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/proofs.rs"],
+  "package": "audio-core",
+  "suite": "capture",
+  "test": "capture_requires_enough_writable_ring_bytes_for_the_whole_packet",
+  "failure": "reject the whole capture packet when the ring grant is one byte short",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "A DMA-valid capture packet cannot be admitted for copying if the available ring grant is shorter than its payload, even by a single byte.",
+  "proofs": ["proofs::capture_range_respects_dma_and_ring_grant"],
+  "empirical": "The ring producer must supply and retain a real writable grant and the driver must skip/count a rejected packet. No ownership, copying, callbacks or hardware timing are exercised by the range validator."
+}

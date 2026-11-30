@@ -6,7 +6,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 
 | Criteria | Checked target or planned target | Current status |
 | --- | --- | --- |
-| USB-01/02, part of INV-02 | Endpoint prefix, packet byte range, configuration walking, scoped endpoints and AudioStreaming PCM formats; Kani + fixture tests | See the kickoff, walker and format results below. Clock entities and rates, ring availability and safe DMA ownership remain open. |
+| USB-01/02, part of INV-02 | Endpoint prefix, packet byte range, configuration walking, scoped endpoints and AudioStreaming PCM formats; Kani + fixture tests | See the kickoff, walker, format and [capture grant](#capture-packet-admission--usb-02) results. Clock entities/rates, obtaining the ring grant and safe DMA ownership remain open. |
 | USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | **Pass for the ideal model.** Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
 | ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | [Assigned capability bits](#abi-02--assigned-capability-bits) checked. The containing wire schema, snapshot/lifetime policy and dispatch remain open. |
 | USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings | Serialized host lifecycle: see [INV-01 results](#host-lifecycle--usb-04-inv-01). Ring, FFI and guest teardown remain open. |
@@ -46,6 +46,12 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 
 - `each_step_advances_and_respects_scope`: 0/635 failed, 5/5 covers. From arbitrary state and bytes (length 0–65,535, unwind 6), a successful step records a format declaration only once, with the required fields, in its own interface. In an isolated copy, replacing `24` with `_` in the accepted Type I `record_format` pattern failed **unique Type I descriptor for 24 bits in four bytes**.
 - `duplex_requires_both_interface_scopes`: 0/619 failed, 3/3 covers. On an eight-descriptor duplex tree (unwind 9), for arbitrary interface numbers/alternates, all four format subtypes, total length and every truncation, the public API accepts exactly the expected topology and declarations. Other descriptor orderings and the real 271-byte configuration are exercised by integration tests. Clock entities, negotiated sample rates and physical channel mapping remain open.
+
+### Capture packet admission — USB-02
+
+[`capture_packet_range`](../../crates/audio-core/src/lib.rs) checks the source DMA range and the writable **byte count granted for this packet**. `None` rejects the entire packet; an exact fit is accepted. The [regression](../../crates/audio-core/tests/capture.rs) failed on the merged base when 200 bytes were accepted for a 199-byte grant. It also covers an empty packet with no writable space and invalid DMA geometry despite ample ring space.
+
+Kani 0.68.0 / CBMC 6.11.0 on x86-64 checked the production function for all `usize` offsets, capacities and grants, `u32` lengths and frame strides, and `u16` endpoint limits (unwind 2; no assumptions or stubs). Against a wider mathematical end, `capture_range_respects_dma_and_ring_grant` verified exact acceptance and exact returned endpoints: 0/100 checks failed; both exact-fit and one-byte-short covers reached. Changing `<=` to `<` in an isolated copy failed the acceptance assertion. The proof does not establish the producer's ownership, the grant's lifetime, or the driver's drop accounting.
 
 ### ABI-02 — Assigned capability bits
 
