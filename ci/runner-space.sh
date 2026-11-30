@@ -4,8 +4,8 @@ set -euo pipefail
 # Only the disposable hosted Ubuntu VM owns these preinstalled SDK packages.
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == Linux ]]
 case "${1:-}" in
-    publish) gib=26 ;; # unpack extraction inputs, assemble the image and export its layers
-    verify)  gib=16 ;; # pull/unpack the 11.3 GB image and run the gate
+    publish) gib=32 ;; # build and export; Creusot adds a Rust compiler and an OCaml switch
+    verify)  gib=20 ;; # pull and unpack the image, then run the gate
     *) exit 2 ;;
 esac
 store=$(docker info --format '{{.DockerRootDir}}')
@@ -19,10 +19,10 @@ sdk=/usr/local/lib/android/sdk
 manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
 packages=$(mktemp)
 trap 'rm -f "$packages"' EXIT
-# Use the SDK's own package database. Neither Linux verification nor image
-# publication uses the hosted runner's Android NDKs or Android target platforms.
+# Use the SDK's own package database. The Linux gate needs no Android targets,
+# native toolchains, build tools or Android-specific CMake installations.
 "$manager" --sdk_root="$sdk" --list_installed |
-    sed -nE 's/^[[:space:]]*((ndk|platforms);[^ |]+)[[:space:]]*\|.*/\1/p' > "$packages"
+    sed -nE 's/^[[:space:]]*((ndk|platforms|build-tools|cmake);[^ |]+)[[:space:]]*\|.*/\1/p' > "$packages"
 if [[ -s $packages ]]; then
     cat "$packages"
     "$manager" --sdk_root="$sdk" --uninstall --package_file="$packages"
@@ -52,6 +52,18 @@ if [[ $1 == publish ]] && (( after < minimum )); then
         if (( after >= minimum )); then break; fi
     done
     printf 'Docker store after releasing build SDKs: %s KiB free\n' "$after"
+fi
+if [[ $1 == publish ]] && (( after < minimum )); then
+    # Use GHCup itself to remove installed compiler versions on this hosted VM.
+    ghcup=/usr/local/.ghcup
+    for compiler in "$ghcup"/ghc/*; do
+        version=${compiler##*/}
+        [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && -x $compiler/bin/ghc ]] || continue
+        GHCUP_INSTALL_BASE_PREFIX=/usr/local "$ghcup/bin/ghcup" --offline rm ghc "$version"
+        after=$(available)
+        if (( after >= minimum )); then break; fi
+    done
+    printf 'Docker store after releasing Haskell compilers: %s KiB free\n' "$after"
 fi
 if (( after < minimum )); then
     echo "Insufficient space for $1; stopping before registry access" >&2

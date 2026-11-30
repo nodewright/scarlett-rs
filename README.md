@@ -45,7 +45,7 @@ go -C tools/quality run ./cmd/ci-image verify "$image"
 
 To update a tool, change its manifest and installer checksum (or base digest) and qualify the new recipe locally. A branch referring to an unpublished fingerprint fails explicitly. On trusted `main`, only the publisher builds a replacement. Revert to known-good provisioning pins to roll back. Product tests and advisories are evaluated on every run.
 
-`task install-creusot` provisions the [Creusot 0.15.0 release](https://github.com/creusot-rs/creusot/tree/fd4d85b2c237ef93147e99f6a0c04acfc89a6a17) for codec proofs. Native Linux builds need a C build toolchain, autoconf, GMP and zlib development files, and bubblewrap for opam. The [recipe](ci/toolchain/install-creusot.sh) pins the Rust verification compiler, the opam registry snapshot, upstream Why3/Why3find revisions, and solver downloads. It builds a private switch; the selected tools live under `target/quality-tools/bin/models/creusot`. Product compilation continues to use `rust-toolchain.toml`.
+`task install-creusot` provisions the [Creusot 0.15.0 release](https://github.com/creusot-rs/creusot/tree/fd4d85b2c237ef93147e99f6a0c04acfc89a6a17) for codec proofs. Native Linux builds need a C build toolchain, autoconf, GMP and zlib development files, and bubblewrap for opam. Install `rsync`, `unzip` and `bzip2` for the local registry and source archives. The [recipe](ci/toolchain/install-creusot.sh) pins the Rust verification compiler, the opam registry snapshot, upstream Why3/Why3find revisions, and solver downloads. It builds a private switch; the selected tools live under `target/quality-tools/bin/models/creusot`. Product compilation continues to use `rust-toolchain.toml`.
 
 ## Decision and specification index
 
