@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "603f23d2d0f9c9b3caea9d566bef54f64eac1053",
+  "paths": ["crates/audio-proto/src/lib.rs"],
+  "package": "audio-proto",
+  "suite": "published_masks",
+  "test": "clients_can_use_the_published_raw_masks",
+  "failure": "raw public constants must be the specified one-bit masks",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-02",
+  "rationale": "Clients can compose a decoded mask using the u64 constant names and values published in original SPEC-001 section 1.2.",
+  "proofs": ["proofs::capability_queries_ignore_unrelated_bits"],
+  "empirical": "These constants do not establish any particular device's supported features."
+}

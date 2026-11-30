@@ -8,7 +8,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 | --- | --- | --- |
 | USB-01/02, part of INV-02 | Endpoint prefix, packet byte range, configuration walking, scoped endpoints and AudioStreaming PCM formats; Kani + fixture tests | See the kickoff, walker and format results below. Clock entities and rates, ring availability and safe DMA ownership remain open. |
 | USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule, all natural microframe indices and all six rates; model only | **Pass for the ideal model.** Stock trace, conformance to the selected implementation, Verus/Creusot and real duplex remain open. |
-| ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | Blocked on wire schema, snapshot/lifetime policy and dispatch. |
+| ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | [Assigned capability bits](#abi-02--assigned-capability-bits) checked. The containing wire schema, snapshot/lifetime policy and dispatch remain open. |
 | USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings | Serialized host lifecycle: see [INV-01 results](#host-lifecycle--usb-04-inv-01). Ring, FFI and guest teardown remain open. |
 | USB-05; P1-01/02 | Creusot codec round trips; model and test that probes, profiles, rejected/cancelled setup never issue a persistent write | Blocked on provenance-backed commands and dispatch; device readback remains a bench test. |
 | APP-01–03, ABI-05 | Model switch/compensation and prove success implies intended mapping, absent caps have no effect, failed switches cannot report success. Replay failpoints against the real coordinator and exercise live routing. | Blocked on quiesce/retry/rollback contract and coordinator. |
@@ -46,6 +46,14 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 
 - `each_step_advances_and_respects_scope`: 0/635 failed, 5/5 covers. From arbitrary state and bytes (length 0–65,535, unwind 6), a successful step records a format declaration only once, with the required fields, in its own interface. In an isolated copy, replacing `24` with `_` in the accepted Type I `record_format` pattern failed **unique Type I descriptor for 24 bits in four bytes**.
 - `duplex_requires_both_interface_scopes`: 0/619 failed, 3/3 covers. On an eight-descriptor duplex tree (unwind 9), for arbitrary interface numbers/alternates, all four format subtypes, total length and every truncation, the public API accepts exactly the expected topology and declarations. Other descriptor orderings and the real 271-byte configuration are exercised by integration tests. Clock entities, negotiated sample rates and physical channel mapping remain open.
+
+### ABI-02 — Assigned capability bits
+
+The [shared `audio-proto` crate](../../crates/audio-proto/src/lib.rs) carries the complete decoded `u64` and queries the ten bits assigned by SPEC-001. Known features can coexist with unknown bits; no transport ID or product ID participates in a query. `DeviceCaps` has the size and alignment of a `u64`. This does not assign offsets in a future `DeviceInfo` or telemetry page.
+
+The [regression test](../../crates/audio-proto/tests/capabilities.rs) probes all ten features with each of the 64 single-bit masks. `cargo kani -p audio-proto` checks `DeviceCaps::supports` for an arbitrary `u64` and every named capability against its specified mask (Kani 0.68.0 / CBMC 6.11.0, Linux x86-64, no assumptions or stubs). Both the unknown-only and mixed known/unknown cover goals were reached; moving the DSP bit from 20 to 21 failed the named assertion in an isolated checkout. Producer-side discovery and unsupported-command rejection still need driver and dispatch evidence.
+
+The [raw-mask client test](../../crates/audio-proto/tests/published_masks.rs) imports all ten `CAP_*` names from original SPEC-001 §1.2. The same Kani harness checks each exported mask's exact numerical value independently of the typed query.
 
 ### Host lifecycle — USB-04, INV-01
 
