@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "41a0b3c07dc0187a83464b52d36acd3c78455f2c",
+  "paths": ["crates/audio-core/src/solo_control.rs", "crates/audio-core/src/solo_notification.rs"],
+  "package": "audio-core",
+  "suite": "solo_notification",
+  "test": "deliver_only_the_gen3a_flags_enabled_in_this_mode",
+  "failure": "deliver the three Gen 3a flags together after control initialization",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Decode a complete successful Solo Gen 3a interrupt notification. Suppress delivery before initialization, admit only ACKs during command setup, and distinguish input and direct-monitor change hints once controls are ready.",
+  "proofs": ["solo_control::notification::proofs::gen3a_interrupt_requires_success_and_filters_by_mode"],
+  "empirical": "The caller supplies the matching attachment, notification mode, completion status and actual bytes. The packet does not identify the pending command or carry control values. Guest interrupt setup, stale completion handling, readback and observed hardware events remain unqualified."
+}

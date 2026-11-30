@@ -18,6 +18,7 @@ solo_control::proofs::init_2_request_has_only_command_and_sequence
 solo_control::proofs::init_1_request_is_empty_at_sequence_one
 solo_control::proofs::init_1_reply_matches_only_a_successful_empty_response
 solo_control::proofs::init_2_reply_returns_exact_firmware_version
+solo_control::notification::proofs::gen3a_interrupt_requires_success_and_filters_by_mode
 solo_control::proofs::clock_frequency_request_preserves_target
 solo_control::proofs::clock_frequency_readback_requires_supported_rate
 solo_control::clock_range::proofs::range_frame_matches_probe_and_usb_limit
