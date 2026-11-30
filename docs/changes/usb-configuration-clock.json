@@ -1,0 +1,27 @@
+{
+  "kind": "behavior",
+  "red": "c6bb0db5aa79e7db80cdf537102acea0083cb90f",
+  "paths": [
+    "crates/audio-core/src/clock_source.rs",
+    "crates/audio-core/src/configuration.rs",
+    "crates/audio-core/src/configuration/clock.rs",
+    "crates/audio-core/src/configuration/proofs.rs",
+    "crates/audio-core/src/lib.rs"
+  ],
+  "package": "audio-core",
+  "suite": "configuration_clock",
+  "test": "each_stream_resolves_its_own_terminal_and_source_controls",
+  "failure": "resolve the active stream in its own audio function",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Resolve the clock source and its control bits for the chosen alt-1 terminal within the observed Solo UAC2 function. Reuse the endpoint/format checks and terminal-to-source resolver; reject incomplete or cross-function associations.",
+  "proofs": [
+    "configuration::clock::proofs::control_length_stays_within_the_configuration",
+    "configuration::clock::proofs::configuration_resolves_only_its_own_stream_clock",
+    "configuration::clock::proofs::configuration_rejects_other_association_ranges",
+    "configuration::proofs::each_step_advances_and_respects_scope",
+    "clock_source::proofs::duplex_clock_paths_follow_only_matching_ids"
+  ],
+  "empirical": "The configuration is from one attachment. Cached descriptors do not prove the current altsetting, live control state, supported rates, or a stock-driver playback schedule."
+}

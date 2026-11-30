@@ -6,7 +6,10 @@ use core::ops::Range;
 
 pub mod clock_source;
 mod configuration;
-pub use configuration::{ConfigurationError, validate_solo_streaming_endpoints};
+pub use configuration::{
+    ConfigurationError, SoloStreamClock, solo_configuration_clock,
+    validate_solo_streaming_endpoints,
+};
 pub mod lifecycle;
 pub mod ring;
 pub mod solo_control;

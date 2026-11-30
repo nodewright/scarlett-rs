@@ -143,9 +143,11 @@ tasks:
         test -s "$root/clock_range/check_subrange.coma"
         test -s "$root/clock_validity_request.coma"
         test -s "$root/decode_clock_validity.coma"
+        test -s "$root/impl_ClockRangeRead/count_request.coma"
+        test -s "$root/impl_ClockRangeRead/table_request.coma"
 
   ring:
-    desc: Check ring range planning, paired cursor alignment and disjoint snapshot transfers
+    desc: Check ring plans, cursor alignment and sequential frame copies
     cmds:
       - |
         set -eu
@@ -155,7 +157,8 @@ tasks:
         mkdir -p target/quality
         report=$(mktemp target/quality/ring-verus.XXXXXX)
         trap 'rm -f "$report"' EXIT
-        "$tools/verus-x86-linux/verus" --edition=2024 --crate-type=lib --no-cheating --output-json crates/audio-core/src/ring.rs > "$report"
+        # The private verifier uses an attribute macro for the copy loop's invariant.
+        "$tools/verus-x86-linux/verus" -Zcrate-attr='feature(proc_macro_hygiene)' --edition=2024 --crate-type=lib --no-cheating --output-json crates/audio-core/src/ring.rs > "$report"
         mv "$report" target/quality/ring-verus.json
       - go -C tools/quality test -count=1 -run '^TestRingProof$' -v
 
@@ -183,7 +186,9 @@ tasks:
         set -eo pipefail
         report=$(mktemp target/quality/kani-run.XXXXXX)
         trap 'rm -f "$report"' EXIT
-        cargo kani --workspace --all-features --output-format terse | tee "$report"
+        # Track individual bytes of the 271-byte Solo configuration in CBMC.
+        cargo kani --workspace --all-features --output-format terse -Z unstable-options \
+          --cbmc-args --max-field-sensitivity-array-size 271 | tee "$report"
         mv "$report" target/quality/kani-run.txt
 
   install-kani:
