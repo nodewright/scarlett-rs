@@ -41,6 +41,18 @@ if [[ $1 == publish ]] && (( after < minimum )); then
     after=$(available)
     printf 'Docker store after releasing CodeQL cache: %s KiB free\n' "$after"
 fi
+if [[ $1 == publish ]] && (( after < minimum )); then
+    # Keep the runner's .NET host and runtimes. Only the versioned MSBuild
+    # SDKs are expendable; release just enough of them to reach the budget.
+    for sdk_version in /usr/share/dotnet/sdk/*; do
+        [[ $sdk_version =~ /sdk/[0-9]+\.[0-9]+\.[0-9]+$ && -f $sdk_version/MSBuild.dll ]] || continue
+        printf 'Releasing unused build SDK: %s\n' "$sdk_version"
+        sudo -n rm -r --one-file-system -- "$sdk_version"
+        after=$(available)
+        if (( after >= minimum )); then break; fi
+    done
+    printf 'Docker store after releasing build SDKs: %s KiB free\n' "$after"
+fi
 if (( after < minimum )); then
     echo "Insufficient space for $1; stopping before registry access" >&2
     exit 1
