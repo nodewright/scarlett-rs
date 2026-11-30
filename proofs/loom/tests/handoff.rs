@@ -29,7 +29,7 @@ fn try_refill(ring: &Ring) -> bool {
         "reuse before read completion"
     );
     ring.payload[write.first.start as usize].store(20, Ordering::Relaxed);
-    ring.tail.store(write.next.sequence, Ordering::Relaxed);
+    ring.tail.store(write.next.sequence, Ordering::Release);
     true
 }
 
@@ -46,7 +46,7 @@ fn read_twice(ring: &Ring) -> bool {
         10
     );
     ring.read_finished.store(true, Ordering::Relaxed);
-    ring.head.store(first.next.sequence, Ordering::Relaxed);
+    ring.head.store(first.next.sequence, Ordering::Release);
 
     let Some(second) = first
         .next
