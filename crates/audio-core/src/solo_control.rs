@@ -3,6 +3,22 @@
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
 
+/// Build a UAC2 clock-validity read for a resolved clock source.
+#[must_use]
+pub fn clock_validity_request(
+    _control_interface: u8,
+    _clock_source: u8,
+    _source_controls: u8,
+) -> Option<[u8; 8]> {
+    None
+}
+
+/// Decode a complete clock-validity reply.
+#[must_use]
+pub fn decode_clock_validity(_reply: &[u8]) -> Option<bool> {
+    None
+}
+
 /// Build the UAC2 sampling-frequency `CUR` read setup packet. The caller must
 /// resolve the `AudioControl` interface and clock source on this attachment.
 /// Entity ID zero does not address a clock source.
