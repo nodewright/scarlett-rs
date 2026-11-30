@@ -1,5 +1,7 @@
 //! Read-only USB control codecs for the Scarlett Solo Gen 3.
 
+use crate::solo_rate::solo_rate_supported;
+
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
 
@@ -156,12 +158,6 @@ pub fn decode_solo_clock_rate(reply: &[u8]) -> Option<u32> {
     } else {
         None
     }
-}
-
-#[cfg_attr(creusot, ensures(result == (hz@ == 44100 || hz@ == 48000 || hz@ == 88200 ||
-    hz@ == 96000 || hz@ == 176400 || hz@ == 192000)))]
-fn solo_rate_supported(hz: u32) -> bool {
-    matches!(hz, 44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000)
 }
 
 #[cfg_attr(creusot, ensures(result@ == bytes[0]@ + 256 * bytes[1]@ +

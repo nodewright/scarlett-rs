@@ -21,6 +21,7 @@ tasks:
       - task: lifecycle
       - task: codec
       - task: ring
+      - task: playback-bounds
       - task: loom
       - task: kani
       - task: policy
@@ -49,6 +50,7 @@ tasks:
   lint:
     cmds:
       - cargo fmt --all -- --check
+      - cargo fmt --manifest-path proofs/creusot/Cargo.toml -- --check
       - cargo fmt --manifest-path specs/quint/Cargo.toml -- --check
       - cargo fmt --manifest-path proofs/loom/Cargo.toml -- --check
       - cargo clippy --manifest-path proofs/loom/Cargo.toml --all-targets --frozen -- -D warnings -D clippy::pedantic
@@ -126,11 +128,11 @@ tasks:
         trap 'rm -rf "$out"' EXIT
         ln -s "$PWD/crates" "$out/crates"
         mkdir -p "$out/proofs/creusot"
-        cp proofs/creusot/{Cargo.toml,Cargo.lock,why3find.json} "$out/proofs/creusot/"
+        cp proofs/creusot/{Cargo.toml,Cargo.lock,lib.rs,why3find.json} "$out/proofs/creusot/"
         cd "$out/proofs/creusot"
         export CARGO_TARGET_DIR="$out/target" XDG_CONFIG_HOME="$out/config"
         cargo creusot --no-cache --span-mode off -j 2 -- --frozen
-        root=verif/solo_control_proof_rlib
+        root=verif/solo_control_proof_rlib/solo_control
         test -s "$root/impl_ConfigRead/encode.coma"
         test -s "$root/impl_ConfigRead/decode_reply.coma"
         test -s "$root/impl_ConfigRead/decode_switch.coma"
@@ -142,6 +144,7 @@ tasks:
         test -s "$root/vendor_ep0/impl_ReadCommand/setup.coma"
         test -s "$root/clock_frequency_request.coma"
         test -s "$root/decode_solo_clock_rate.coma"
+        test -s verif/solo_control_proof_rlib/solo_rate/solo_playback_packet_bytes.coma
         test -s "$root/clock_range/solo_clock_range_supports.coma"
         test -s "$root/clock_range/complete_table.coma"
         test -s "$root/clock_range/check_subrange.coma"
@@ -153,18 +156,31 @@ tasks:
   ring:
     desc: Check ring plans, cursor alignment and sequential frame copies
     cmds:
+      - task: verus-module
+        vars: {MODULE: ring}
+      - go -C tools/quality test -count=1 -run '^TestRingProof$' -v
+
+  playback-bounds:
+    desc: Check proposed playback packet sizes against the Solo rate and endpoint bounds
+    cmds:
+      - task: verus-module
+        vars: {MODULE: solo_rate}
+      - go -C tools/quality test -count=1 -run '^TestPlaybackPacketProof$' -v
+
+  verus-module:
+    internal: true
+    cmds:
       - |
         set -eu
         tools=$(realpath "${QUALITY_BIN:-target/quality-tools/bin}/models/verus")
         export RUSTUP_HOME="$tools/rustup" RUSTUP_TOOLCHAIN="$VERUS_RUST_TOOLCHAIN" RUSTUP_AUTO_INSTALL=0
         export VERUS_Z3_PATH="$tools/verus-x86-linux/z3"
         mkdir -p target/quality
-        report=$(mktemp target/quality/ring-verus.XXXXXX)
+        report=$(mktemp target/quality/{{.MODULE}}-verus.XXXXXX)
         trap 'rm -f "$report"' EXIT
-        # The private verifier uses an attribute macro for the copy loop's invariant.
-        "$tools/verus-x86-linux/verus" -Zcrate-attr='feature(proc_macro_hygiene)' --edition=2024 --crate-type=lib --no-cheating --output-json crates/audio-core/src/ring.rs > "$report"
-        mv "$report" target/quality/ring-verus.json
-      - go -C tools/quality test -count=1 -run '^TestRingProof$' -v
+        # The ring copy loop uses an invariant attribute that needs proc_macro_hygiene.
+        "$tools/verus-x86-linux/verus" -Zcrate-attr='feature(proc_macro_hygiene)' --edition=2024 --crate-type=lib --no-cheating --output-json crates/audio-core/src/{{.MODULE}}.rs > "$report"
+        mv "$report" target/quality/{{.MODULE}}-verus.json
 
   loom:
     desc: Explore publication and retirement of one ring slot in the bounded host model

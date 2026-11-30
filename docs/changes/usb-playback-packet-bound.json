@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "2a492345ede5d12c9f31811b5d4559d239117da0",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/solo_rate.rs", "crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "playback_packet",
+  "test": "playback_packet_must_fit_the_nominal_window_and_endpoint",
+  "failure": "admit the complete stereo packet inside the Solo rate window",
+  "adr": "docs/adrs/ADR-010-solo-clock-selection.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-03",
+  "rationale": "Admit a proposed whole-frame playback packet only at a supported Solo rate, within one frame of the exact nominal rate per microframe and within the endpoint byte limit. Reuse the supported-rate predicate for clock decoding.",
+  "proofs": ["solo_rate::proofs::playback_packet_admits_exactly_the_rate_and_endpoint_window"],
+  "empirical": "The caller supplies the configured rate, the validated playback endpoint limit and one proposed frame count for a 125 microsecond interval. Acceptance is not a schedule, stock pacing observation, buffer grant, or DMA submission."
+}
