@@ -1,4 +1,7 @@
 configuration::proofs::duplex_requires_both_interface_scopes
+configuration::vendor::proofs::vendor_descriptor_changes_only_its_own_scope
+configuration::vendor::proofs::complete_solo_vendor_lookup_requires_its_interface_and_endpoint
+configuration::vendor::proofs::ep0_number_comes_from_the_unique_default_that_owns_the_endpoint
 clock_source::proofs::entity_step_requires_a_bounded_identified_descriptor
 clock_source::proofs::duplex_clock_paths_follow_only_matching_ids
 configuration::proofs::each_step_advances_and_respects_scope

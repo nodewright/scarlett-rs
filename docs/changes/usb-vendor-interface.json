@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "4682acb66a0b23d0699c83e8213baaece408669f",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/configuration.rs", "crates/audio-core/src/configuration/vendor.rs"],
+  "package": "audio-core",
+  "suite": "vendor_interface",
+  "test": "resolve_the_vendor_target_and_use_its_number_for_ep0",
+  "failure": "resolve the vendor interface that owns the stock interrupt IN endpoint",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Resolve the unique default vendor interface with the Solo notification endpoint from a complete configuration before addressing EP0. An endpoint from another altsetting or an ambiguous interface number cannot qualify a target.",
+  "proofs": ["configuration::vendor::proofs::vendor_descriptor_changes_only_its_own_scope", "configuration::vendor::proofs::complete_solo_vendor_lookup_requires_its_interface_and_endpoint", "configuration::vendor::proofs::ep0_number_comes_from_the_unique_default_that_owns_the_endpoint"],
+  "empirical": "Discovery uses one configuration from an already identified high-speed Solo. A descriptor target does not establish an active altsetting, interface claim, interrupt completion, or successful control transfer."
+}
