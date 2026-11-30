@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "9b4500463fd12c8a38c2673340041f95064f2ca0",
+  "paths": ["crates/audio-core/src/ring.rs"],
+  "package": "audio-core",
+  "suite": "ring",
+  "test": "whole_packet_ranges_survive_independent_sequence_and_slot_wraps",
+  "failure": "",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Split the physical ranges in one checked helper used by both producer and consumer. Preserve the producer's exact fit, sequence wrapping, next slot and unread-frame exclusion.",
+  "proofs": ["ring::proofs::whole_write_respects_free_frames_and_both_wraps"],
+  "empirical": "Producer-side slots are usable only under the ring owner's storage and publication protocol. No hardware access or change to that protocol is involved in this refactor."
+}

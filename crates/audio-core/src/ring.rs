@@ -29,6 +29,7 @@ pub struct WritePlan {
 
 /// The consumer's logical sequence and physical position in the same ring.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub struct ConsumerCursor {
     /// Sequence of the next frame to read, modulo 2³².
     pub sequence: u32,
@@ -38,6 +39,7 @@ pub struct ConsumerCursor {
 
 /// The oldest requested frames, split at the end of the allocation.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub struct ReadPlan {
     /// First range, beginning at the consumer's current slot.
     pub first: Range<u32>,
@@ -47,14 +49,101 @@ pub struct ReadPlan {
     pub next: ConsumerCursor,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    /// Frame `i` in the concatenated ranges occupies `(start + i) % capacity`.
+    pub open spec fn fifo_prefix(
+        first: Range<u32>, second: Range<u32>, start: u32, capacity: u32, frames: u32,
+    ) -> bool {
+        let total = start as int + frames as int;
+        let first_len = first.end as int - start as int;
+        &&& first.start == start && second.start == 0
+        &&& first.end as int == if total < capacity { total } else { capacity as int }
+        &&& second.end as int == if total < capacity { 0 } else { total - capacity as int }
+        &&& forall|i: int| 0 <= i < frames ==>
+            #[trigger] ((start as int + i) % (capacity as int)) ==
+            if i < first_len { first.start as int + i } else { second.start as int + i - first_len }
+    }
+}
+
+/// Split one admitted transfer in logical frame order. Both callers first
+/// establish `start < capacity` and `frames <= capacity`, so at most one
+/// physical wrap is possible even when the sum does not fit in a `u32`.
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    requires start < capacity, frames <= capacity,
+    ensures ({
+        let (first, second, next) = out;
+        &&& fifo_prefix(first, second, start, capacity, frames)
+        &&& next as int == (start as int + frames as int) % (capacity as int)
+        &&& next < capacity
+    }),
+))]
+fn split_at_end(start: u32, capacity: u32, frames: u32) -> (Range<u32>, Range<u32>, u32) {
+    let to_end = capacity - start;
+    let (end, wrapped, next) = if frames >= to_end {
+        let wrapped = frames - to_end;
+        (capacity, wrapped, wrapped)
+    } else {
+        let end = start + frames;
+        (end, 0, end)
+    };
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        use vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse_mod;
+        let total = start as int + frames as int;
+        if frames >= to_end {
+            lemma_fundamental_div_mod_converse_mod(total, capacity as int, 1, next as int);
+        } else {
+            lemma_fundamental_div_mod_converse_mod(total, capacity as int, 0, next as int);
+        }
+        assert forall|i: int| 0 <= i < frames implies #[trigger] ((start as int + i) % (capacity as int)) ==
+            (if i < end as int - start as int { start as int + i } else { i - (end as int - start as int) }) by {
+            let linear = start as int + i;
+            if linear < capacity {
+                lemma_fundamental_div_mod_converse_mod(linear, capacity as int, 0, linear);
+            } else {
+                lemma_fundamental_div_mod_converse_mod(linear, capacity as int, 1, linear - capacity as int);
+            }
+        }
+    }
+    (start..end, 0..wrapped, next)
+}
+
 impl ConsumerCursor {
     /// Plan exactly `frames` at the front of the ring, using an observed producer
     /// `tail` and usable frame `capacity`. Returns `None` if the cursor or
-    /// occupancy is invalid, or fewer frames are available. A plan alone does
-    /// not acquire storage or retire any frames.
+    /// occupancy is invalid, or fewer frames are available. The caller must own
+    /// this consumer cursor and observe the producer sequence from the same
+    /// ring. A plan alone does not acquire storage or retire any frames.
     #[must_use]
-    pub fn plan_read(self, _tail: u32, _capacity: u32, _frames: u32) -> Option<ReadPlan> {
-        None
+    #[cfg_attr(verus_keep_ghost, verus_spec(result =>
+        ensures match result {
+            None => self.slot >= capacity || tail.wrapping_sub(self.sequence) > capacity ||
+                frames > tail.wrapping_sub(self.sequence),
+            Some(plan) => {
+                let used = tail.wrapping_sub(self.sequence);
+                &&& self.slot < capacity && frames <= used <= capacity
+                &&& fifo_prefix(plan.first, plan.second, self.slot, capacity, frames)
+                &&& plan.next.slot as int == (self.slot as int + frames as int) % (capacity as int)
+                &&& plan.next.slot < capacity && plan.next.sequence == self.sequence.wrapping_add(frames)
+                &&& tail.wrapping_sub(plan.next.sequence) as int == used as int - frames as int
+            },
+        },
+    ))]
+    pub fn plan_read(self, tail: u32, capacity: u32, frames: u32) -> Option<ReadPlan> {
+        let available = tail.wrapping_sub(self.sequence);
+        if self.slot >= capacity || available > capacity || frames > available {
+            return None;
+        }
+        let (first, second, slot) = split_at_end(self.slot, capacity, frames);
+        Some(ReadPlan {
+            first,
+            second,
+            next: Self {
+                sequence: self.sequence.wrapping_add(frames),
+                slot,
+            },
+        })
     }
 }
 
@@ -70,6 +159,7 @@ impl ProducerCursor {
                 self.sequence.wrapping_sub(head) as int + frames as int > capacity,
             Some(plan) => {
                 &&& self.slot < capacity
+                &&& fifo_prefix(plan.first, plan.second, self.slot, capacity, frames)
                 &&& plan.first.start == self.slot
                 &&& self.slot <= plan.first.end <= capacity
                 &&& plan.second.start == 0
@@ -101,27 +191,10 @@ impl ProducerCursor {
         if self.slot >= capacity || used > capacity || frames > capacity - used {
             return None;
         }
-        let to_end = capacity - self.slot;
-        let (end, wrapped, slot) = if frames >= to_end {
-            let wrapped = frames - to_end;
-            (capacity, wrapped, wrapped)
-        } else {
-            let end = self.slot + frames;
-            (end, 0, end)
-        };
-        #[cfg(verus_keep_ghost)]
-        proof! {
-            // Euclidean division of slot + frames has quotient zero or one.
-            let total = self.slot as int + frames as int;
-            if frames >= to_end {
-                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse_mod(total, capacity as int, 1, slot as int);
-            } else {
-                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse_mod(total, capacity as int, 0, slot as int);
-            }
-        }
+        let (first, second, slot) = split_at_end(self.slot, capacity, frames);
         Some(WritePlan {
-            first: self.slot..end,
-            second: 0..wrapped,
+            first,
+            second,
             next: Self {
                 sequence: self.sequence.wrapping_add(frames),
                 slot,
@@ -132,7 +205,72 @@ impl ProducerCursor {
 
 #[cfg(kani)]
 mod proofs {
-    use super::ProducerCursor;
+    use super::{ConsumerCursor, ProducerCursor};
+
+    #[kani::proof]
+    fn exact_read_visits_each_requested_frame_in_order() {
+        let consumer = ConsumerCursor {
+            sequence: kani::any(),
+            slot: kani::any(),
+        };
+        let tail: u32 = kani::any();
+        let capacity: u32 = kani::any();
+        let frames: u32 = kani::any();
+        let modulus = 1u64 << 32;
+        let available = (u64::from(tail) + modulus - u64::from(consumer.sequence)) % modulus;
+        let limit = u64::from(capacity);
+        let count = u64::from(frames);
+        let result = consumer.plan_read(tail, capacity, frames);
+        kani::assert(
+            result.is_some()
+                == (consumer.slot < capacity && available <= limit && count <= available),
+            "exact read requires sufficient valid occupancy",
+        );
+        if let Some(plan) = result {
+            let start = u64::from(consumer.slot);
+            kani::assert(
+                plan.first.start == consumer.slot
+                    && u64::from(plan.first.end) == (start + count).min(limit)
+                    && plan.second.start == 0
+                    && u64::from(plan.second.end) == (start + count).saturating_sub(limit),
+                "read spans have exactly the requested length",
+            );
+            let index = u64::from(kani::any::<u32>());
+            if index < count {
+                let first_len = u64::from(plan.first.end - plan.first.start);
+                let slot = if index < first_len {
+                    u64::from(plan.first.start) + index
+                } else {
+                    u64::from(plan.second.start) + (index - first_len)
+                };
+                let linear = start + index;
+                let expected = if linear >= limit {
+                    linear - limit
+                } else {
+                    linear
+                };
+                kani::assert(
+                    slot == expected && slot < limit,
+                    "frame at arbitrary FIFO offset",
+                );
+                kani::cover!(index >= first_len && plan.next.sequence < consumer.sequence);
+            }
+            let next = start + count;
+            kani::assert(
+                u64::from(plan.next.slot) == if next >= limit { next - limit } else { next },
+                "read cursor points to the first remaining slot",
+            );
+            kani::assert(
+                u64::from(plan.next.sequence) == (u64::from(consumer.sequence) + count) % modulus
+                    && u64::from(tail.wrapping_sub(plan.next.sequence)) == available - count,
+                "only the consumed prefix retires",
+            );
+            kani::cover!(count == 0 && available == 0);
+            kani::cover!(capacity == u32::MAX && count == limit);
+        } else {
+            kani::cover!(consumer.slot < capacity && available < limit && count == available + 1);
+        }
+    }
 
     #[kani::proof]
     fn whole_write_respects_free_frames_and_both_wraps() {
