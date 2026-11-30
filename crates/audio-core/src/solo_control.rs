@@ -181,6 +181,9 @@ pub use clock_range::solo_clock_range_supports;
 mod notification;
 pub use notification::{NotificationMode, SoloNotification};
 
+#[path = "vendor_ep0.rs"]
+pub mod vendor_ep0;
+
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
