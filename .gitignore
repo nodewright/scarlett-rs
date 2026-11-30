@@ -1,6 +1,7 @@
 /target/
 /specs/quint/target/
 /proofs/creusot/target/
+/proofs/loom/target/
 /proofs/creusot/verif/**/*.coma
 /proofs/creusot/.why3find/
 /proofs/creusot/why3find.proofs/

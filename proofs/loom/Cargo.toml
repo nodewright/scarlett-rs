@@ -1,0 +1,16 @@
+[package]
+name = "scarlett-ring-handoff"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Loom and its host dependencies do not enter the no_std product workspace.
+[workspace]
+
+[dev-dependencies]
+audio-core = { path = "../../crates/audio-core" }
+loom = "=0.7.3"
+
+[[test]]
+name = "handoff"
+harness = false
