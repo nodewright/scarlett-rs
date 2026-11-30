@@ -3,6 +3,29 @@
 #[cfg(creusot)]
 use creusot_std::prelude::ensures;
 
+/// Read the sampling-frequency `RANGE` of a resolved, frequency-readable source.
+#[derive(Clone, Copy, Debug)]
+pub struct ClockRangeRead {
+    /// `AudioControl` interface number.
+    pub control_interface: u8,
+    /// Clock source entity ID on that interface.
+    pub clock_source: u8,
+}
+
+impl ClockRangeRead {
+    /// Request just the two-byte `wNumSubRanges` prefix.
+    #[must_use]
+    pub fn count_request(self) -> Option<[u8; 8]> {
+        None
+    }
+
+    /// Request the complete table after receiving the count on the same target.
+    #[must_use]
+    pub fn table_request(self, _count_reply: &[u8]) -> Option<[u8; 8]> {
+        None
+    }
+}
+
 /// Build a UAC2 clock-validity `CUR` read. Pass `bmControls` from the
 /// resolved source on this interface. No request is available if the source
 /// lacks the validity read bit, even if frequency reads are supported.
