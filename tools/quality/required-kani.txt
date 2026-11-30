@@ -23,3 +23,4 @@ ring::proofs::whole_write_respects_free_frames_and_both_wraps
 ring::proofs::exact_read_visits_each_requested_frame_in_order
 ring::proofs::same_snapshot_keeps_reads_and_writes_disjoint
 ring::proofs::cached_plans_reject_conservatively
+ring::proofs::three_slot_copies_preserve_fifo_data_or_reject_without_change
