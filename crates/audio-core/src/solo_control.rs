@@ -151,10 +151,17 @@ pub fn decode_solo_clock_rate(reply: &[u8]) -> Option<u32> {
         return None;
     }
     let hz = little_endian_u32([reply[0], reply[1], reply[2], reply[3]]);
-    match hz {
-        44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000 => Some(hz),
-        _ => None,
+    if solo_rate_supported(hz) {
+        Some(hz)
+    } else {
+        None
     }
+}
+
+#[cfg_attr(creusot, ensures(result == (hz@ == 44100 || hz@ == 48000 || hz@ == 88200 ||
+    hz@ == 96000 || hz@ == 176400 || hz@ == 192000)))]
+fn solo_rate_supported(hz: u32) -> bool {
+    matches!(hz, 44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000)
 }
 
 #[cfg_attr(creusot, ensures(result@ == bytes[0]@ + 256 * bytes[1]@ +
@@ -165,6 +172,10 @@ fn little_endian_u32(bytes: [u8; 4]) -> u32 {
         + 0x1_0000 * u32::from(bytes[2])
         + 0x100_0000 * u32::from(bytes[3])
 }
+
+#[path = "clock_range.rs"]
+mod clock_range;
+pub use clock_range::solo_clock_range_supports;
 
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];

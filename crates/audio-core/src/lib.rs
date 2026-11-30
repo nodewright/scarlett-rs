@@ -4,6 +4,7 @@
 
 use core::ops::Range;
 
+pub mod capture;
 pub mod clock_source;
 mod configuration;
 pub use configuration::{

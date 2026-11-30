@@ -10,6 +10,8 @@ proofs::endpoint_prefix_matches_descriptor_fields
 proofs::capability_queries_ignore_unrelated_bits
 proofs::packet_range_is_exact_and_in_bounds
 proofs::capture_range_respects_dma_and_ring_grant
+capture::proofs::completion_range_is_confined_to_its_submitted_slot
+capture::proofs::batch_preserves_packet_order_and_every_unwritten_byte
 solo_control::proofs::config_read_request_encodes_exact_fields
 solo_control::proofs::config_read_reply_requires_exact_header
 solo_control::proofs::init_2_request_has_only_command_and_sequence
@@ -18,6 +20,8 @@ solo_control::proofs::init_1_reply_matches_only_a_successful_empty_response
 solo_control::proofs::init_2_reply_returns_exact_firmware_version
 solo_control::proofs::clock_frequency_request_preserves_target
 solo_control::proofs::clock_frequency_readback_requires_supported_rate
+solo_control::clock_range::proofs::range_frame_matches_probe_and_usb_limit
+solo_control::clock_range::proofs::range_membership_checks_even_the_row_after_a_hit
 solo_control::proofs::clock_validity_request_requires_readable_source
 solo_control::proofs::clock_validity_reply_requires_one_received_byte
 solo_control::proofs::clock_range_requests_preserve_target_and_fit_control_length
