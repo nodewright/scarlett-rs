@@ -1,4 +1,6 @@
 configuration::proofs::duplex_requires_both_interface_scopes
+clock_source::proofs::entity_step_requires_a_bounded_identified_descriptor
+clock_source::proofs::duplex_clock_paths_follow_only_matching_ids
 configuration::proofs::each_step_advances_and_respects_scope
 proofs::solo_match_requires_both_ids_and_high_speed
 proofs::endpoint_prefix_matches_descriptor_fields

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "8d925b0e2c73163a5823ab57293dea66ad665815",
+  "paths": ["crates/audio-core/src/clock_source.rs", "crates/audio-core/src/lib.rs"],
+  "package": "audio-core",
+  "suite": "clock_source",
+  "test": "both_stock_terminal_links_resolve_to_the_clock_frequency_target",
+  "failure": "follow the streaming terminal clock link",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Find the unique, frequency-readable clock source behind the selected USB streaming terminal and one-input selector in the Solo AudioControl descriptor block.",
+  "proofs": ["clock_source::proofs::entity_step_requires_a_bounded_identified_descriptor", "clock_source::proofs::duplex_clock_paths_follow_only_matching_ids"],
+  "empirical": "The caller must associate the complete AudioControl block and streaming terminal link with the same USB function and attachment. No live clock transfer, rate-range discovery or playback scheduling is checked."
+}
