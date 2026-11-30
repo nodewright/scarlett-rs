@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "833dd67ec54b7178644e8c5cb69ce85de3b94bf3",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_init_1",
+  "test": "init_1_has_command_zero_and_sequence_one",
+  "failure": "exact Solo INIT_1 request",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Encode the first framed initialization command with sequence one, command zero and no payload.",
+  "proofs": ["solo_control::proofs::init_1_request_is_empty_at_sequence_one"],
+  "empirical": "The transport must target the discovered vendor interface after the initial unframed read and notification setup."
+}
