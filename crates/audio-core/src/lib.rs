@@ -15,6 +15,8 @@ pub mod lifecycle;
 pub mod packing;
 pub mod ring;
 pub mod solo_control;
+mod solo_rate;
+pub use solo_rate::solo_playback_packet_bytes;
 
 #[cfg(kani)]
 mod proofs;
