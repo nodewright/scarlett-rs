@@ -45,6 +45,17 @@ impl ProducerCursor {
                 &&& plan.second.end <= self.slot
                 &&& plan.first.end as int - self.slot as int + plan.second.end as int == frames
                 &&& plan.second.end > 0 ==> plan.first.end == capacity
+                // Live frames immediately precede the producer's physical slot.
+                &&& {
+                    let used = self.sequence.wrapping_sub(head) as int;
+                    if used <= self.slot {
+                        // Live interval: [slot - used, slot).
+                        plan.second.end as int <= self.slot as int - used
+                    } else {
+                        // Live intervals: [0, slot) and [capacity + slot - used, capacity).
+                        plan.second.end == 0 && plan.first.end as int <= capacity as int + self.slot as int - used
+                    }
+                }
                 &&& plan.next.slot < capacity
                 &&& plan.next.slot as int == (self.slot as int + frames as int) % (capacity as int)
                 &&& plan.next.sequence == self.sequence.wrapping_add(frames)
@@ -107,11 +118,7 @@ mod proofs {
         let used = (u64::from(producer.sequence) + modulus - u64::from(head)) % modulus;
         let count = u64::from(frames);
         let limit = u64::from(capacity);
-        kani::assert(
-            result.is_some() == (producer.slot < capacity && used + count <= limit),
-            "admit the entire write exactly when it fits",
-        );
-        if let Some(plan) = result {
+        if let Some(ref plan) = result {
             let end = u64::from(producer.slot) + count;
             kani::assert(
                 plan.first.start == producer.slot && u64::from(plan.first.end) == end.min(limit),
@@ -121,6 +128,24 @@ mod proofs {
                 plan.second.start == 0 && u64::from(plan.second.end) == end.saturating_sub(limit),
                 "remaining frames start at zero",
             );
+            // Choose any still-live frame by its distance behind the producer.
+            let behind = u64::from(kani::any::<u32>());
+            if behind > 0 && behind <= used {
+                let tail_slot = u64::from(producer.slot);
+                let live = if behind <= tail_slot {
+                    tail_slot - behind
+                } else {
+                    limit - (behind - tail_slot)
+                };
+                let in_first =
+                    u64::from(plan.first.start) <= live && live < u64::from(plan.first.end);
+                kani::assert(
+                    !in_first && live >= u64::from(plan.second.end),
+                    "live frame remains outside both ranges",
+                );
+                kani::cover!(behind > tail_slot && frames > 0);
+                kani::cover!(behind <= tail_slot && plan.second.end > 0);
+            }
             let next_slot = if end < limit { end } else { end - limit };
             kani::assert(
                 u64::from(plan.next.slot) == next_slot,
@@ -138,5 +163,9 @@ mod proofs {
         } else {
             kani::cover!(producer.slot < capacity && used < limit && used + count > limit);
         }
+        kani::assert(
+            result.is_some() == (producer.slot < capacity && used + count <= limit),
+            "admit the entire write exactly when it fits",
+        );
     }
 }
