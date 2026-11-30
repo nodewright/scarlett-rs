@@ -31,6 +31,8 @@ amixer -c USB contents
 
 [`solo-0645-config.bin`](../../crates/audio-core/tests/fixtures/solo-0645-config.bin) is the stock unit’s complete 271-byte configuration read from cached sysfs `descriptors`, excluding the preceding 18-byte device descriptor. It has string **indices**, no string descriptors or serial number. SHA-256: `f69e3ba44fcc9d6b7e4d87e214e2c11d1b1205d8456cf6bed376a2e24ba35124`. The public walker test reads this same fixture offline.
 
+The fixture's playback and capture `AS_GENERAL` descriptors link to USB streaming terminals `0x02` and `0x16`. Both terminal clock fields name selector `0x28`; its only input is source `0x29` on AudioControl interface 0. The [UAC2 descriptor layouts](https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/include/linux/usb/audio-v2.h#L65-L139) distinguish an output terminal's signal source from its clock source. Linux v7.3's [clock-frequency read](https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/clock.c#L529-L550) requests `CUR` with the sampling-frequency selector and a four-byte little-endian reply. Those fields give setup bytes `a1 01 00 01 00 29 04 00` for this fixture. This is a derived setup packet; no clock transfer was captured.
+
 ### Next bench session
 
 1. Use the stock driver for playback-only and duplex traces as specified in ADR-010; keep packet metadata rather than recorded audio. Establish whether playback alone opens capture.

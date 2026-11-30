@@ -4,18 +4,53 @@
 use creusot_std::prelude::ensures;
 
 /// Build the UAC2 sampling-frequency `CUR` read setup packet. The caller must
-/// resolve the AudioControl interface and clock source on this attachment.
+/// resolve the `AudioControl` interface and clock source on this attachment.
 /// Entity ID zero does not address a clock source.
 #[must_use]
-pub fn clock_frequency_request(_control_interface: u8, _clock_source: u8) -> Option<[u8; 8]> {
-    None
+#[cfg_attr(creusot, ensures((result == None) == (clock_source == 0u8)))]
+#[cfg_attr(creusot, ensures(match result {
+    Some(wire) => wire[0] == 161u8 && wire[1] == 1u8 && wire[2] == 0u8 && wire[3] == 1u8 &&
+        wire[4] == control_interface && wire[5] == clock_source && wire[6] == 4u8 && wire[7] == 0u8,
+    None => true,
+}))]
+pub fn clock_frequency_request(control_interface: u8, clock_source: u8) -> Option<[u8; 8]> {
+    if clock_source == 0 {
+        return None;
+    }
+    // Class/interface IN, CUR, sampling-frequency selector, target in wIndex, wLength.
+    Some([0xa1, 1, 0, 1, control_interface, clock_source, 4, 0])
 }
 
 /// Decode a complete sampling-frequency `CUR` data stage into a supported
 /// Solo rate in hertz. Pass only bytes received from the pending clock read.
 #[must_use]
-pub fn decode_solo_clock_rate(_reply: &[u8]) -> Option<u32> {
-    None
+#[cfg_attr(creusot, ensures(if reply@.len() == 4 {
+    let hz = reply[0]@ + 256 * reply[1]@ + 65536 * reply[2]@ + 16777216 * reply[3]@;
+    (result != None) == (hz == 44100 || hz == 48000 || hz == 88200 || hz == 96000 ||
+        hz == 176400 || hz == 192000)
+} else { result == None }))]
+#[cfg_attr(creusot, ensures(match result {
+    Some(rate) => rate@ == reply[0]@ + 256 * reply[1]@ + 65536 * reply[2]@ + 16777216 * reply[3]@,
+    None => true,
+}))]
+pub fn decode_solo_clock_rate(reply: &[u8]) -> Option<u32> {
+    if reply.len() != 4 {
+        return None;
+    }
+    let hz = little_endian_u32([reply[0], reply[1], reply[2], reply[3]]);
+    match hz {
+        44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000 => Some(hz),
+        _ => None,
+    }
+}
+
+#[cfg_attr(creusot, ensures(result@ == bytes[0]@ + 256 * bytes[1]@ +
+    65536 * bytes[2]@ + 16777216 * bytes[3]@))]
+fn little_endian_u32(bytes: [u8; 4]) -> u32 {
+    u32::from(bytes[0])
+        + 0x100 * u32::from(bytes[1])
+        + 0x1_0000 * u32::from(bytes[2])
+        + 0x100_0000 * u32::from(bytes[3])
 }
 
 /// Solo initialization command 2, sent at sequence 1 after command 0 completes.
@@ -46,12 +81,9 @@ pub fn decode_init_2_firmware_version(reply: &[u8]) -> Option<u32> {
         return None;
     }
     // The firmware version is a little-endian u32 at payload offset eight.
-    Some(
-        u32::from(reply[24])
-            + 0x100 * u32::from(reply[25])
-            + 0x1_0000 * u32::from(reply[26])
-            + 0x100_0000 * u32::from(reply[27]),
-    )
+    Some(little_endian_u32([
+        reply[24], reply[25], reply[26], reply[27],
+    ]))
 }
 
 /// One-byte configuration items in the Solo Gen 3a map.
@@ -163,7 +195,61 @@ pub fn recover_encoded_read(read: ConfigRead) -> Option<ConfigRead> {
 
 #[cfg(kani)]
 mod proofs {
-    use super::{ConfigItem, ConfigRead, INIT_2_REQUEST, decode_init_2_firmware_version};
+    use super::{
+        ConfigItem, ConfigRead, INIT_2_REQUEST, clock_frequency_request,
+        decode_init_2_firmware_version, decode_solo_clock_rate,
+    };
+
+    #[kani::proof]
+    fn clock_frequency_request_preserves_target() {
+        let interface: u8 = kani::any();
+        let source: u8 = kani::any();
+        let request = clock_frequency_request(interface, source);
+        kani::assert(request.is_some() == (source != 0), "requires an entity ID");
+        if let Some(wire) = request {
+            let index = u16::from_le_bytes([wire[4], wire[5]]);
+            kani::assert(wire[0] == 0xa1 && wire[1] == 1, "class interface CUR read");
+            kani::assert(
+                u16::from_le_bytes([wire[2], wire[3]]) == 0x0100,
+                "frequency selector",
+            );
+            kani::assert(
+                index == u16::from(source) * 256 + u16::from(interface),
+                "source and interface round-trip",
+            );
+            kani::assert(
+                u16::from_le_bytes([wire[6], wire[7]]) == 4,
+                "four-byte data stage",
+            );
+        }
+        kani::cover!(source == 0 && request.is_none());
+        kani::cover!(interface == u8::MAX && source == u8::MAX && request.is_some());
+    }
+
+    #[kani::proof]
+    fn clock_frequency_readback_requires_supported_rate() {
+        let reply = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let result = decode_solo_clock_rate(reply);
+        if reply.len() == 4 {
+            let hz = u32::from_le_bytes([reply[0], reply[1], reply[2], reply[3]]);
+            let supported = hz == 44_100
+                || hz == 48_000
+                || hz == 88_200
+                || hz == 96_000
+                || hz == 176_400
+                || hz == 192_000;
+            kani::assert(
+                result == supported.then_some(hz),
+                "exact supported rate in hertz",
+            );
+        } else {
+            kani::assert(result.is_none(), "reject any other transfer length");
+        }
+        kani::cover!(result == Some(44_100));
+        kani::cover!(result == Some(192_000));
+        kani::cover!(reply.len() == 4 && result.is_none());
+        kani::cover!(reply.len() > 4 && result.is_none());
+    }
 
     #[kani::proof]
     fn init_2_request_has_only_command_and_sequence() {

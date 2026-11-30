@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "6a39ae1ae71899bd6c03aa5c205fea50ed62820d",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_initialization",
+  "test": "firmware_version_requires_a_complete_init_2_reply",
+  "failure": "",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Use the same verified little-endian u32 conversion for the clock rate and the existing firmware field. Replay the unchanged firmware fixture before and after extraction; its field offset and exact reply contract must be preserved.",
+  "proofs": ["solo_control::proofs::init_2_reply_returns_exact_firmware_version"],
+  "empirical": "The existing firmware decoder still relies on the caller to supply the complete reply associated with the outstanding initialization step."
+}
