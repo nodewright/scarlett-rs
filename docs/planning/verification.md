@@ -84,6 +84,17 @@ The [verification workflow](../../.github/workflows/verify.yml) runs the shared 
 
 The owner is serialized. The adapter must account once for each successful PM operation and request retirement, segregate callbacks by attachment, and acknowledge restoration only after controls are restored. These are obligations for guest integration; the host checks do not exercise Linux PM, ALSA or hardware.
 
+### Ring capacity and wrap — INV-03
+
+Two allocation-free candidates expose safe, borrowed producer/consumer handles. Neither uses the wrapping `u32` sequence counters named in INV-03. Isolated tests on x86-64, Rust 1.100.1, default crate features disabled, used `[i32; 2]` frames:
+
+- [`heapless` 0.9.4 `Queue<T, N>`](https://github.com/rust-embedded/heapless/blob/e1b4a3f3cf37240d30ae497016095f36441289e7/src/spsc.rs) has `N - 1` usable slots and cycles its `usize` indices within the backing array. With three slots, the third enqueue failed; the first two frames came back in order through twelve fill/drain cycles.
+- [`ringbuf` 0.6.0 `StaticRb<T, N>`](https://github.com/agerasev/ringbuf/blob/f756ddf7ccbe3fe79996eddfe29013aef34dccc1/src/alias.rs) has `N` usable slots and [indices modulo `2 * N`](https://github.com/agerasev/ringbuf/blob/f756ddf7ccbe3fe79996eddfe29013aef34dccc1/src/traits/observer.rs). With two of three slots occupied, [`push_slice`](https://github.com/agerasev/ringbuf/blob/f756ddf7ccbe3fe79996eddfe29013aef34dccc1/src/traits/producer.rs) appended **one** frame of a two-frame packet. This is its documented partial-write behavior. USB-02 needs an exclusive producer with sufficient space for the *whole* packet before copying.
+
+**Slot-addressing counterexample:** for a proposed `slot = u32_counter % N`, start empty with `head = tail = u32::MAX` and `N = 3`. Two reservations address slots `0` and `0` across wrap, although the ending distance `1u32.wrapping_sub(u32::MAX) == 2` fits. Z3 5.3.2 confirmed the witness using 32-bit `bvadd`, `bvsub` and unsigned `bvurem`. This is a failure of that proposed formula, not of either library. A design accepting arbitrary capacities needs an independently correct physical cursor or another mapping that preserves FIFO across wrap.
+
+No dependency or capacity policy is selected. A safe caller still relies on the library's internal unsafe storage access and atomic publication. An implementation review must connect the chosen counters, slot ownership and capacity to the executable Verus FIFO proof, and check producer/consumer interleavings with Loom. These sequential examples do not establish IRQ ordering, DMA lifetime or kernel suitability.
+
 ## Engineering gate evidence (ENG-01–07)
 
 `task verify` is the local/CI entry point. The first local qualification used x86-64 Linux, Rust 1.100.1, Lean 4.34.0 and the [pinned gate tools](../../tools/quality/versions.env).
