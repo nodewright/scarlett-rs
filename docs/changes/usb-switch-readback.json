@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "907ec1248d30ce3254a873207b57863285d78eba",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "switch_readback",
+  "test": "interpret_each_switch_using_its_gen3a_register_width",
+  "failure": "upper bits must not turn on the Solo's bit-sized switch",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Interpret a successful matching configuration reply according to the requested Solo switch. Air and Line/Inst use bit zero. Direct Monitor and MSD require a recognized full-byte boolean; an unknown encoding, failed completion, or unusable frame is not an observation.",
+  "proofs": ["solo_control::proofs::switch_observation_requires_success_matching_frame_and_known_value"],
+  "empirical": "The transport associates the outstanding request and completion with the same attachment and supplies its status and actual bytes. This pure readback neither establishes device support nor changes a setting. Guest and physical readback remain outstanding."
+}

@@ -63,6 +63,8 @@ Reply, Air on: 00 00 80 00 01 00 34 12 00 00 00 00 00 00 00 00 01
 
 For an ordinary read, check command, sequence, declared and transferred sizes, zero error and reserved word before interpreting the byte. [Upstream's response check][response] calls request sequence 1 / reply sequence 0 an initialization quirk, but the condition tests the numbers, not the command or initialization phase. The [offline codec](verification.md#ordinary-solo-configuration-reads--usb-05) requires an exact match even after a sequence wrap. Physical readback and licensing review remain open.
 
+The [Gen 3a map][gen3a] and [bit unpacking][get] select bit 0 for Air and input level: a synthetic `0xfe` therefore means Air off or Line, depending on the outstanding read. Direct Monitor and MSD instead occupy whole bytes. Upstream exposes [Solo Direct Monitor][monitor-bool] and [MSD][msd-bool] as boolean controls. The [switch decoder](verification.md#solo-switch-readback--usb-05) reports off/on only for bytes `0`/`1` on those two registers; other values are unknown. This is a conservative reporting rule, not evidence that firmware cannot return other values.
+
 The [EP0 helpers][ep0] use **class/interface** requests on the resolved vendor interface, with `wValue=0`. The [request numbers][ep0-codes] distinguish the initial unframed read (`0`), sending a framed command (`2`), and reading the framed reply (`3`). For the Air fixture above and vendor interface 3, the derived setup bytes are `21 02 00 00 03 00 18 00` to send and `a1 03 00 00 03 00 11 00` to receive. These are setup packets for the documented messages, not observed traffic.
 
 [mixer]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c
@@ -79,3 +81,5 @@ The [EP0 helpers][ep0] use **class/interface** requests on the resolved vendor i
 [interrupt]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8534-L8591
 [ep0]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2587-L2603
 [ep0-codes]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2518-L2520
+[monitor-bool]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L7232-L7247
+[msd-bool]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L7581-L7625

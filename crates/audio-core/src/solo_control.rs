@@ -320,6 +320,41 @@ impl ConfigRead {
         let (value, header) = reply.split_last()?;
         (header == self.header(1)).then_some(*value)
     }
+
+    /// Interpret a completed Solo switch read. `Some(true)` means Air,
+    /// instrument level (input 2), Direct Monitor, or MSD is enabled for the
+    /// requested item. Pass the USB completion status (zero on success) and
+    /// only the bytes received for this outstanding read on this attachment.
+    /// `None` supplies no observation, including for an unrecognized full-byte
+    /// switch value. Use [`Self::decode_reply`] for raw data on a successful read.
+    #[cfg_attr(creusot, ensures((result != None) == (
+        completion_status == 0i32 && reply@.len() == 17 &&
+        reply[0] == 0u8 && reply[1] == 0u8 && reply[2] == 128u8 && reply[3] == 0u8 &&
+        reply[4] == 1u8 && reply[5] == 0u8 && reply[6]@ + 256 * reply[7]@ == self.sequence@ &&
+        (forall<i> 8 <= i && i < 16 ==> reply[i] == 0u8) &&
+        match self.item {
+            ConfigItem::Air | ConfigItem::InputLevel => true,
+            ConfigItem::DirectMonitor | ConfigItem::Msd => reply[16] <= 1u8,
+        }
+    )))]
+    #[cfg_attr(creusot, ensures(match result {
+        Some(enabled) => enabled == match self.item {
+            ConfigItem::Air | ConfigItem::InputLevel => (reply[16] & 1u8) != 0u8,
+            ConfigItem::DirectMonitor | ConfigItem::Msd => reply[16] == 1u8,
+        },
+        None => true,
+    }))]
+    #[must_use]
+    pub fn decode_switch(self, completion_status: i32, reply: &[u8]) -> Option<bool> {
+        if completion_status != 0 {
+            return None;
+        }
+        let value = self.decode_reply(reply)?;
+        match self.item {
+            ConfigItem::Air | ConfigItem::InputLevel => Some(value & 1 != 0),
+            ConfigItem::DirectMonitor | ConfigItem::Msd => (value <= 1).then_some(value == 1),
+        }
+    }
 }
 
 /// Verification entry point: recover the original request by reading its
@@ -603,5 +638,44 @@ mod proofs {
         );
         kani::cover!(result == Some(255));
         kani::cover!(len == 17 && read.sequence == 1 && bytes[6..8] == [0, 0] && result.is_none());
+    }
+
+    #[kani::proof]
+    #[kani::unwind(18)]
+    fn switch_observation_requires_success_matching_frame_and_known_value() {
+        let read = ConfigRead {
+            item: kani::any(),
+            sequence: kani::any(),
+        };
+        let status: i32 = kani::any();
+        let frame = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let actual = read.decode_switch(status, frame);
+        let complete = frame.len() == 17
+            && u32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]) == 0x0080_0000
+            && u16::from_le_bytes([frame[4], frame[5]]) == 1
+            && u16::from_le_bytes([frame[6], frame[7]]) == read.sequence
+            && frame[8..16] == [0; 8];
+        let expected = if complete && status == 0 {
+            let value = frame[16];
+            match read.item {
+                ConfigItem::Air | ConfigItem::InputLevel => Some(value % 2 == 1),
+                ConfigItem::DirectMonitor | ConfigItem::Msd => match value {
+                    0 => Some(false),
+                    1 => Some(true),
+                    _ => None,
+                },
+            }
+        } else {
+            None
+        };
+        kani::assert(
+            actual == expected,
+            "only an observed, recognized switch value supplies a state",
+        );
+        kani::cover!(complete && status == -108 && frame[16] == 1 && actual.is_none());
+        kani::cover!(complete && status == 0 && frame[16] == 2 && actual.is_none());
+        kani::cover!(complete && frame[16] == 0xfe && actual == Some(false));
+        kani::cover!(complete && frame[16] == 0xff && actual == Some(true));
+        kani::cover!(complete && matches!(read.item, ConfigItem::Msd) && actual == Some(false));
     }
 }
