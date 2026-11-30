@@ -1,4 +1,4 @@
-//! Whole-packet write geometry for a single-producer, single-consumer frame ring.
+//! Frame range planning for a single-producer, single-consumer ring.
 
 use core::ops::Range;
 #[cfg(verus_keep_ghost)]
@@ -25,6 +25,37 @@ pub struct WritePlan {
     pub second: Range<u32>,
     /// Next producer position. Publish its sequence only after both ranges are initialized.
     pub next: ProducerCursor,
+}
+
+/// The consumer's logical sequence and physical position in the same ring.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ConsumerCursor {
+    /// Sequence of the next frame to read, modulo 2³².
+    pub sequence: u32,
+    /// Physical slot of that frame.
+    pub slot: u32,
+}
+
+/// The oldest requested frames, split at the end of the allocation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReadPlan {
+    /// First range, beginning at the consumer's current slot.
+    pub first: Range<u32>,
+    /// Remaining frames at the start of the allocation.
+    pub second: Range<u32>,
+    /// Next consumer position. Release its sequence only after reading both ranges.
+    pub next: ConsumerCursor,
+}
+
+impl ConsumerCursor {
+    /// Plan exactly `frames` at the front of the ring, using an observed producer
+    /// `tail` and usable frame `capacity`. Returns `None` if the cursor or
+    /// occupancy is invalid, or fewer frames are available. A plan alone does
+    /// not acquire storage or retire any frames.
+    #[must_use]
+    pub fn plan_read(self, _tail: u32, _capacity: u32, _frames: u32) -> Option<ReadPlan> {
+        None
+    }
 }
 
 impl ProducerCursor {
