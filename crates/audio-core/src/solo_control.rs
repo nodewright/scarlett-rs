@@ -166,6 +166,10 @@ fn little_endian_u32(bytes: [u8; 4]) -> u32 {
         + 0x100_0000 * u32::from(bytes[3])
 }
 
+#[path = "clock_range.rs"]
+mod clock_range;
+pub use clock_range::solo_clock_range_supports;
+
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
