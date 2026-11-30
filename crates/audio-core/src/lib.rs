@@ -13,6 +13,7 @@ pub use configuration::{
 };
 pub mod lifecycle;
 pub mod packing;
+pub mod playback;
 pub mod ring;
 pub mod solo_control;
 mod solo_rate;
