@@ -14,6 +14,7 @@ capture::proofs::completion_range_is_confined_to_its_submitted_slot
 capture::proofs::batch_preserves_packet_order_and_every_unwritten_byte
 solo_control::proofs::config_read_request_encodes_exact_fields
 solo_control::proofs::config_read_reply_requires_exact_header
+solo_control::proofs::switch_observation_requires_success_matching_frame_and_known_value
 solo_control::proofs::init_2_request_has_only_command_and_sequence
 solo_control::proofs::init_1_request_is_empty_at_sequence_one
 solo_control::proofs::init_1_reply_matches_only_a_successful_empty_response
