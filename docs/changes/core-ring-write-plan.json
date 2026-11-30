@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "adca8ac958d6f5c2828c1ed45bd9ba3c3e93ae68",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/ring.rs"],
+  "package": "audio-core",
+  "suite": "ring",
+  "test": "whole_packet_ranges_survive_independent_sequence_and_slot_wraps",
+  "failure": "whole packet splits at the physical end even when the sequence wraps",
+  "adr": "docs/adrs/ADR-005-verification-tiers.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Plan a whole producer write in frame units, rejecting invalid geometry or insufficient space. Maintain the modular sequence and physical cursor independently so counter wrap cannot alias slots at non-power-of-two capacities.",
+  "proofs": ["ring::proofs::whole_write_respects_free_frames_and_both_wraps"],
+  "empirical": "The caller must own the producer cursor and obtain a coherent consumer head from the same allocation. These arithmetic ranges alone establish neither storage permissions nor Release/Acquire publication, FIFO payload behavior or USB DMA lifetime."
+}
