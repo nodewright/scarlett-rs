@@ -21,7 +21,9 @@ if [[ $1 == system ]]; then
     fetch https://deb.debian.org/debian-security/pool/updates/main/libz/libzstd/zstd_1.5.7+dfsg-1+deb13u1_amd64.deb eec2690bbe69b317ae9adda028e87e44b60e11b39aeca44b83e325a765cc4a0a
     dpkg -i "$temp/download"
     deb=https://deb.debian.org/debian/pool/main
-    # opam requires unzip and uses rsync for the pinned local registry.
+    # opam extracts zip and tar.bz2 archives and syncs the pinned local registry.
+    fetch "$deb/b/bzip2/bzip2_1.0.8-6_amd64.deb" 6b5fbe71f0fc41e85919bc4b3c514e6c47577c5005dbf1f5af6e4a49cc221aab
+    dpkg -i "$temp/download"
     fetch "$deb/u/unzip/unzip_6.0-29+deb13u1_amd64.deb" fc11f8736bdec6fc46a6864f75bce0c8206a790df37dbcab5ddb25b1bf0f58f0
     dpkg -i "$temp/download"
     fetch "$deb/p/popt/libpopt0_1.19+dfsg-2_amd64.deb" 07f649b706852af937654295697dcfc7858f3295718ec18681dce1704663e4f2
