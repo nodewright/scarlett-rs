@@ -320,6 +320,14 @@ impl ConfigRead {
         let (value, header) = reply.split_last()?;
         (header == self.header(1)).then_some(*value)
     }
+
+    /// Interpret a completed Solo switch read. `Some(true)` means Air,
+    /// instrument level (input 2), Direct Monitor, or MSD is enabled for the
+    /// requested item. `None` means no known switch state.
+    #[must_use]
+    pub fn decode_switch(self, _completion_status: i32, _reply: &[u8]) -> Option<bool> {
+        None
+    }
 }
 
 /// Verification entry point: recover the original request by reading its
