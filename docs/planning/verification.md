@@ -49,7 +49,7 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 
 ### Host lifecycle — USB-04, INV-01
 
-`task lifecycle` checks the [model](../../specs/quint/driver_fsm.qnt) (blob `fa5ad1d`), [Rust transition function](../../crates/audio-core/src/lifecycle.rs) (blob `377eee7`) and [extracted Lean obligations](../../proofs/aeneas/LifecycleChecks.lean). `task kani` checks the same Rust function. `task verify` runs both. The unplug regression failed at `64a65e3` and again at `f108ec1` on the merged runner/toolchain base. The [change record](../changes/usb-lifecycle.json) replays the latter against the candidate.
+`task lifecycle` checks the [model](../../specs/quint/driver_fsm.qnt) (blob `fa5ad1d`), [Rust transition function](../../crates/audio-core/src/lifecycle.rs) (blob `377eee7`) and [extracted Lean obligations](../../proofs/aeneas/LifecycleChecks.lean). `task kani` checks the same Rust function. `task verify` runs both. The [change record](../changes/usb-lifecycle.json) anchors the original `64a65e3` unplug regression on the merged runner/toolchain base and replays it against the candidate.
 
 | Check on x86-64 Linux | Domain and local result |
 | --- | --- |
