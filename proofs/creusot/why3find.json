@@ -1,4 +1,5 @@
 {
+  "time": 10.0,
   "packages": ["creusot"],
   "provers": ["z3", "cvc5", "alt-ergo", "cvc4"],
   "tactics": ["compute_specified", "split_vc"]
