@@ -20,9 +20,10 @@ manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
 packages=$(mktemp)
 trap 'rm -f "$packages"' EXIT
 # Use the SDK's own package database. The Linux gate needs no Android targets,
-# native toolchains, build tools or Android-specific CMake installations.
+# native toolchains, build tools, Android CMake installations or offline
+# Android/Google support repositories.
 "$manager" --sdk_root="$sdk" --list_installed |
-    sed -nE 's/^[[:space:]]*((ndk|platforms|build-tools|cmake);[^ |]+)[[:space:]]*\|.*/\1/p' > "$packages"
+    sed -nE 's/^[[:space:]]*((ndk|platforms|build-tools|cmake);[^ |]+|extras;(android|google);m2repository)[[:space:]]*\|.*/\1/p' > "$packages"
 if [[ -s $packages ]]; then
     cat "$packages"
     "$manager" --sdk_root="$sdk" --uninstall --package_file="$packages"
