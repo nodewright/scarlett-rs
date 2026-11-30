@@ -17,6 +17,7 @@ solo_control::proofs::clock_frequency_request_preserves_target
 solo_control::proofs::clock_frequency_readback_requires_supported_rate
 solo_control::proofs::clock_validity_request_requires_readable_source
 solo_control::proofs::clock_validity_reply_requires_one_received_byte
+solo_control::proofs::clock_range_requests_preserve_target_and_fit_control_length
 lifecycle::proofs::transitions_preserve_resources_and_quiescence
 ring::proofs::whole_write_respects_free_frames_and_both_wraps
 ring::proofs::exact_read_visits_each_requested_frame_in_order

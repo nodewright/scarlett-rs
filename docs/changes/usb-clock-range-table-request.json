@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "a1b6303d8b70d3f75f34e42ea0ca085abecdfa2e",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "clock_range_request",
+  "test": "range_read_sizes_the_second_transfer_from_a_complete_count",
+  "failure": "request exactly the count prefix and all twelve-byte subranges",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Use an exact successful count reply to size the complete second RANGE read, refusing zero entries or an unrepresentable USB control transfer length.",
+  "proofs": ["solo_control::proofs::clock_range_requests_preserve_target_and_fit_control_length"],
+  "empirical": "The transport must match the first reply to the target, supply a buffer of adequate size, and validate the actual second reply and its count before using any rate."
+}
