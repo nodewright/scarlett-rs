@@ -53,7 +53,12 @@ On the [cached Solo fixture](hardware-baseline.md#configuration-fixture), the [t
 
 The [regression](../../crates/audio-core/tests/configuration_clock.rs) resolves both stock streams to interface 0, source `0x29`, controls `0x07`. Adding a different selector and source for capture changes only capture's result. Splitting the function, overlapping its interface numbers, or corrupting lengths or formats prevents a result. In an isolated copy, removing the stream membership check returned a clock across a foreign association; advancing the AC boundary by one byte failed both the fixture and Kani's extent assertion. None of these inputs are live control traffic.
 
-`control_length_stays_within_the_configuration` compares the production block split with little-endian length arithmetic on arbitrary slices through 65,535 bytes. `configuration_resolves_only_its_own_stream_clock` calls the public API on the stock tree with symbolic association range, both stream links, direction, source control bits and an intervening out-of-function interface. It checks the entire returned target and requires reachable successes for both directions and rejection at the function boundary. This whole-tree harness has a fixed descriptor layout; the existing descriptor-step proof checks arbitrary fields and now requires the exact terminal link from the same interface.
+Kani 0.68.0 on x86-64, without function stubs:
+
+- `control_length_stays_within_the_configuration` compares the production block split with little-endian length arithmetic on arbitrary slices through 65,535 bytes (0/268 failed, 1/1 cover).
+- Two harnesses call the public API on the full 271-byte stock layout. `configuration_resolves_only_its_own_stream_clock` covers the Solo association `(first=0, count=3)`, checking both successes and rejection across the boundary (0/1054 failed, 3/3 covers; unwind 16). `configuration_rejects_other_association_ranges` covers every other pair of `u8` values (0/1000 failed, 2/2 covers; unwind 3). Both keep the direction, both terminal links, source control bits and the intervening interface choice symbolic. Removing the membership check failed the whole-tree target assertion. The separate descriptor-step proof checks arbitrary fields and requires the exact terminal link from the same interface.
+
+The combined query exhausted memory. Partitioning by association range and setting CBMC's `--max-field-sensitivity-array-size` to the fixture length lets it track the individual bytes. This changes the solver representation, not the allowed inputs or the unwinding checks.
 
 ### Clock-validity readback — USB-01
 

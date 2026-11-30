@@ -19,6 +19,7 @@
   "proofs": [
     "configuration::clock::proofs::control_length_stays_within_the_configuration",
     "configuration::clock::proofs::configuration_resolves_only_its_own_stream_clock",
+    "configuration::clock::proofs::configuration_rejects_other_association_ranges",
     "configuration::proofs::each_step_advances_and_respects_scope",
     "clock_source::proofs::duplex_clock_paths_follow_only_matching_ids"
   ],

@@ -180,7 +180,9 @@ tasks:
         set -eo pipefail
         report=$(mktemp target/quality/kani-run.XXXXXX)
         trap 'rm -f "$report"' EXIT
-        cargo kani --workspace --all-features --output-format terse | tee "$report"
+        # Track individual bytes of the 271-byte Solo configuration in CBMC.
+        cargo kani --workspace --all-features --output-format terse -Z unstable-options \
+          --cbmc-args --max-field-sensitivity-array-size 271 | tee "$report"
         mv "$report" target/quality/kani-run.txt
 
   install-kani:

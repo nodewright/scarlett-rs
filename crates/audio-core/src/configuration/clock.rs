@@ -125,32 +125,63 @@ mod proofs {
         kani::assert(result.is_some() == valid, "exact bounded Solo AC envelope");
     }
 
-    #[kani::proof]
-    #[kani::unwind(32)] // fixed 271-byte tree, including all unrelated interfaces and entities
-    fn configuration_resolves_only_its_own_stream_clock() {
+    // Both proofs use the same complete tree and symbolic terminal/source fields.
+    fn stock_tree(
+        first: u8,
+        count: u8,
+        controls: u8,
+        play_link: u8,
+        cap_link: u8,
+        crossed: bool,
+    ) -> [u8; 271] {
         let mut fixture = *include_bytes!("../../tests/fixtures/solo-0645-config.bin");
-        let direction: SoloEndpoint = kani::any();
-        let first: u8 = kani::any();
-        let count: u8 = kani::any();
-        let controls: u8 = kani::any();
-        let play_link: u8 = kani::any();
-        let cap_link: u8 = kani::any();
-        let crossed: bool = kani::any();
         fixture[11] = first;
         fixture[12] = count;
         fixture[40] = controls;
         fixture[166] = play_link;
         fixture[221] = cap_link;
-        // An interface outside the IAD between the two active streams ends its scope.
-        if crossed {
-            fixture[202] = 3;
-        }
+        fixture[202] = if crossed { 3 } else { 2 };
+        fixture
+    }
+
+    #[kani::proof]
+    #[kani::unwind(3)] // a foreign IAD can reach at most the following AC interface
+    fn configuration_rejects_other_association_ranges() {
+        let first: u8 = kani::any();
+        let count: u8 = kani::any();
+        kani::assume(first != 0 || count != 3);
+        let fixture = stock_tree(
+            first,
+            count,
+            kani::any(),
+            kani::any(),
+            kani::any(),
+            kani::any(),
+        );
+        let result = solo_configuration_clock(&fixture, kani::any());
+        kani::assert(
+            result.is_none(),
+            "a different association cannot own the Solo clock",
+        );
+        kani::cover!(first == 3 && count == 1 && result.is_none());
+        kani::cover!(first == 0 && count == 2 && result.is_none());
+    }
+
+    #[kani::proof]
+    #[kani::unwind(16)] // fifteen outer steps including the vendor endpoint
+    fn configuration_resolves_only_its_own_stream_clock() {
+        let direction: SoloEndpoint = kani::any();
+        let controls: u8 = kani::any();
+        let play_link: u8 = kani::any();
+        let cap_link: u8 = kani::any();
+        let crossed: bool = kani::any();
+        let fixture = stock_tree(0, 3, controls, play_link, cap_link, crossed);
         let result = solo_configuration_clock(&fixture, direction);
         let linked = match direction {
             SoloEndpoint::Playback => play_link == 2,
             SoloEndpoint::Capture => cap_link == 22,
         };
-        let valid = first == 0 && count == 3 && !crossed && controls & 1 != 0 && linked;
+        let valid = !crossed && controls & 1 != 0 && linked;
         kani::assert(
             result
                 == valid.then_some(SoloStreamClock {
@@ -162,8 +193,6 @@ mod proofs {
         );
         kani::cover!(result.is_some() && direction == SoloEndpoint::Capture && play_link != 2);
         kani::cover!(result.is_some() && direction == SoloEndpoint::Playback && cap_link != 22);
-        kani::cover!(
-            result.is_none() && crossed && linked && first == 0 && count == 3 && controls == 7
-        );
+        kani::cover!(result.is_none() && crossed && linked && controls == 7);
     }
 }
