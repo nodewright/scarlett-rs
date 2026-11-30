@@ -69,6 +69,8 @@ Kani 0.68.0 / CBMC 6.11.0 on x86-64: `config_read_request_encodes_exact_fields` 
 
 The response echoes the command and sequence, not the register address. The transport must associate responses with the outstanding request and attachment. These host checks do not establish USB completion ordering, hardware support or the state of any control.
 
+The [trusted Creusot toolchain rollout](https://github.com/EpicBlackWolfZ/Scarlett-RS/actions/runs/46361739646) published `ghcr.io/epicblackwolfz/scarlett-rs-ci@sha256:2eef1b7dd3a788ab31d3fd195b6d78d32593a35a3dab88032df2220a2536b8e4`. The separate hosted verifier pulled that digest, reached `task verify` in 403 seconds and passed on the prerequisite merge `1509b22`. The full codec gate at `3e9c7d4` passed natively and in the independently built rootless image, including both red/green replays and 181/181 production lines covered.
+
 ### ABI-02 — Assigned capability bits
 
 The [shared `audio-proto` crate](../../crates/audio-proto/src/lib.rs) carries the complete decoded `u64` and queries the ten bits assigned by SPEC-001. Known features can coexist with unknown bits; no transport ID or product ID participates in a query. `DeviceCaps` has the size and alignment of a `u64`. This does not assign offsets in a future `DeviceInfo` or telemetry page.
