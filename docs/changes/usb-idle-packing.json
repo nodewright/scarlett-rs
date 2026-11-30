@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "bae2c7ce72ad446fdd1aaf703291b7124215793a",
+  "paths": ["crates/audio-core/src/packing.rs", "crates/audio-core/src/lib.rs"],
+  "package": "audio-core",
+  "suite": "packing",
+  "test": "change_only_to_an_exact_supported_grouping_while_idle",
+  "failure": "apply each allowed packet grouping while idle",
+  "adr": "docs/adrs/ADR-006-usb-packing-and-pacing.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-03",
+  "rationale": "Accept exactly 1, 2 or 4 microframes per URB when the stream owner is Idle. Refuse all other counts and phases without changing the packing.",
+  "proofs": ["packing::proofs::retuning_preserves_packing_unless_idle_and_supported"],
+  "empirical": "The caller serializes tuning with lifecycle changes for the same attachment. Actual URB submission, ioctl dispatch, playback pacing and measured latency require separate evidence."
+}

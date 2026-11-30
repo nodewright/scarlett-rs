@@ -132,6 +132,12 @@ The [regression test](../../crates/audio-proto/tests/capabilities.rs) probes all
 
 The [raw-mask client test](../../crates/audio-proto/tests/published_masks.rs) imports all ten `CAP_*` names from original SPEC-001 §1.2. The same Kani harness checks each exported mask's exact numerical value independently of the typed query.
 
+### Idle-only URB packing — USB-03
+
+[`UrbPacking::retune`](../../crates/audio-core/src/packing.rs) accepts exactly 1, 2 or 4 microframes per URB and only in `Phase::Idle`. The caller chooses the initial grouping and serializes changes with the lifecycle of the same attachment. Refusal leaves that grouping intact, even if a running stream requested its existing value. At the Solo's 125 µs service interval these groupings span 125, 250 and 500 µs respectively; they do not set the sample count per packet or select a clock algorithm.
+
+The [integration tests](../../crates/audio-core/tests/packing.rs) exercise prepare, run, drain, power release, suspend, restore and unplug through `Lifecycle::apply`. Kani checked every `u32` request, previous grouping and lifecycle phase against an independent power-of-two predicate on x86-64 (0/39 failed, 3/3 covers). In isolated copies, refusing only `Running` or narrowing the request to `u8` failed the tests and the admission proof. This host policy does not set queue depth, define ioctl error precedence or demonstrate USB submission or physical latency.
+
 ### Host lifecycle — USB-04, INV-01
 
 `task lifecycle` checks the [model](../../specs/quint/driver_fsm.qnt) (blob `fa5ad1d`), [Rust transition function](../../crates/audio-core/src/lifecycle.rs) (blob `377eee7`) and [extracted Lean obligations](../../proofs/aeneas/LifecycleChecks.lean). `task kani` checks the same Rust function. `task verify` runs both. The [change record](../changes/usb-lifecycle.json) anchors the original `64a65e3` unplug regression on the merged runner/toolchain base and replays it against the candidate.
