@@ -12,11 +12,13 @@ tasks:
       - task: versions
       - task: security
       - cargo fetch --locked
+      - cargo fetch --locked --manifest-path proofs/creusot/Cargo.toml
       - task: lint
       - task: docs
       - cargo test --workspace --all-features --frozen
       - task: coverage
       - task: lifecycle
+      - task: codec
       - task: kani
       - task: policy
       - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
@@ -37,6 +39,7 @@ tasks:
     cmds:
       - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file Cargo.lock'
       - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file specs/quint/Cargo.lock'
+      - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file proofs/creusot/Cargo.lock'
       - '"${QUALITY_BIN:-target/quality-tools/bin}/zizmor" --offline --pedantic --no-progress --config .github/zizmor.yml .github/workflows'
 
   lint:
@@ -103,6 +106,28 @@ tasks:
           "$extractor/lean/bin/lean" -o Lifecycle.olean Lifecycle.lean
           "$extractor/lean/bin/lean" -DwarningAsError=true "$root/proofs/aeneas/LifecycleChecks.lean"
         )
+
+  codec:
+    desc: Regenerate and discharge the Solo control codec obligations on production Rust
+    cmds:
+      - |
+        set -eu
+        export CREUSOT_DATA_HOME
+        CREUSOT_DATA_HOME=$(realpath "${QUALITY_BIN:-target/quality-tools/bin}/models/creusot")
+        export PATH="$CREUSOT_DATA_HOME/bin:$PATH"
+        mkdir -p target/quality
+        out=$(mktemp -d "$PWD/target/quality/codec.XXXXXX")
+        trap 'rm -rf "$out"' EXIT
+        ln -s "$PWD/crates" "$out/crates"
+        mkdir -p "$out/proofs/creusot"
+        cp proofs/creusot/{Cargo.toml,Cargo.lock,why3find.json} "$out/proofs/creusot/"
+        cd "$out/proofs/creusot"
+        export CARGO_TARGET_DIR="$out/target" XDG_CONFIG_HOME="$out/config"
+        cargo creusot --no-cache --span-mode off -j 2 -- --frozen
+        root=verif/solo_control_proof_rlib
+        test -s "$root/impl_ConfigRead/encode.coma"
+        test -s "$root/impl_ConfigRead/decode_reply.coma"
+        test -s "$root/recover_encoded_read.coma"
 
   policy:
     desc: Replay Git/test evidence, validate records and compare two frozen release builds

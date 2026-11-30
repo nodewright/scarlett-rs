@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "65e5909e5853752ceb74b012a3cbd84f8c7b9f5f",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_control",
+  "test": "encodes_the_solo_configuration_reads",
+  "failure": "exact GET_DATA request",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Encode only the four sourced Solo Gen 3a configuration reads, using their actual register offsets and the transport's sequence, with no write command or reserved data.",
+  "proofs": ["solo_control::proofs::config_read_request_encodes_exact_fields"],
+  "empirical": "The source-derived fixture is not a USB capture. Firmware support and interrupt acknowledgements remain guest and bench obligations."
+}

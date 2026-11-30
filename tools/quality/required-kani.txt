@@ -5,4 +5,6 @@ proofs::endpoint_prefix_matches_descriptor_fields
 proofs::capability_queries_ignore_unrelated_bits
 proofs::packet_range_is_exact_and_in_bounds
 proofs::capture_range_respects_dma_and_ring_grant
+solo_control::proofs::config_read_request_encodes_exact_fields
+solo_control::proofs::config_read_reply_requires_exact_header
 lifecycle::proofs::transitions_preserve_resources_and_quiescence
