@@ -1,7 +1,7 @@
 {
   "kind": "behavior",
   "red": "2a492345ede5d12c9f31811b5d4559d239117da0",
-  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/solo_rate.rs", "crates/audio-core/src/solo_control.rs"],
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/solo_rate.rs", "crates/audio-core/src/solo_control.rs", "proofs/creusot/lib.rs"],
   "package": "audio-core",
   "suite": "playback_packet",
   "test": "playback_packet_must_fit_the_nominal_window_and_endpoint",
