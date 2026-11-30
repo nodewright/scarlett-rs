@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "d4096b95678f2942fc40ea4d358e5f487d1f078f",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "clock_range_request",
+  "test": "range_read_probes_the_subrange_count_on_the_resolved_source",
+  "failure": "request the two-byte frequency RANGE count",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Read the two-byte subrange count from the sampling-frequency RANGE attribute on a resolved nonzero clock source.",
+  "proofs": ["solo_control::proofs::clock_range_requests_preserve_target_and_fit_control_length"],
+  "empirical": "The caller supplies the frequency-readable clock source on the same attachment. The count is not a list of rates."
+}
