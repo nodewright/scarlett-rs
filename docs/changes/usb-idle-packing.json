@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "bae2c7ce72ad446fdd1aaf703291b7124215793a",
+  "red": "c96f5b1345db1c8c2fe913a0bd779247701fa039",
   "paths": ["crates/audio-core/src/packing.rs", "crates/audio-core/src/lib.rs"],
   "package": "audio-core",
   "suite": "packing",
