@@ -3,4 +3,5 @@ configuration::proofs::each_step_advances_and_respects_scope
 proofs::endpoint_prefix_matches_descriptor_fields
 proofs::capability_queries_ignore_unrelated_bits
 proofs::packet_range_is_exact_and_in_bounds
+proofs::capture_range_respects_dma_and_ring_grant
 lifecycle::proofs::transitions_preserve_resources_and_quiescence

@@ -57,3 +57,25 @@ pub fn packet_range(
     let end = offset.checked_add(length)?;
     (end <= dma_capacity).then_some(offset..end)
 }
+
+/// Return the captured packet's DMA byte range if it fits the writable ring
+/// grant. `writable_ring_bytes` is space the producer owns for this transfer;
+/// the ring's total capacity or a stale free-space reading is not a grant.
+#[must_use]
+pub fn capture_packet_range(
+    offset: usize,
+    actual_length: u32,
+    frame_bytes: u32,
+    endpoint_max: u16,
+    dma_capacity: usize,
+    writable_ring_bytes: usize,
+) -> Option<Range<usize>> {
+    packet_range(
+        offset,
+        actual_length,
+        frame_bytes,
+        endpoint_max,
+        dma_capacity,
+    )
+    .filter(|packet| packet.len() <= writable_ring_bytes)
+}
