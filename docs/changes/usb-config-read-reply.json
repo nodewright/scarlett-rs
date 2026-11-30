@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "79ea548413a4305f470ee71608eabb19aee8351f",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "solo_control",
+  "test": "accepts_only_a_complete_matching_reply",
+  "failure": "matching GET_DATA reply yields its byte",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Expose the raw data byte only for an exact ordinary reply with the expected command, sequence, payload size, and zero error and reserved fields.",
+  "proofs": ["solo_control::proofs::config_read_reply_requires_exact_header"],
+  "empirical": "The transport must serialize reads, associate responses with their attachment and submit only the actual received bytes. A header match does not prove a physical device reported truthful state."
+}

@@ -3,7 +3,7 @@ members = ["crates/audio-core", "crates/audio-proto"]
 resolver = "3"
 
 [workspace.lints.rust]
-unexpected_cfgs = { level = "deny", check-cfg = ['cfg(kani)'] }
+unexpected_cfgs = { level = "deny", check-cfg = ['cfg(kani)', 'cfg(creusot)'] }
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }

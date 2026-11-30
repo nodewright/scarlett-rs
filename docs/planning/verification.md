@@ -53,6 +53,14 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 
 Kani 0.68.0 / CBMC 6.11.0 on x86-64 checked the production function for all `usize` offsets, capacities and grants, `u32` lengths and frame strides, and `u16` endpoint limits (unwind 2; no assumptions or stubs). Against a wider mathematical end, `capture_range_respects_dma_and_ring_grant` verified exact acceptance and exact returned endpoints: 0/100 checks failed; both exact-fit and one-byte-short covers reached. Changing `<=` to `<` in an isolated copy failed the acceptance assertion. The proof does not establish the producer's ownership, the grant's lifetime, or the driver's drop accounting.
 
+### Ordinary Solo configuration reads — USB-05
+
+The [codec](../../crates/audio-core/src/solo_control.rs) encodes four one-byte `GET_DATA` reads and validates the complete response header before returning the raw byte. The [tests](../../crates/audio-core/tests/solo_control.rs) use the [source-derived Air fixture](hardware-baseline.md#vendor-control-provenance--solo-gen-3); both failed at `79ea548`. They check all four register offsets, truncation, trailing bytes, corruption of each header byte, and rejection of the initialization sequence exception on an ordinary read.
+
+Kani 0.68.0 / CBMC 6.11.0 on x86-64: `config_read_request_encodes_exact_fields` checked all four items and every `u16` sequence against the 24-byte request layout (unwind 25, 0/105 failed, 1/1 cover). `config_read_reply_requires_exact_header` checked all byte values in an 18-byte buffer and every prefix length 0–18, every item and every sequence (unwind 18, 0/125 failed, 2/2 covers). No function stubs. In an isolated copy, aliasing the input level offset to Air failed the request assertion; comparing only the first eight reply bytes failed the decoder assertion.
+
+The response echoes the command and sequence, not the register address. The transport must associate responses with the outstanding request and attachment. These host checks do not establish USB completion ordering, hardware support or the state of any control.
+
 ### ABI-02 — Assigned capability bits
 
 The [shared `audio-proto` crate](../../crates/audio-proto/src/lib.rs) carries the complete decoded `u64` and queries the ten bits assigned by SPEC-001. Known features can coexist with unknown bits; no transport ID or product ID participates in a query. `DeviceCaps` has the size and alignment of a `u64`. This does not assign offsets in a future `DeviceInfo` or telemetry page.

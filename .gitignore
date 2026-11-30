@@ -1,3 +1,5 @@
 /target/
 /specs/quint/target/
+/proofs/creusot/target/
+/proofs/creusot/verif/**/*.coma
 /kani-list.json

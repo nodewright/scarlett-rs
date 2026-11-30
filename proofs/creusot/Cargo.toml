@@ -1,0 +1,16 @@
+[package]
+name = "solo-control-proof"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+path = "../../crates/audio-core/src/solo_control.rs"
+
+[dependencies]
+creusot-std = { version = "=0.15.0", default-features = false, features = ["creusot-deps"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "deny", check-cfg = ['cfg(creusot)', 'cfg(kani)'] }
