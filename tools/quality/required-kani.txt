@@ -7,6 +7,8 @@ proofs::endpoint_prefix_matches_descriptor_fields
 proofs::capability_queries_ignore_unrelated_bits
 proofs::packet_range_is_exact_and_in_bounds
 proofs::capture_range_respects_dma_and_ring_grant
+capture::proofs::completion_range_is_confined_to_its_submitted_slot
+capture::proofs::batch_preserves_packet_order_and_every_unwritten_byte
 solo_control::proofs::config_read_request_encodes_exact_fields
 solo_control::proofs::config_read_reply_requires_exact_header
 solo_control::proofs::init_2_request_has_only_command_and_sequence
