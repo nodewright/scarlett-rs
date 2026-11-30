@@ -34,7 +34,11 @@ evaluator="$models/quint/rust-evaluator-v$QUINT_EVALUATOR_VERSION/quint_evaluato
 test -x "$evaluator"
 echo "e9ddf0b63e9275b8684fb5b3a12f1f3e960851610260853ece9ffdea6c0857c0  $evaluator" | sha256sum --check --status
 expect model-jre "$MODEL_JRE_VERSION-LTS" "$("$models/jre/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java.runtime.version = //p')"
-expect apalache "$APALACHE_VERSION" "$(PATH="$models/jre/bin:$PATH" "$models/quint/apalache-dist-$APALACHE_VERSION/apalache/bin/apalache-mc" version)"
+# Even `version` starts SANY with a temporary directory. Without TMPDIR the
+# launcher tries to create ./tmp in the publisher's read-only checkout.
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+expect apalache "$APALACHE_VERSION" "$(TMPDIR="$scratch" PATH="$models/jre/bin:$PATH" "$models/quint/apalache-dist-$APALACHE_VERSION/apalache/bin/apalache-mc" version)"
 extractor="$models/aeneas"
 expect aeneas "aeneas $AENEAS_VERSION" "$("$extractor/aeneas" -version)"
 expect charon '0.1.329 (d8d7ce8db0d39b017f79d139ecf838134e22c14e)' "$("$extractor/charon" version)"

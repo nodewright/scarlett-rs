@@ -1,5 +1,11 @@
 name: Engineering acceptance
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'
+  release:
+    types: [published]
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
@@ -39,6 +45,16 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Select review base for a nightly or release verification
+        if: github.event_name == 'schedule' || github.event_name == 'release'
+        run: echo "QUALITY_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
+      - name: Check verification disk capacity
+        run: |
+          mode=verify
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && ! git diff --quiet "$QUALITY_BASE"...HEAD -- ci/runner-space.sh ci/toolchain .github/workflows/ci-toolchain.yml; then
+            mode=publish
+          fi
+          bash ci/runner-space.sh "$mode"
       - name: Pull published toolchain and verify
         env:
           REGISTRY_TOKEN: ${{ github.token }}

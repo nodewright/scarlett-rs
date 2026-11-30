@@ -16,6 +16,7 @@ tasks:
       - task: docs
       - cargo test --workspace --all-features --frozen
       - task: coverage
+      - task: lifecycle
       - task: kani
       - task: policy
       - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
@@ -35,18 +36,21 @@ tasks:
     desc: Refresh RustSec advisories and audit the locked product dependency graph
     cmds:
       - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file Cargo.lock'
+      - '"${QUALITY_BIN:-target/quality-tools/bin}/cargo-audit" audit --deny warnings --file specs/quint/Cargo.lock'
       - '"${QUALITY_BIN:-target/quality-tools/bin}/zizmor" --offline --pedantic --no-progress --config .github/zizmor.yml .github/workflows'
 
   lint:
     cmds:
       - cargo fmt --all -- --check
+      - cargo fmt --manifest-path specs/quint/Cargo.toml -- --check
+      - cargo clippy --frozen --manifest-path specs/quint/Cargo.toml --all-targets -- -D warnings -D clippy::pedantic
       - cargo clippy --workspace --all-features --all-targets --frozen -- -D warnings -D clippy::pedantic -D clippy::todo -D clippy::unimplemented -D clippy::dbg_macro
       - cargo clippy --workspace --all-features --lib --bins --frozen -- -D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic
       - test -z "$(gofmt -l tools/quality)"
       - go -C tools/quality vet ./...
       - '"${QUALITY_BIN:-target/quality-tools/bin}/actionlint"'
       - task: lint-container
-      - shellcheck ci/toolchain/*.sh ci/verify-image.sh tools/quality/versions.sh
+      - shellcheck ci/toolchain/*.sh ci/*.sh tools/quality/versions.sh
 
   lint-container:
     desc: Check the pinned toolchain recipe before publication and during verification
@@ -68,6 +72,37 @@ tasks:
       - mkdir -p target/quality
       - env CARGO_ENCODED_RUSTFLAGS=-Clink-dead-code "${QUALITY_BIN:-target/quality-tools/bin}/cargo-llvm-cov" llvm-cov --workspace --all-features --locked --test '*' --no-cfg-coverage --fail-under-lines 95 --json --summary-only --output-path target/quality/coverage.json
       - go -C tools/quality test -count=1 -run '^TestProductionCoverage$' -v
+
+  lifecycle:
+    desc: Check lifecycle safety and fair drain progress, then replay 10,000 model traces on production Rust
+    cmds:
+      - |
+        set -eu
+        bin=$(realpath "${QUALITY_BIN:-target/quality-tools/bin}")
+        export QUINT_HOME="$bin/models/quint" JAVA_HOME="$bin/models/jre"
+        export PATH="$JAVA_HOME/bin:$bin:$PATH"
+        spec="$PWD/specs/quint/driver_fsm.qnt"
+        manifest="$PWD/specs/quint/Cargo.toml"
+        mkdir -p target/quality/lifecycle
+        cd target/quality/lifecycle
+        quint verify "$spec" --backend=tlc --apalache-version="$APALACHE_VERSION" --invariant=inv01 --temporal=canAdvance,drainProgress --verbosity=3
+        quint verify "$spec" --backend=apalache --apalache-version="$APALACHE_VERSION" --invariant=inv01 --max-steps=12
+        cargo test --manifest-path "$manifest" --frozen --test replay -- --nocapture
+      - |
+        set -eu
+        root=$PWD
+        extractor=$(realpath "${QUALITY_BIN:-target/quality-tools/bin}/models/aeneas")
+        out=$(mktemp -d target/quality/lifecycle/extract.XXXXXX)
+        trap 'rm -rf "$out"' EXIT
+        (
+          cd "$out"
+          "$extractor/charon" rustc --preset=aeneas --sysroot=default --dest-file=lifecycle.llbc -- \
+            --crate-type=lib --crate-name=lifecycle --edition=2024 "$root/crates/audio-core/src/lifecycle.rs"
+          "$extractor/aeneas" -backend lean -dest . lifecycle.llbc
+          export LEAN_PATH="$PWD:$extractor/lib"
+          "$extractor/lean/bin/lean" -o Lifecycle.olean Lifecycle.lean
+          "$extractor/lean/bin/lean" -DwarningAsError=true "$root/proofs/aeneas/LifecycleChecks.lean"
+        )
 
   policy:
     desc: Replay Git/test evidence, validate records and compare two frozen release builds

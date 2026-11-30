@@ -23,3 +23,13 @@
 - `FORMAT_TYPE` for Type I (6 bytes): four bytes per subslot, 24 significant bits.
 
 Do not borrow declarations from another interface or altsetting. Missing, duplicate or incompatible declarations are `UnsupportedStreams`; invalid framing or a wrong fixed descriptor length is `Malformed`. Other well-framed descriptor subtypes remain opaque. This checks the stock wire format, not terminal routing, clock sources, supported sample rates or physical channel assignments.
+
+### USB-04 — Host lifecycle and explicit restart
+
+The `audio-core` state machine consumes serialized notifications for **one device attachment**. Count a successful submission until its completion or acknowledged cancellation. The stream owner accounts for its held runtime-power reference; requesting cancellation or observing unplug does not release a resource. A future driver must serialize notifications, match each completion to its request, and keep the owner alive through teardown.
+
+1. Successful probe reaches `Idle`; explicit prepare (power acquired) and start are required for `Running`. A failed probe unwinds to `Detached`. Only `Running` admits submissions; counter overflow and invalid events are rejected without changing state.
+2. Stop, xrun, suspend and unplug close admission immediately. Drain completions before releasing stream power. Publish `Idle` or `Detached` only when both counts are zero (INV-01). Unplug overrides any pending destination; late start, resume or recovery must not revive the attachment.
+3. After suspend, restore controls before reporting `Idle`. Xrun recovery also finishes in `Idle`. Neither path restarts audio; ALSA must explicitly prepare and start. An unsuccessful restore leaves a quiescent fault. Internal drain stages are not new wire ABI values.
+
+Check the production transition function, replay at least 10,000 Quint traces, and check the bounded model for quiescence and recovery under eventual completion and power release. These host obligations do not demonstrate USB cancellation, PM callbacks or control restoration on hardware.

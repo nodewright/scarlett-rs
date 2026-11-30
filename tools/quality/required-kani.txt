@@ -2,3 +2,4 @@ configuration::proofs::duplex_requires_both_interface_scopes
 configuration::proofs::each_step_advances_and_respects_scope
 proofs::endpoint_prefix_matches_descriptor_fields
 proofs::packet_range_is_exact_and_in_bounds
+lifecycle::proofs::transitions_preserve_resources_and_quiescence
