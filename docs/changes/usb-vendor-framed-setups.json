@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "abe5e8dc7601ec764eea8ab8df35cf681d0fb3fc",
+  "paths": ["crates/audio-core/src/vendor_ep0.rs", "crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "vendor_ep0",
+  "test": "framed_setups_cover_the_entire_request_and_its_own_reply",
+  "failure": "send the whole command frame as a class/interface OUT request",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Encode both EP0 setup packets for INIT_1, INIT_2 and one-byte GET_DATA. Preserve the resolved interface and include the message header in both data-stage lengths.",
+  "proofs": ["solo_control::vendor_ep0::proofs::framed_transfers_preserve_target_and_include_both_headers"],
+  "empirical": "The transport must serialize transfers on one attachment, verify the OUT completion, wait for the pending command's ACK, and validate the actual framed response. No USB transfer or device state change is demonstrated."
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "abe5e8dc7601ec764eea8ab8df35cf681d0fb3fc",
+  "paths": ["crates/audio-core/src/vendor_ep0.rs", "crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "vendor_ep0",
+  "test": "initialization_starts_with_an_unframed_interface_read",
+  "failure": "request the initial 24 raw bytes on the vendor interface",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Request the unframed initialization data on endpoint zero with the class/interface IN type, request zero, and a 24-byte data stage addressed to the supplied vendor interface.",
+  "proofs": ["solo_control::vendor_ep0::proofs::initial_read_is_an_unframed_interface_request"],
+  "empirical": "The caller identifies the Solo and vendor interface. No meaning is assigned to the initial payload; this setup does not establish a successful transfer or hardware initialization."
+}
