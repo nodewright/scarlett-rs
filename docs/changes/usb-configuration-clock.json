@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "1aa7e2808b59ec95a555fe9c2fd81f90dea5cc02",
+  "red": "c6bb0db5aa79e7db80cdf537102acea0083cb90f",
   "paths": [
     "crates/audio-core/src/clock_source.rs",
     "crates/audio-core/src/configuration.rs",
