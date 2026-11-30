@@ -117,6 +117,8 @@ func TestRingProof(t *testing.T) {
 		"ring::ConsumerCursor::plan_read",
 		"ring::empty_cursors_align",
 		"ring::check_snapshot",
+		"ring::refresh_cached_observations",
+		"ring::check_cached_plans",
 	} {
 		if _, ok := report.Functions[function]; !ok {
 			t.Fatalf("missing required Verus function %s", function)

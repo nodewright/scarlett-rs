@@ -114,7 +114,8 @@ impl ConsumerCursor {
     /// `tail` and usable frame `capacity`. Returns `None` if the cursor or
     /// occupancy is invalid, or fewer frames are available. The caller must own
     /// this consumer cursor and observe the producer sequence from the same
-    /// ring. A plan alone does not acquire storage or retire any frames.
+    /// ring. A cached tail whose lag fits within current occupancy can only
+    /// understate availability. A plan alone does not acquire storage or retire frames.
     #[must_use]
     #[cfg_attr(verus_keep_ghost, verus_spec(result =>
         ensures match result {
@@ -151,7 +152,8 @@ impl ProducerCursor {
     /// Plan all `frames` using the observed consumer `head` and usable frame
     /// `capacity`. Invalid geometry or insufficient space returns `None`.
     /// The caller owns the producer cursor and must obtain the consumer
-    /// position from the same ring. A plan does not grant access to storage.
+    /// position from the same ring. A cached head whose lag fits within current
+    /// free space can only understate that space. A plan does not grant access to storage.
     #[must_use]
     #[cfg_attr(verus_keep_ghost, verus_spec(result =>
         ensures match result {
@@ -215,7 +217,9 @@ spec fn aligned(head: ConsumerCursor, tail: ProducerCursor, capacity: u32) -> bo
 
 proof fn empty_cursors_align(sequence: u32, slot: u32, capacity: u32)
     requires slot < capacity,
-    ensures aligned(ConsumerCursor { sequence, slot }, ProducerCursor { sequence, slot }, capacity),
+    ensures
+        aligned(ConsumerCursor { sequence, slot }, ProducerCursor { sequence, slot }, capacity),
+        cache_window(sequence, sequence, capacity, sequence, sequence),
 {
     vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse_mod(slot as int, capacity as int, 0, slot as int);
 }
@@ -276,6 +280,66 @@ fn check_snapshot(
     (read, write)
 }
 
+// A caller can reuse an older tail that has not fallen behind its own head,
+// and an older head that makes the ring appear no more than completely full.
+spec fn cache_window(head: u32, tail: u32, capacity: u32, seen_head: u32, seen_tail: u32) -> bool {
+    let used = tail.wrapping_sub(head) as int;
+    &&& tail.wrapping_sub(seen_tail) <= used
+    &&& head.wrapping_sub(seen_head) as int + used <= capacity
+}
+
+proof fn refresh_cached_observations(
+    head: u32, tail: u32, capacity: u32, seen_head: u32, seen_tail: u32,
+    head_progress: u32, tail_progress: u32,
+)
+    requires
+        cache_window(head, tail, capacity, seen_head, seen_tail),
+        head_progress <= head.wrapping_sub(seen_head),
+        tail_progress <= tail.wrapping_sub(seen_tail),
+    ensures ({
+        let refreshed_head = seen_head.wrapping_add(head_progress);
+        let refreshed_tail = seen_tail.wrapping_add(tail_progress);
+        &&& cache_window(head, tail, capacity, refreshed_head, refreshed_tail)
+        &&& head.wrapping_sub(refreshed_head) as int == head.wrapping_sub(seen_head) as int - head_progress
+        &&& tail.wrapping_sub(refreshed_tail) as int == tail.wrapping_sub(seen_tail) as int - tail_progress
+    }),
+{}
+
+type Plans = (Option<ReadPlan>, Option<WritePlan>);
+
+/// Compare the real planners at the cached and current observations. Only
+/// accepted cached plans advance their owners; both caches then stay put.
+fn check_cached_plans(
+    head: ConsumerCursor, tail: ProducerCursor, capacity: u32,
+    seen_head: u32, seen_tail: u32, reads: u32, writes: u32,
+) -> (result: (Plans, Plans))
+    requires cache_window(head.sequence, tail.sequence, capacity, seen_head, seen_tail),
+    ensures ({
+        let ((read, write), (fresh_read, fresh_write)) = result;
+        let used = tail.sequence.wrapping_sub(head.sequence) as int;
+        let head_lag = head.sequence.wrapping_sub(seen_head) as int;
+        let tail_lag = tail.sequence.wrapping_sub(seen_tail) as int;
+        let next_head = match read { Some(plan) => plan.next.sequence, None => head.sequence };
+        let next_tail = match write { Some(plan) => plan.next.sequence, None => tail.sequence };
+        let consumed = if read.is_some() { reads as int } else { 0 };
+        let added = if write.is_some() { writes as int } else { 0 };
+        &&& read.is_some() == (head.slot < capacity && reads <= used - tail_lag)
+        &&& write.is_some() == (tail.slot < capacity && used + head_lag + writes as int <= capacity)
+        &&& read.is_some() ==> read == fresh_read
+        &&& write.is_some() ==> write == fresh_write
+        &&& next_tail.wrapping_sub(next_head) as int == used - consumed + added
+        &&& next_head.wrapping_sub(seen_head) as int == head_lag + consumed
+        &&& next_tail.wrapping_sub(seen_tail) as int == tail_lag + added
+        &&& cache_window(next_head, next_tail, capacity, seen_head, seen_tail)
+    }),
+{
+    let read = head.plan_read(seen_tail, capacity, reads);
+    let write = tail.plan_write(seen_head, capacity, writes);
+    let fresh_read = head.plan_read(tail.sequence, capacity, reads);
+    let fresh_write = tail.plan_write(head.sequence, capacity, writes);
+    ((read, write), (fresh_read, fresh_write))
+}
+
 }
 
 #[cfg(kani)]
@@ -291,6 +355,55 @@ mod proofs {
         } else {
             end
         }
+    }
+
+    #[kani::proof]
+    fn cached_plans_reject_conservatively() {
+        let capacity: u32 = kani::any();
+        let used: u32 = kani::any();
+        let head = ConsumerCursor {
+            sequence: kani::any(),
+            slot: kani::any(),
+        };
+        kani::assume(head.slot < capacity && used <= capacity);
+        let tail = ProducerCursor {
+            sequence: head.sequence.wrapping_add(used),
+            slot: u32::try_from(slot_ahead(head.slot, used, capacity)).unwrap(),
+        };
+        let free = capacity - used;
+        let head_lag: u32 = kani::any();
+        let tail_lag: u32 = kani::any();
+        kani::assume(head_lag <= free && tail_lag <= used);
+        let reads: u32 = kani::any();
+        let writes: u32 = kani::any();
+        let read = head.plan_read(tail.sequence.wrapping_sub(tail_lag), capacity, reads);
+        let write = tail.plan_write(head.sequence.wrapping_sub(head_lag), capacity, writes);
+        kani::assert(
+            read.is_some() == (reads <= used - tail_lag),
+            "cached readable frames",
+        );
+        kani::assert(
+            write.is_some() == (writes <= free - head_lag),
+            "cached writable frames",
+        );
+        kani::assert(
+            read.is_none() || read == head.plan_read(tail.sequence, capacity, reads),
+            "accepted read equals fresh plan",
+        );
+        kani::assert(
+            write.is_none() || write == tail.plan_write(head.sequence, capacity, writes),
+            "accepted write equals fresh plan",
+        );
+        kani::cover!(reads <= used && read.is_none() && writes <= free && write.is_none());
+        kani::cover!(
+            tail.sequence < head.sequence
+                && reads > 0
+                && writes > 0
+                && read.is_some()
+                && write.is_some()
+                && tail_lag > 0
+                && head_lag > 0
+        );
     }
 
     #[kani::proof]
