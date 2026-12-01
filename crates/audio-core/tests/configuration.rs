@@ -229,6 +229,59 @@ fn requires_one_of_each_format_declaration_in_the_same_scope() {
 }
 
 #[test]
+fn an_association_ends_the_previous_stream_scope() {
+    let association = [8, 11, 3, 1, 0xff, 1, 0x20, 0];
+    for (alt, endpoint, peer_alt, peer_endpoint) in [
+        (&PLAYBACK_ALT, &OUT, &CAPTURE_ALT, &IN),
+        (&CAPTURE_ALT, &IN, &PLAYBACK_ALT, &OUT),
+    ] {
+        let peer = with_format(peer_alt);
+        for interrupted in [
+            [&alt[..], &GENERAL, &TYPE_I, &association, endpoint],
+            [alt, endpoint, &TYPE_I, &association, &GENERAL],
+            [alt, endpoint, &GENERAL, &association, &TYPE_I],
+        ] {
+            let bytes = configuration(&[&peer, peer_endpoint, &interrupted.concat()]);
+            assert_eq!(
+                validate_solo_streaming_endpoints(&bytes),
+                Err(ConfigurationError::UnsupportedStreams),
+                "declarations after an association cannot complete the previous stream"
+            );
+        }
+
+        // Previously accepted declarations survive the boundary. An unowned
+        // format cannot duplicate one, and the next interface opens its own scope.
+        let bytes = configuration(&[
+            &with_format(alt),
+            endpoint,
+            &association,
+            &TYPE_I,
+            &peer,
+            peer_endpoint,
+        ]);
+        assert_eq!(validate_solo_streaming_endpoints(&bytes), Ok(()));
+    }
+}
+
+#[test]
+fn rejects_wrong_association_lengths_even_after_both_streams() {
+    for malformed in [&[2, 11][..], &[9, 11, 3, 1, 0xff, 1, 0x20, 0, 0]] {
+        let bytes = configuration(&[
+            &with_format(&PLAYBACK_ALT),
+            &OUT,
+            &with_format(&CAPTURE_ALT),
+            &IN,
+            malformed,
+        ]);
+        assert_eq!(
+            validate_solo_streaming_endpoints(&bytes),
+            Err(ConfigurationError::Malformed),
+            "an interface association descriptor must have eight bytes"
+        );
+    }
+}
+
+#[test]
 fn rejects_malformed_format_descriptors_only_in_selected_streams() {
     for malformed in [
         &[2, 0x24][..],

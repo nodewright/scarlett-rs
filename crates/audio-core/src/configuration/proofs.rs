@@ -11,7 +11,19 @@ fn each_step_advances_and_respects_scope() {
     kani::assume(input.len() <= usize::from(u16::MAX));
     let before: Streams = kani::any();
     let mut after = before;
-    let Ok(tail) = after.consume(input) else {
+    let step = after.consume(input);
+    if input.get(1) == Some(&11) {
+        let valid = input[0] == 8 && input.len() >= 8;
+        kani::assert(
+            match step {
+                Ok(_) => valid,
+                Err(Malformed) => !valid,
+                Err(UnsupportedStreams) => false,
+            },
+            "an association has exactly eight available descriptor bytes or is malformed",
+        );
+    }
+    let Ok(tail) = step else {
         return;
     };
 
@@ -31,10 +43,16 @@ fn each_step_advances_and_respects_scope() {
             _ => None,
         };
         kani::assert(after.active == expected, "new interface replaces old scope");
+    } else if input[1] == 11 {
+        kani::assert(
+            after.active.is_none(),
+            "an association ends either stream scope",
+        );
+        kani::cover!(before.active.is_some() && after.active.is_none());
     } else {
         kani::assert(
             after.active == before.active,
-            "scope changes only on interfaces",
+            "non-interface and non-association descriptors preserve scope",
         );
     }
 

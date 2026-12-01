@@ -32,7 +32,6 @@ pub fn solo_configuration_clock(
         match descriptor {
             [_, 11, ..] => {
                 in_function = solo_association(descriptor)?;
-                streams.active = None;
                 if in_function {
                     if control.is_some() {
                         return None;
