@@ -34,6 +34,12 @@ pub struct CommandSetup {
     pub receive: [u8; 8],
 }
 
+/// Address the framed one-byte `SET_DATA` request and its empty-payload reply.
+#[must_use]
+pub fn config_byte_write_setup(vendor_interface: u8) -> CommandSetup {
+    ReadCommand::ConfigByte.setup(vendor_interface)
+}
+
 impl ReadCommand {
     /// Address both transfers to the same resolved vendor interface. The
     /// lengths include the 16-byte message header. The caller must complete

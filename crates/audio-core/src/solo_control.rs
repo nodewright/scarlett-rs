@@ -284,6 +284,12 @@ fn config_header(command_low: u8, sequence: u16, payload_length: u8) -> [u8; 16]
     header
 }
 
+/// Check the reply to an outstanding Solo `SET_DATA` upload.
+#[must_use]
+pub fn valid_set_data_reply(_write_sequence: u16, _completion_status: i32, _reply: &[u8]) -> bool {
+    false
+}
+
 /// A single `GET_DATA` request and the sequence expected in its reply.
 #[derive(Clone, Copy, Debug)]
 pub struct ConfigRead {
