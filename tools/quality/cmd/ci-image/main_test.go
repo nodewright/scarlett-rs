@@ -24,6 +24,9 @@ func TestOnlyMissingManifestsPermitBuild(t *testing.T) {
 // hit must run the digest; a failed pull or second validation must never push.
 func TestImageSelection(t *testing.T) {
 	const key = "expected-key"
+	const tag = repository + ":" + key
+	const resolveError = `Error response from daemon: failed to resolve reference "` + tag + `": `
+	const missingTag = resolveError + tag + ": not found"
 	id := "sha256:" + strings.Repeat("1", 64)
 	ref := repository + "@sha256:" + strings.Repeat("2", 64)
 	for _, tc := range []struct {
@@ -35,6 +38,12 @@ func TestImageSelection(t *testing.T) {
 		{"verification miss", "select", "manifest unknown", "", "", 0, 0},
 		{"verification mismatch", "select", "", "initial", "", 0, 0},
 		{"publisher miss", "publish", "manifest unknown", "", ref, 1, 1},
+		{"publisher exact tag not found", "publish", missingTag, "", ref, 1, 1},
+		{"verification exact tag not found", "select", missingTag, "", "", 0, 0},
+		{"different tag not found", "publish", resolveError + repository + ":other: not found", "", "", 0, 0},
+		{"different attempted reference", "publish", strings.Replace(missingTag, `"`+tag+`"`, `"`+tag+`-other"`, 1), "", "", 0, 0},
+		{"credential not found", "publish", resolveError + "credential helper: not found", "", "", 0, 0},
+		{"registry service not found", "publish", "503 Service Unavailable: " + tag + ": not found", "", "", 0, 0},
 		{"wrong installed tool", "publish", "", "initial", ref, 1, 1},
 		{"bad replacement", "publish", "", "always", "", 1, 0},
 	} {
