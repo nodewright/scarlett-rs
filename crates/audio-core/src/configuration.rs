@@ -142,7 +142,8 @@ impl Streams {
                     *status = Status::Declared;
                 }
             }
-            [_, 2 | 4, ..] => return Err(Malformed), // nested config or malformed interface
+            [8, 11, ..] => self.active = None, // a new function starts before its first interface
+            [_, 2 | 4 | 11, ..] => return Err(Malformed),
             [_, 0x24, ..] => {
                 if let Some(direction) = self.active {
                     self.stream_mut(direction).record_format(descriptor)?;
