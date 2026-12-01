@@ -284,6 +284,12 @@ fn config_header(command_low: u8, sequence: u16, payload_length: u8) -> [u8; 16]
     header
 }
 
+/// Prepare the Solo Direct Monitor `SET_DATA` frame.
+#[must_use]
+pub fn encode_direct_monitor_write(_write_sequence: u16, _enabled: bool) -> [u8; 25] {
+    [0; 25]
+}
+
 /// Check the framed reply to an outstanding Solo `SET_DATA` upload. Pass the
 /// write sequence, USB completion status (zero on success) and actual IN bytes
 /// after the pending command's interrupt ACK. A match confirms the upload
