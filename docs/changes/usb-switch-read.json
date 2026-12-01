@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "dd7e27e0e89ea1cc163d5c7f9b1f2fb29c65d18b",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/switch_read.rs"],
+  "package": "audio-core",
+  "suite": "switch_read",
+  "test": "observes_only_the_matching_reply_after_out_and_ack",
+  "failure": "read the packed Air bit from the independent reply",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Read a switch through its serialized GET_DATA exchange. Only a complete successful OUT and a command ACK authorize reading the framed reply; only a validated reply supplies an observation.",
+  "proofs": ["switch_read::proofs::switch_read_stops_at_the_first_incomplete_stage"],
+  "empirical": "The backend must serialize one attachment, latch the correct ACK, report actual successful transfer lengths and retire stale events after failure. The host checks do not exercise a USB device, interrupt or guest."
+}

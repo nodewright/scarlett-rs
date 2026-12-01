@@ -202,6 +202,14 @@ The [integration tests](../../crates/audio-core/tests/vendor_interface.rs) resol
 
 Callers must match the device and negotiated speed and obtain the configuration for that attachment. This lookup neither validates the audio streams nor claims an interface. Guest ownership, selection of the active altsetting, notification delivery and readback remain separate.
 
+### Serialized switch reads — USB-05
+
+[`ConfigRead::read_switch`](../../crates/audio-core/src/switch_read.rs) sends the 24-byte `GET_DATA` frame on the resolved vendor interface, waits for the pending command's interrupt ACK, then receives the 17-byte framed reply on that interface. A short or overlong OUT returns no observation without waiting for an ACK. A transport error at any stage stops the exchange and is returned without retry. On successful IN, only the [switch decoder](#solo-switch-readback--usb-05) can supply an observation. See the [source-derived wire facts](hardware-baseline.md#vendor-control-provenance--solo-gen-3).
+
+Both [recording transport tests](../../crates/audio-core/tests/switch_read.rs) failed on the stub and passed unchanged on the implementation. They check the wire bytes, callback order, failure at each stage, invalid framed replies and a packed Air read on interface 4. Kani 0.68.0 checked the production exchange with symbolic item, sequence, interface number, OUT length, errors at all three stages and arbitrary valid reply slices. It checked the request bytes, number and order of calls, first error and exact decoder result (unwind 25; 0/412 failed; all five covers reached). Allowing a short OUT to proceed and skipping the ACK wait each failed both the regression suite and the ordering proof.
+
+The backend must serialize commands on the same attachment, latch early ACKs and retire stale events before reuse. An ACK carries no transaction ID. These checks do not demonstrate interrupt delivery, recovery after a timeout, or physical readback.
+
 ### Vendor EP0 setup packets — USB-05
 
 The [setup encoder](../../crates/audio-core/src/vendor_ep0.rs) addresses the Solo's resolved vendor interface in `wIndex`, separate from the UAC2 clock-control interface. The first operation requests 24 unframed bytes. For later framed commands, the `(OUT, IN)` data-stage lengths are `(16, 16)` for `INIT_1`, `(16, 100)` for `INIT_2`, and `(24, 17)` for a one-byte `GET_DATA`. In each pair the 16-byte message header counts toward `wLength`; the eight setup bytes do not. See the [pinned EP0 source and Air fixture](hardware-baseline.md#vendor-control-provenance--solo-gen-3).
