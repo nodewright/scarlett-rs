@@ -77,3 +77,28 @@ fn failed_probe_and_failed_restore_can_detach_without_stream_resources() {
     apply(&mut state, &[Disconnect, Drained]);
     assert_eq!(snapshot(&state), (Phase::Detached, false, 0));
 }
+
+#[test]
+fn each_drain_can_retire_a_full_request_counter() {
+    for (reason, destination) in [
+        (Stop, Phase::Idle),
+        (Xrun, Phase::Idle),
+        (Suspend, Phase::Suspended),
+        (Disconnect, Phase::Detached),
+    ] {
+        let mut state = Lifecycle::default();
+        apply(&mut state, &[Probe, ProbeReady, Prepare, Start]);
+        for _ in 0..u16::MAX {
+            assert!(state.apply(Submit));
+        }
+        assert_eq!(state.inflight(), u16::MAX);
+        reject(&mut state, Submit);
+        apply(&mut state, &[reason]);
+        for pending in (1..=u16::MAX).rev() {
+            assert!(state.apply(Retire), "{reason:?} stalled at {pending}");
+            assert_eq!(state.inflight(), pending - 1);
+        }
+        apply(&mut state, &[PowerReleased, Drained]);
+        assert_eq!(snapshot(&state), (destination, false, 0));
+    }
+}
