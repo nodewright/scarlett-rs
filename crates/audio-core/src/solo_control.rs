@@ -1,4 +1,4 @@
-//! Read-only USB control codecs for the Scarlett Solo Gen 3.
+//! USB control codecs for the Scarlett Solo Gen 3.
 
 use crate::solo_rate::solo_rate_supported;
 
@@ -172,6 +172,10 @@ fn little_endian_u32(bytes: [u8; 4]) -> u32 {
 #[path = "clock_range.rs"]
 mod clock_range;
 pub use clock_range::solo_clock_range_supports;
+
+#[path = "clock_write.rs"]
+mod clock_write;
+pub use clock_write::{ClockFrequencyWrite, clock_frequency_write};
 
 #[path = "solo_notification.rs"]
 mod notification;

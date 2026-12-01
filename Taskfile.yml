@@ -143,6 +143,7 @@ tasks:
         test -s "$root/vendor_ep0/initial_read_setup.coma"
         test -s "$root/vendor_ep0/impl_ReadCommand/setup.coma"
         test -s "$root/clock_frequency_request.coma"
+        test -s "$root/clock_write/clock_frequency_write.coma"
         test -s "$root/decode_solo_clock_rate.coma"
         test -s verif/solo_control_proof_rlib/solo_rate/solo_playback_packet_bytes.coma
         test -s "$root/clock_range/solo_clock_range_supports.coma"

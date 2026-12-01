@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5a3859de78928650377356008e9d417da79d5aa9",
+  "paths": ["crates/audio-core/src/clock_write.rs", "crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "clock_write",
+  "test": "encode_the_rate_for_the_clock_source_resolved_from_the_solo",
+  "failure": "encode a class OUT request and the requested Solo rate for the resolved source",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Encode the UAC2 CUR setup and frequency data for a supported Solo rate only when the nonzero source advertises sampling-frequency read/write access. Preserve both the interface and the entity in wIndex.",
+  "proofs": ["solo_control::clock_write::proofs::clock_write_requires_access_and_roundtrips_the_rate"],
+  "empirical": "The caller resolves the clock and its controls on the same attachment, checks live RANGE membership, coordinates stream state, and verifies the rate after transfer. A prepared request is not a device write or evidence that the hardware changed rates."
+}
