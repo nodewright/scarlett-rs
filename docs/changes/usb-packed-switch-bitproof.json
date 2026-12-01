@@ -1,0 +1,14 @@
+{
+  "kind": "characterization",
+  "red": "f50e525640c0d1b8b951225a4c257fddd498f627",
+  "paths": ["crates/audio-core/src/packed_switch.rs"],
+  "package": "audio-core",
+  "suite": "packed_switch_write",
+  "test": "encode_only_the_requested_switch_bit_after_matching_readback",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Moving the bit update into a Creusot bitvector-checked helper preserves the Air-on and Line-off wire frames. The checkpoint uses the pre-refactor encoder from 0ba2451 on the revised topic ancestry; the same integration test must pass before and after the extraction.",
+  "proofs": ["solo_control::packed_switch::proofs::packed_switch_write_requires_readback_and_preserves_neighbors"],
+  "empirical": "Both frames are prepared offline; matching the prior read to the device and register, activation, and hardware readback remain caller obligations."
+}

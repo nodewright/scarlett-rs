@@ -184,6 +184,9 @@ pub use notification::{NotificationMode, SoloNotification};
 #[path = "vendor_ep0.rs"]
 pub mod vendor_ep0;
 
+#[path = "packed_switch.rs"]
+mod packed_switch;
+
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
@@ -246,6 +249,41 @@ pub enum ConfigItem {
     Msd,
 }
 
+impl ConfigItem {
+    #[cfg_attr(creusot, ensures(result == match self {
+        Self::Air => 9u8, Self::InputLevel => 8u8,
+        Self::DirectMonitor => 7u8, Self::Msd => 4u8,
+    }))]
+    fn offset(self) -> u8 {
+        match self {
+            Self::Air => 0x09,
+            Self::InputLevel => 0x08,
+            Self::DirectMonitor => 0x07,
+            Self::Msd => 0x04,
+        }
+    }
+}
+
+// GET_DATA (low byte 0) and SET_DATA (1) use the same header layout.
+#[cfg_attr(creusot, ensures(result[6]@ + 256 * result[7]@ == sequence@))]
+#[cfg_attr(creusot, ensures(result[0] == command_low && result[1] == 0u8 && result[2] == 128u8 && result[3] == 0u8))]
+#[cfg_attr(creusot, ensures(result[4] == payload_length && result[5] == 0u8))]
+#[cfg_attr(creusot, ensures(forall<i> 8 <= i && i < 16 ==> result[i] == 0u8))]
+fn config_header(command_low: u8, sequence: u16, payload_length: u8) -> [u8; 16] {
+    let mut header = [0; 16];
+    header[0] = command_low;
+    header[2] = 0x80;
+    header[4] = payload_length;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "remainder modulo 256 is at most 255"
+    )]
+    let low = (sequence % 256) as u8;
+    header[6] = low;
+    header[7] = (sequence / 256) as u8;
+    header
+}
+
 /// A single `GET_DATA` request and the sequence expected in its reply.
 #[derive(Clone, Copy, Debug)]
 pub struct ConfigRead {
@@ -256,26 +294,6 @@ pub struct ConfigRead {
 }
 
 impl ConfigRead {
-    #[cfg_attr(creusot, ensures(result[6]@ + 256 * result[7]@ == self.sequence@))]
-    #[cfg_attr(creusot, ensures(result[0] == 0u8 && result[1] == 0u8 && result[2] == 128u8 && result[3] == 0u8))]
-    #[cfg_attr(creusot, ensures(result[4] == payload_length && result[5] == 0u8))]
-    #[cfg_attr(creusot, ensures(forall<i> 8 <= i && i < 16 ==> result[i] == 0u8))]
-    fn header(self, payload_length: u8) -> [u8; 16] {
-        let mut header = [0; 16];
-        // GET_DATA = 0x0080_0000, little endian; error and pad stay zero.
-        header[2] = 0x80;
-        header[4] = payload_length;
-        // Both digits of a base-256 u16 fit exactly in one byte.
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "remainder modulo 256 is at most 255"
-        )]
-        let low = (self.sequence % 256) as u8;
-        header[6] = low;
-        header[7] = (self.sequence / 256) as u8;
-        header
-    }
-
     /// Encode the header and eight-byte `GET_DATA` payload in wire order.
     #[cfg_attr(creusot, ensures(result[0] == 0u8 && result[1] == 0u8 && result[2] == 128u8 && result[3] == 0u8))]
     #[cfg_attr(creusot, ensures(result[4] == 8u8 && result[5] == 0u8))]
@@ -291,14 +309,9 @@ impl ConfigRead {
     pub fn encode(self) -> [u8; 24] {
         let mut message = [0; 24];
         let (header, _) = message.split_at_mut(16);
-        header.copy_from_slice(&self.header(8));
+        header.copy_from_slice(&config_header(0, self.sequence, 8));
         // Payload: little-endian u32 register offset followed by u32 read count.
-        message[16] = match self.item {
-            ConfigItem::Air => 0x09,
-            ConfigItem::InputLevel => 0x08,
-            ConfigItem::DirectMonitor => 0x07,
-            ConfigItem::Msd => 0x04,
-        };
+        message[16] = self.item.offset();
         message[20] = 1;
         message
     }
@@ -318,7 +331,7 @@ impl ConfigRead {
     #[must_use]
     pub fn decode_reply(self, reply: &[u8]) -> Option<u8> {
         let (value, header) = reply.split_last()?;
-        (header == self.header(1)).then_some(*value)
+        (header == config_header(0, self.sequence, 1)).then_some(*value)
     }
 
     /// Interpret a completed Solo switch read. `Some(true)` means Air,
