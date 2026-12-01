@@ -3,32 +3,8 @@
 use crate::solo_control::ConfigRead;
 use crate::solo_control::vendor_ep0::ReadCommand;
 
-/// One pending command on one attachment. The backend latches this command's
-/// interrupt ACK, even if it arrives before the OUT completion is delivered.
-/// After an interrupted exchange it must retire stale events before reuse.
-pub trait Transport {
-    /// Transport failure, including timeout, cancellation or disconnect.
-    type Error;
-
-    /// Start the pending read and return the actual successful OUT length.
-    ///
-    /// # Errors
-    /// Return the transport error on submission or completion failure.
-    fn send(&mut self, setup: [u8; 8], frame: &[u8; 24]) -> Result<usize, Self::Error>;
-
-    /// Consume the pending command's interrupt ACK. Other control-change
-    /// notifications do not satisfy the wait; the ACK has no sequence field.
-    ///
-    /// # Errors
-    /// Return an error if no such ACK was obtained.
-    fn wait_for_ack(&mut self) -> Result<(), Self::Error>;
-
-    /// Read the framed reply, returning only bytes actually received.
-    ///
-    /// # Errors
-    /// Return the transport error on submission or completion failure.
-    fn receive(&mut self, setup: [u8; 8]) -> Result<&[u8], Self::Error>;
-}
+pub use crate::vendor_exchange::Transport;
+use crate::vendor_exchange::exchange;
 
 impl ConfigRead {
     /// Read one switch on its resolved vendor interface, with the allocated
@@ -43,13 +19,8 @@ impl ConfigRead {
         transport: &mut T,
     ) -> Result<Option<bool>, T::Error> {
         let setup = ReadCommand::ConfigByte.setup(vendor_interface);
-        let frame = self.encode();
-        if transport.send(setup.send, &frame)? != frame.len() {
-            return Ok(None);
-        }
-        transport.wait_for_ack()?;
-        let received = transport.receive(setup.receive)?;
-        Ok(self.decode_switch(0, received))
+        let received = exchange(transport, setup, self.encode())?;
+        Ok(received.and_then(|reply| self.decode_switch(0, reply)))
     }
 }
 

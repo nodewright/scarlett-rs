@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "87db5d282bdfdbf404753df788f24af4a1e66f52",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/vendor_exchange.rs", "crates/audio-core/src/switch_read.rs"],
+  "package": "audio-core",
+  "suite": "framed_initialization",
+  "test": "firmware_requires_two_distinct_matched_init_replies",
+  "failure": "firmware comes from INIT_2 after a matched INIT_1",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "On an ACK-ready attachment, advance from INIT_1 only after its complete, matching reply. Report firmware only from the independently completed INIT_2. Both commands use the same OUT/ACK/IN ordering as GET_DATA.",
+  "proofs": ["vendor_exchange::proofs::firmware_requires_both_ordered_framed_exchanges", "switch_read::proofs::switch_read_stops_at_the_first_incomplete_stage"],
+  "empirical": "The caller completes the initial unframed read and starts ACK-only notification handling. Actual transfer lengths, same-attachment ACK association and teardown are backend obligations; guest initialization and physical firmware readback remain untested."
+}
