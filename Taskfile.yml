@@ -157,6 +157,7 @@ tasks:
         test -s "$root/impl_ConfigRead/decode_reply.coma"
         test -s "$root/impl_ConfigRead/decode_switch.coma"
         test -s "$root/packed_switch/impl_ConfigRead/encode_packed_switch_write.coma"
+        test -s "$root/packed_switch/set_switch_bit.coma"
         test -s "$root/recover_encoded_read.coma"
         test -s "$root/valid_init_1_reply.coma"
         test -s "$root/decode_init_2_firmware_version.coma"

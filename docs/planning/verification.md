@@ -170,7 +170,7 @@ Kani checked the production entry point over all four items, all `u16` sequences
 
 The [regression](../../crates/audio-core/tests/packed_switch_write.rs) failed on the stub at `5313a7e` and passed unchanged on the implementation. Kani 0.68.0 on x86-64 checked both `u16` sequences, every item, `i32` status, desired bit and arbitrary valid reply slice. Its independent oracle compares admission and all 25 bytes: 0/194 checks failed, all three covers reached (unwind 26 for fixed-size comparisons). Accepting a negative USB status failed the rejection test and Kani admission assertion in an isolated copy.
 
-`task codec` requires the production write encoder's Creusot contract. It specifies admission, opcode, payload length, sequence, offset, count and every reserved byte; the low bit equals the requested state and the upper seven bits equal those in the read reply.
+`task codec` requires both the production write encoder and `set_switch_bit`. Creusot proves the latter in bitvector mode for every byte and desired state. The encoder's contract specifies admission, opcode, payload length, sequence, offset, count and every reserved byte; the low bit equals the requested state and the upper seven bits equal those in the read reply. Replacing the complete byte with `1` when enabling Air failed the wire-vector test and Kani's frame assertion.
 
 ### Solo vendor interface discovery — USB-05
 
