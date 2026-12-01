@@ -20,6 +20,7 @@ pub mod solo_control;
 mod solo_rate;
 pub mod switch_read;
 pub use solo_rate::solo_playback_packet_bytes;
+pub mod vendor_exchange;
 
 #[cfg(kani)]
 mod proofs;
