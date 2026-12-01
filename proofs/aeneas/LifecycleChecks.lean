@@ -40,6 +40,58 @@ theorem recovered :
     (Lifecycle.mk .Recovering false 0#u16).apply .Drained = .ok (true, ⟨.Idle, false, 0#u16⟩) := by
   simp [Lifecycle.apply]
 
+/-- Every event is accepted by the extracted Rust function; thread its returned
+    state into the next call. A rejected event cannot be skipped. -/
+inductive Accepts : Lifecycle → List Event → Lifecycle → Prop where
+  | nil (s) : Accepts s [] s
+  | cons {s next last e es} :
+      s.apply e = .ok (true, next) → Accepts next es last → Accepts s (e :: es) last
+
+private theorem retire_prefix (p : Phase) (held : Bool) (n : U16) (tail : List Event)
+    (last : Lifecycle) (finish : Accepts ⟨p, held, 0#u16⟩ tail last) :
+    Accepts ⟨p, held, n⟩ (List.replicate n.val .Retire ++ tail) last := by
+  generalize count : n.val = k
+  induction k generalizing n with
+  | zero =>
+    have hz : n = 0#u16 := by scalar_tac
+    simpa [hz] using finish
+  | succ k ih =>
+    obtain ⟨pred, hsub, hcount⟩ : ∃ pred : U16, (n - 1#u16) = Result.ok pred ∧ pred.val = k := by
+      have sub := U16.sub_spec (x := n) (y := 1#u16) (by scalar_tac)
+      cases he : n - 1#u16 <;> simp_all
+    have pos : n > 0#u16 := by scalar_tac
+    have nz : n ≠ 0#u16 := by scalar_tac
+    rw [List.replicate_succ, List.cons_append]
+    apply Accepts.cons (next := ⟨p, held, pred⟩)
+    · cases p <;> simp [Lifecycle.apply, nz, pos, hsub]
+    · exact ih pred hcount
+
+/-- Destination of an uninterrupted stop, recovery, suspend or disconnect. -/
+def drainTarget : Phase → Option Phase
+  | .Stopping | .Recovering => some .Idle
+  | .Suspending => some .Suspended
+  | .Disconnecting => some .Detached
+  | _ => none
+
+/-- For every u16 count, delivering the retirements, any owed power release
+    and the final acknowledgement completes the drain without a restart. -/
+theorem finishes_drain (p target : Phase) (held : Bool) (n : U16)
+    (destination : drainTarget p = some target) :
+    Accepts ⟨p, held, n⟩
+      (List.replicate n.val .Retire ++ (if held then [.PowerReleased, .Drained] else [.Drained]))
+      ⟨target, false, 0#u16⟩ := by
+  apply retire_prefix
+  have drained : (Lifecycle.mk p false 0#u16).apply .Drained =
+      .ok (true, ⟨target, false, 0#u16⟩) := by
+    cases p <;> simp [drainTarget] at destination <;> subst target <;> simp [Lifecycle.apply]
+  cases held with
+  | false => exact .cons drained (.nil _)
+  | true =>
+    have release : (Lifecycle.mk p true 0#u16).apply .PowerReleased =
+        .ok (true, ⟨p, false, 0#u16⟩) := by
+      cases p <;> simp [drainTarget] at destination <;> simp [Lifecycle.apply]
+    exact .cons release (.cons drained (.nil _))
+
 /-- info: 'LifecycleChecks.rejection_preserves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms rejection_preserves
@@ -55,5 +107,8 @@ theorem recovered :
 /-- info: 'LifecycleChecks.recovered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms recovered
+/-- info: 'LifecycleChecks.finishes_drain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms finishes_drain
 
 end LifecycleChecks
