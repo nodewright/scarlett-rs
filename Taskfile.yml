@@ -175,6 +175,7 @@ tasks:
         test -s "$root/clock_write/clock_frequency_write.coma"
         test -s "$root/decode_solo_clock_rate.coma"
         test -s verif/solo_control_proof_rlib/solo_rate/solo_playback_packet_bytes.coma
+        test -s verif/solo_control_proof_rlib/playback/fill_solo_playback_packet.coma
         test -s "$root/clock_range/solo_clock_range_supports.coma"
         test -s "$root/clock_range/complete_table.coma"
         test -s "$root/clock_range/check_subrange.coma"

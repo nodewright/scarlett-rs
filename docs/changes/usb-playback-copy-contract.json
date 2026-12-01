@@ -1,0 +1,14 @@
+{
+  "kind": "characterization",
+  "red": "9b1bd2a96f498ff56121f359abfa77da53213e61",
+  "paths": ["crates/audio-core/src/playback.rs", "proofs/creusot/lib.rs"],
+  "package": "audio-core",
+  "suite": "playback_copy",
+  "test": "accept_exact_fits_in_one_or_two_spans",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "Retain the existing whole-packet FIFO copy while proving exact admission, payload bytes and preservation outside the packet for arbitrary valid slices. Validate the reservation and both source spans before borrowing the destination. The unchanged characterization exercises exact 200-byte packets across five grant splits before and after the refactor.",
+  "proofs": ["playback::proofs::playback_copy_changes_exactly_the_admitted_fifo_prefix", "solo_rate::proofs::playback_packet_admits_exactly_the_rate_and_endpoint_window"],
+  "empirical": "The caller supplies stable FIFO-ordered spans, a CPU-owned transfer buffer and the actual reservation. The function neither advances a cursor nor proves DMA lifetime, ALSA behavior or device pacing."
+}
