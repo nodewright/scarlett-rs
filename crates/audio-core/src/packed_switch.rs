@@ -1,4 +1,4 @@
-use super::{ConfigItem, ConfigRead, config_header};
+use super::{ConfigItem, ConfigRead, config_byte_write};
 #[cfg(creusot)]
 use creusot_std::prelude::{bitwise_proof, ensures};
 
@@ -45,13 +45,8 @@ impl ConfigRead {
             return None;
         }
         let current = self.decode_reply(reply)?;
-        let mut frame = [0; 25];
-        let (header, _) = frame.split_at_mut(16);
-        header.copy_from_slice(&config_header(1, write_sequence, 9));
-        frame[16] = self.item.offset();
-        frame[20] = 1;
-        frame[24] = set_switch_bit(current, enabled);
-        Some(frame)
+        let value = set_switch_bit(current, enabled);
+        Some(config_byte_write(write_sequence, self.item.offset(), value))
     }
 }
 

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "8d0f7db6bb76057f7e394caba1cb7a780506d24a",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "direct_monitor_write",
+  "test": "encode_solo_direct_monitor_as_a_complete_boolean_byte",
+  "failure": "write the Direct Monitor boolean to Solo register 0x07",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "The Solo Direct Monitor switch occupies the whole Gen 3a byte at 0x07. The public encoder takes only the write sequence and boolean, so it cannot select a stereo mode or an Easy Start register.",
+  "proofs": ["solo_control::proofs::direct_monitor_write_targets_only_the_solo_boolean"],
+  "empirical": "This prepares a command. Device identity, serialization, EP0 submission, activation and subsequent independent readback require the transport and guest/hardware checks."
+}
