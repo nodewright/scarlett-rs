@@ -33,9 +33,25 @@ amixer -c USB contents
 
 The fixture's playback and capture `AS_GENERAL` descriptors link to USB streaming terminals `0x02` and `0x16`. Both terminal clock fields name selector `0x28`; its only input is source `0x29` on AudioControl interface 0. The [UAC2 descriptor layouts](https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/include/linux/usb/audio-v2.h#L65-L139) distinguish an output terminal's signal source from its clock source. Linux v7.3's [clock-frequency read](https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/clock.c#L529-L550) requests `CUR` with the sampling-frequency selector and a four-byte little-endian reply. Those fields give setup bytes `a1 01 00 01 00 29 04 00` for this fixture. This is a derived setup packet; no clock transfer was captured.
 
+### Stock playback and duplex altsettings — 2026-12-02
+
+On the same high-speed Solo (`1235:8211`, revision `0645`, port `7-4`), a [stock-driver reprobe](https://github.com/EpicBlackWolfZ/Scarlett-RS/pull/54#issuecomment-7329533369) at 00:34:57 CET logged firmware `1605`. The ALSA firmware control subsequently reported that cached value. No project driver was loaded.
+
+At 00:57 CET, with kernel `7.3.4-202.nobara.fc44.x86_64`, `snd_usb_audio` low-latency mode enabled, and ALSA utils 1.2.16, six three-second runs used `hw:USB,0` directly. Playback was digital silence. Duplex added an independent capture client whose output was discarded. About one second into each run, the current sysfs `bAlternateSetting` values and ALSA stream/PCM reports agreed:
+
+| Requested rate | Playback alone: interface 1 / 2 alt | Duplex: interface 1 / 2 alt | Active PCM rate from `hw_params` |
+| --- | --- | --- | --- |
+| 44,100 Hz | 1 / 0 | 1 / 1 | 44,100 Hz |
+| 48,000 Hz | 1 / 0 | 1 / 1 | 48,000 Hz |
+| 96,000 Hz | 1 / 0 | 1 / 1 | 96,000 Hz |
+
+For each rate, run `aplay -D hw:USB,0 -t raw -c 2 -f S32_LE -r "$rate" -d 3 /dev/zero`; for duplex run `arecord -D hw:USB,0 -t raw -c 2 -f S32_LE -r "$rate" -d 3 /dev/null` concurrently. Read the active settings from `/sys/bus/usb/devices/7-4:1.{1,2}/bAlternateSetting` and compare `/proc/asound/USB/stream0` with `pcm0{p,c}/sub0/hw_params` under the same ALSA card. Rediscover the port and card on another attachment.
+
+During playback alone, capture was stopped with its PCM closed and its interface at alt 0 in all three snapshots. Duplex showed both streams running in stereo `S32_LE`. All clients exited successfully without reporting an xrun. Afterward both interfaces returned to alt 0, both streams stopped, and the ALSA control contents matched their pre-test snapshot. These observations address active interfaces in [ADR-010](../adrs/ADR-010-solo-clock-selection.md); they do not supply individual USB packet lengths, timestamps or accumulated frame counts.
+
 ### Next bench session
 
-1. Use the stock driver for playback-only and duplex traces as specified in ADR-010; keep packet metadata rather than recorded audio. Establish whether playback alone opens capture.
+1. Use the stock driver for playback-only and duplex traces as specified in ADR-010; keep packet metadata rather than recorded audio. Compare packet lengths and accumulated frame counts against the [active interface observations](#stock-playback-and-duplex-altsettings--2026-12-02).
 2. Measure stock physical round-trip latency and xruns on the same port and graph that the candidate will use. Patch a line output to **input 2 in line mode**, keep direct monitoring off to avoid a feedback path, and use conservative levels. Record effective settings, load, levels and the full measurement distribution. Restore prior routing and controls afterward.
 3. Inventory vendor operations using public references and observed behavior. Separate “readable”, “writable”, “persistent”, and “unknown”; leave undocumented capabilities unadvertised until verified. Skip persistent writes during discovery.
 4. Reserve the guest exclusively for the Solo when testing the new driver. Exercise disconnect, teardown and rebind there before any host trial. No physical stream, passthrough, unbind, persistent write or benchmark was part of the planning inspection.
