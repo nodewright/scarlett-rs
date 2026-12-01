@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "audio-core"
 version = "0.1.0"
+dependencies = [
+ "audio-proto",
+]
 
 [[package]]
 name = "audio-proto"
