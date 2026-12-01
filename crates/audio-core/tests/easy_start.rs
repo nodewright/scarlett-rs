@@ -94,7 +94,7 @@ fn cancelled_unknown_or_unsupported_setup_issues_no_device_command() {
         backend.caps = caps;
         assert_eq!(handle(Action::ConfirmDisable, &mut backend), Ok(expected));
     }
-    assert!(backend.calls.is_empty());
+    assert_eq!(backend.calls, []);
 }
 
 #[test]
