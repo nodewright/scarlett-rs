@@ -19,6 +19,7 @@ tasks:
       - cargo test --workspace --all-features --frozen
       - task: coverage
       - task: lifecycle
+      - task: capabilities
       - task: codec
       - task: ring
       - task: playback-bounds
@@ -99,21 +100,40 @@ tasks:
         quint verify "$spec" --backend=tlc --apalache-version="$APALACHE_VERSION" --invariant=inv01 --temporal=canAdvance,drainProgress --verbosity=3
         quint verify "$spec" --backend=apalache --apalache-version="$APALACHE_VERSION" --invariant=inv01 --max-steps=12
         cargo test --manifest-path "$manifest" --frozen --test replay -- --nocapture
+      - task: aeneas-crate
+        vars:
+          CRATE: lifecycle
+          SOURCE: crates/audio-core/src/lifecycle.rs
+          MODULE: Lifecycle
+          CHECKS: LifecycleChecks
+
+  capabilities:
+    desc: Check capability queries and published masks on the extracted audio-proto crate
+    cmds:
+      - task: aeneas-crate
+        vars:
+          CRATE: audio_proto
+          SOURCE: crates/audio-proto/src/lib.rs
+          MODULE: AudioProto
+          CHECKS: CapabilityChecks
+
+  aeneas-crate:
+    internal: true
+    cmds:
       - |
         set -eu
         root=$PWD
         extractor=$(realpath "${QUALITY_BIN:-target/quality-tools/bin}/models/aeneas")
-        out=$(mktemp -d target/quality/lifecycle/extract.XXXXXX)
+        mkdir -p "$root/target/quality"
+        out=$(mktemp -d "$root/target/quality/{{.CRATE}}-extract.XXXXXX")
         trap 'rm -rf "$out"' EXIT
-        (
-          cd "$out"
-          "$extractor/charon" rustc --preset=aeneas --sysroot=default --dest-file=lifecycle.llbc -- \
-            --crate-type=lib --crate-name=lifecycle --edition=2024 "$root/crates/audio-core/src/lifecycle.rs"
-          "$extractor/aeneas" -backend lean -dest . lifecycle.llbc
-          export LEAN_PATH="$PWD:$extractor/lib"
-          "$extractor/lean/bin/lean" -o Lifecycle.olean Lifecycle.lean
-          "$extractor/lean/bin/lean" -DwarningAsError=true "$root/proofs/aeneas/LifecycleChecks.lean"
-        )
+        cd "$out"
+        "$extractor/charon" rustc --preset=aeneas --sysroot=default --dest-file={{.CRATE}}.llbc -- \
+          --crate-type=lib --crate-name={{.CRATE}} --edition=2024 "$root/{{.SOURCE}}"
+        "$extractor/aeneas" -backend lean -dest . {{.CRATE}}.llbc
+        export LEAN_PATH="$PWD:$extractor/lib"
+        "$extractor/lean/bin/lean" -o {{.MODULE}}.olean {{.MODULE}}.lean
+        "$extractor/lean/bin/lean" -DwarningAsError=true "$root/proofs/aeneas/{{.CHECKS}}.lean"
 
   codec:
     desc: Regenerate and discharge the Solo control codec obligations on production Rust

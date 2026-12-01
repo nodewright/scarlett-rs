@@ -212,6 +212,10 @@ The [regression test](../../crates/audio-proto/tests/capabilities.rs) probes all
 
 The [raw-mask client test](../../crates/audio-proto/tests/published_masks.rs) imports all ten `CAP_*` names from original SPEC-001 §1.2. The same Kani harness checks each exported mask's exact numerical value independently of the typed query.
 
+`task capabilities` checks the [extracted capability query and public masks](../../proofs/aeneas/CapabilityChecks.lean) for ABI-02 / VER-02. It regenerates Lean from `crates/audio-proto/src/lib.rs` in a fresh directory using the pinned Charon/Aeneas pair (`nightly-2026.11.29-b434e6e`) and checks the theorems with Lean 4.36.0. `supports_exact` says that for **every** decoded 64-bit mask and each of the ten named capabilities, the query returns `ok` with exactly the specified bit. Other set bits, including unknown ones, cannot make it return true. `published_exact` checks that each exported `CAP_*` constant evaluates to the single bit at that same independently specified position.
+
+Both theorems’ transitive axiom lists are checked: `propext`, `Classical.choice`, and `Quot.sound` only. The proof relies on the extraction and the Aeneas scalar semantics. It does not depend on the generated externals for formatting, size or alignment. In isolated copies, treating any nonzero mask as support failed the query theorem and the client test; aliasing `CAP_ONBOARD_DSP` to the re-amp mask failed the exported-mask theorem and the raw-mask client test. Driver dispatch still has to turn an absent capability into `Unsupported` without changing state or issuing a write.
+
 ### Idle-only URB packing — USB-03
 
 [`UrbPacking::retune`](../../crates/audio-core/src/packing.rs) accepts exactly 1, 2 or 4 microframes per URB and only in `Phase::Idle`. The caller chooses the initial grouping and serializes changes with the lifecycle of the same attachment. Refusal leaves that grouping intact, even if a running stream requested its existing value. At the Solo's 125 µs service interval these groupings span 125, 250 and 500 µs respectively; they do not set the sample count per packet or select a clock algorithm.
