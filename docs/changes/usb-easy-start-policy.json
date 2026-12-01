@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "153bae2426cffbb25120057301e03535815d8d96",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/easy_start.rs"],
+  "package": "audio-core",
+  "suite": "easy_start",
+  "test": "confirmed_disable_reports_the_independent_readback",
+  "failure": "confirmed setup must read, request one disable, then read independently",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Enforce P1-02 on calls to the Easy Start backend. A persistent disable requires separate confirmation, an established MSD capability and an enabled observation. Probe and all three profiles are read-only. Report post-write state from a fresh read and propagate a failed write without retrying.",
+  "proofs": ["easy_start::proofs::persistent_disable_requires_confirmation_support_and_observed_on"],
+  "empirical": "The caller supplies actual user confirmation for this attachment. The backend must serialize operations, establish support and return validated, fresh MSD observations. Transport, device persistence and future client integration are outside the host proof."
+}
