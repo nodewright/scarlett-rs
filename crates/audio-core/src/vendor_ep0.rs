@@ -54,6 +54,12 @@ pub fn config_byte_write_setup(vendor_interface: u8) -> CommandSetup {
     framed_setup(vendor_interface, 25, 16)
 }
 
+/// Prepare the two setup packets for a switch activation.
+#[must_use]
+pub fn switch_activation_setup(vendor_interface: u8) -> CommandSetup {
+    config_byte_write_setup(vendor_interface)
+}
+
 #[cfg_attr(creusot, ensures(setup_fields(result.send, 33u8, 2u8, interface, send_length) &&
     setup_fields(result.receive, 161u8, 3u8, interface, reply_length)))]
 fn framed_setup(interface: u8, send_length: u8, reply_length: u8) -> CommandSetup {

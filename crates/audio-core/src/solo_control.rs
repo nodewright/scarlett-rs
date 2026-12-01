@@ -187,6 +187,10 @@ pub mod vendor_ep0;
 #[path = "packed_switch.rs"]
 mod packed_switch;
 
+#[path = "switch_activation.rs"]
+mod switch_activation;
+pub use switch_activation::valid_switch_activation_reply;
+
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
