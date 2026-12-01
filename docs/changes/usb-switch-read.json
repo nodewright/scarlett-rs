@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "7d81be22b447dd1396bde7d6696286b9a6a9a414",
+  "red": "dd7e27e0e89ea1cc163d5c7f9b1f2fb29c65d18b",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/switch_read.rs"],
   "package": "audio-core",
   "suite": "switch_read",
