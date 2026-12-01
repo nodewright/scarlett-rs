@@ -51,6 +51,33 @@ fn drop_a_bad_slot_without_losing_its_neighbors() {
 }
 
 #[test]
+fn continue_at_the_unused_grant_after_a_wrapped_200_byte_packet() {
+    let transfer = core::array::from_fn::<_, 224, _>(|i| u8::try_from(i).unwrap());
+    let packets = [packet(8, 200, 200), packet(216, 8, 8)];
+    let mut ring = [0xee; 224];
+    let (low, high) = ring.split_at_mut(82);
+    let result = copy_capture_packets(
+        &packets,
+        &transfer,
+        8,
+        200,
+        (&mut high[..137], &mut low[..78]),
+    );
+    assert_eq!(
+        result,
+        CaptureResult {
+            copied_bytes: 208,
+            dropped_packets: 0
+        }
+    );
+    assert_eq!(&ring[82..219], &transfer[8..145]);
+    assert_eq!(&ring[..63], &transfer[145..208]);
+    assert_eq!(&ring[63..71], &transfer[216..224]);
+    assert_eq!(&ring[71..82], &[0xee; 11]);
+    assert_eq!(&ring[219..], &[0xee; 5]);
+}
+
+#[test]
 fn an_oversized_packet_takes_no_space_from_a_later_short_one() {
     let data: Vec<u8> = (0..32).collect();
     for split in 0..=15 {
