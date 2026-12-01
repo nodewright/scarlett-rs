@@ -268,7 +268,7 @@ impl ConfigItem {
     }
 }
 
-// GET_DATA (low byte 0) and SET_DATA (1) use the same header layout.
+// GET_DATA (low byte 0), SET_DATA (1), and DATA_CMD (2) share this header.
 #[cfg_attr(creusot, ensures(result[6]@ + 256 * result[7]@ == sequence@))]
 #[cfg_attr(creusot, ensures(result[0] == command_low && result[1] == 0u8 && result[2] == 128u8 && result[3] == 0u8))]
 #[cfg_attr(creusot, ensures(result[4] == payload_length && result[5] == 0u8))]

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5c194353058fcdc3f067272e0a1f36a8ab48fb8c",
+  "paths": ["crates/audio-core/src/solo_control.rs", "crates/audio-core/src/switch_activation.rs"],
+  "package": "audio-core",
+  "suite": "switch_activation",
+  "test": "activate_only_the_uploaded_solo_switch",
+  "failure": "encode the item-specific activation after the matching upload",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Prepare DATA_CMD only after a successful SET_DATA reply matching the upload sequence. Encode the new sequence and the pinned activation code for Air, input 2 Line/Inst, or Direct Monitor. Never produce the MSD/save code.",
+  "proofs": ["solo_control::switch_activation::proofs::activation_requires_matched_upload_and_selects_only_switch_codes"],
+  "empirical": "The caller identifies the pending item and attachment; the upload reply echoes neither. Device submission, serialization and observation are separate."
+}

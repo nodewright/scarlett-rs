@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5c194353058fcdc3f067272e0a1f36a8ab48fb8c",
+  "paths": ["crates/audio-core/src/switch_activation.rs"],
+  "package": "audio-core",
+  "suite": "switch_activation",
+  "test": "require_the_activation_sequence_and_successful_data_command_reply",
+  "failure": "accept the exact empty-payload DATA_CMD reply",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Accept the empty DATA_CMD header only at the exact activation sequence, with successful USB completion and zero size, error and reserved fields.",
+  "proofs": ["solo_control::switch_activation::proofs::activation_reply_matches_only_complete_successful_data_command"],
+  "empirical": "Match actual IN bytes to the pending activation; the reply does not contain its payload code or establish switch state."
+}

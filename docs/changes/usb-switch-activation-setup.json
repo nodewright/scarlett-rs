@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5c194353058fcdc3f067272e0a1f36a8ab48fb8c",
+  "paths": ["crates/audio-core/src/vendor_ep0.rs"],
+  "package": "audio-core",
+  "suite": "switch_activation",
+  "test": "address_the_complete_activation_frame_and_reply",
+  "failure": "send exactly the activation header and its four-byte code",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Target the resolved vendor interface for both stages of activation: a 20-byte framed request and a 16-byte empty-payload reply.",
+  "proofs": ["solo_control::vendor_ep0::proofs::switch_activation_addresses_both_stages_to_the_vendor_interface"],
+  "empirical": "Check the complete OUT, wait for the pending command ACK, then request the actual reply on the same attachment."
+}
