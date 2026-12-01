@@ -3,7 +3,7 @@
 use crate::solo_rate::solo_rate_supported;
 
 #[cfg(creusot)]
-use creusot_std::prelude::ensures;
+use creusot_std::prelude::{ensures, logic};
 
 /// Read the sampling-frequency `RANGE` of a resolved, frequency-readable source.
 #[derive(Clone, Copy, Debug)]
@@ -284,6 +284,42 @@ fn config_header(command_low: u8, sequence: u16, payload_length: u8) -> [u8; 16]
     header
 }
 
+#[cfg(creusot)]
+#[logic(open(self))]
+fn byte_write_fields(wire: [u8; 25], sequence: u16, offset: u8, value: u8) -> bool {
+    pearlite! {
+        wire[0] == 1u8 && wire[1] == 0u8 && wire[2] == 128u8 && wire[3] == 0u8 &&
+        wire[4] == 9u8 && wire[5] == 0u8 && wire[6]@ + 256 * wire[7]@ == sequence@ &&
+        (forall<i> 8 <= i && i < 16 ==> wire[i] == 0u8) &&
+        wire[16] == offset && wire[20] == 1u8 && wire[24] == value &&
+        (forall<i> 17 <= i && i < 24 && i != 20 ==> wire[i] == 0u8)
+    }
+}
+
+#[cfg_attr(creusot, ensures(byte_write_fields(result, sequence, offset, value)))]
+fn config_byte_write(sequence: u16, offset: u8, value: u8) -> [u8; 25] {
+    let mut frame = [0; 25];
+    let (header, _) = frame.split_at_mut(16);
+    header.copy_from_slice(&config_header(1, sequence, 9));
+    frame[16] = offset;
+    frame[20] = 1;
+    frame[24] = value;
+    frame
+}
+
+/// Prepare the Solo's single Direct Monitor switch upload. The switch occupies
+/// a whole register byte, so this frame needs no prior read. Use the allocated
+/// write sequence for the reply; activation and independent readback are separate.
+#[must_use]
+#[cfg_attr(creusot, ensures(byte_write_fields(result, write_sequence, 7u8, if enabled { 1u8 } else { 0u8 })))]
+pub fn encode_direct_monitor_write(write_sequence: u16, enabled: bool) -> [u8; 25] {
+    config_byte_write(
+        write_sequence,
+        ConfigItem::DirectMonitor.offset(),
+        u8::from(enabled),
+    )
+}
+
 /// Check the framed reply to an outstanding Solo `SET_DATA` upload. Pass the
 /// write sequence, USB completion status (zero on success) and actual IN bytes
 /// after the pending command's interrupt ACK. A match confirms the upload
@@ -407,6 +443,25 @@ mod proofs {
         clock_frequency_request, clock_validity_request, decode_clock_validity,
         decode_init_2_firmware_version, decode_solo_clock_rate, valid_init_1_reply,
     };
+
+    #[kani::proof]
+    #[kani::unwind(26)] // complete fixed-size frame comparison
+    fn direct_monitor_write_targets_only_the_solo_boolean() {
+        let sequence: u16 = kani::any();
+        let enabled: bool = kani::any();
+        let frame = super::encode_direct_monitor_write(sequence, enabled);
+        let [lo, hi] = sequence.to_le_bytes();
+        let value = if enabled { 1 } else { 0 };
+        let expected = [
+            1, 0, 128, 0, 9, 0, lo, hi, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 1, 0, 0, 0, value,
+        ];
+        kani::assert(
+            frame == expected,
+            "complete Direct Monitor frame for register 7",
+        );
+        kani::cover!(enabled && sequence == 0);
+        kani::cover!(!enabled && sequence == u16::MAX);
+    }
 
     #[kani::proof]
     #[kani::unwind(17)] // complete fixed-size response header

@@ -1,0 +1,14 @@
+{
+  "kind": "characterization",
+  "red": "8d0f7db6bb76057f7e394caba1cb7a780506d24a",
+  "paths": ["crates/audio-core/src/packed_switch.rs"],
+  "package": "audio-core",
+  "suite": "packed_switch_write",
+  "test": "encode_only_the_requested_switch_bit_after_matching_readback",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Share the one-byte SET_DATA frame builder without changing how Air and input 2 Line/Inst validate readback, select the register, or preserve neighboring bits. The same Air-on and Line-off fixtures pass before and after the extraction.",
+  "proofs": ["solo_control::packed_switch::proofs::packed_switch_write_requires_readback_and_preserves_neighbors"],
+  "empirical": "The caller must associate the read and update on the same register and attachment. The codec does not issue either transfer."
+}

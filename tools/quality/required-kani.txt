@@ -45,3 +45,4 @@ solo_control::clock_write::proofs::clock_write_requires_access_and_roundtrips_th
 solo_control::packed_switch::proofs::packed_switch_write_requires_readback_and_preserves_neighbors
 solo_control::vendor_ep0::proofs::byte_upload_addresses_both_stages_to_the_vendor_interface
 solo_control::proofs::set_data_reply_requires_the_successful_matching_header
+solo_control::proofs::direct_monitor_write_targets_only_the_solo_boolean
