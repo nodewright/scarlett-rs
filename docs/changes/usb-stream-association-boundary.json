@@ -1,0 +1,19 @@
+{
+  "kind": "behavior",
+  "red": "62a260b2ab1f72742123f088adc27f706876cc54",
+  "paths": [
+    "crates/audio-core/src/configuration.rs",
+    "crates/audio-core/src/configuration/clock.rs",
+    "crates/audio-core/src/configuration/proofs.rs"
+  ],
+  "package": "audio-core",
+  "suite": "configuration",
+  "test": "an_association_ends_the_previous_stream_scope",
+  "failure": "declarations after an association cannot complete the previous stream",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "An eight-byte interface association ends the preceding stream's scope. The shared walker must not attribute subsequent endpoints or formats to that stream and must reject a wrongly sized association even after both streams are complete.",
+  "proofs": ["configuration::proofs::each_step_advances_and_respects_scope"],
+  "empirical": "Synthetic descriptor trees exercise both directions. The stock configuration remains accepted; this byte-level check does not observe an active altsetting or physical stream."
+}
