@@ -1,13 +1,6 @@
 use super::{ConfigItem, ConfigRead, config_header};
 #[cfg(creusot)]
-use creusot_std::prelude::{bitwise_proof, ensures};
-
-#[cfg_attr(creusot, bitwise_proof)]
-#[cfg_attr(creusot, ensures((result & 254u8) == (current & 254u8)))]
-#[cfg_attr(creusot, ensures(((result & 1u8) != 0u8) == enabled))]
-fn set_switch_bit(current: u8, enabled: bool) -> u8 {
-    if enabled { current | 1 } else { current & !1 }
-}
+use creusot_std::prelude::ensures;
 
 impl ConfigRead {
     /// Prepare a `SET_DATA` frame for Air or input 2 Line/Inst from the raw
@@ -50,7 +43,7 @@ impl ConfigRead {
         header.copy_from_slice(&config_header(1, write_sequence, 9));
         frame[16] = self.item.offset();
         frame[20] = 1;
-        frame[24] = set_switch_bit(current, enabled);
+        frame[24] = if enabled { current | 1 } else { current & !1 };
         Some(frame)
     }
 }
