@@ -1,7 +1,7 @@
-//! EP0 setup packets for Solo vendor initialization and configuration reads.
+//! EP0 setup packets for Solo vendor initialization and configuration transfers.
 
 #[cfg(creusot)]
-use creusot_std::prelude::ensures;
+use creusot_std::prelude::{ensures, logic};
 
 /// Request the 24 unframed bytes that precede notification setup and `INIT_1`.
 /// Supply the vendor interface number from the same Solo attachment.
@@ -34,10 +34,33 @@ pub struct CommandSetup {
     pub receive: [u8; 8],
 }
 
+#[cfg(creusot)]
+#[logic(open(self))]
+fn setup_fields(wire: [u8; 8], kind: u8, request: u8, interface: u8, length: u8) -> bool {
+    pearlite! {
+        wire[0] == kind && wire[1] == request && wire[2] == 0u8 && wire[3] == 0u8 &&
+        wire[4] == interface && wire[5] == 0u8 && wire[6] == length && wire[7] == 0u8
+    }
+}
+
 /// Address the framed one-byte `SET_DATA` request and its empty-payload reply.
+/// Send the prepared 25-byte frame on the resolved vendor interface. After
+/// the complete OUT transfer and its interrupt ACK, receive the 16-byte header
+/// and check it with [`super::valid_set_data_reply`].
 #[must_use]
+#[cfg_attr(creusot, ensures(setup_fields(result.send, 33u8, 2u8, vendor_interface, 25u8) &&
+    setup_fields(result.receive, 161u8, 3u8, vendor_interface, 16u8)))]
 pub fn config_byte_write_setup(vendor_interface: u8) -> CommandSetup {
-    ReadCommand::ConfigByte.setup(vendor_interface)
+    framed_setup(vendor_interface, 25, 16)
+}
+
+#[cfg_attr(creusot, ensures(setup_fields(result.send, 33u8, 2u8, interface, send_length) &&
+    setup_fields(result.receive, 161u8, 3u8, interface, reply_length)))]
+fn framed_setup(interface: u8, send_length: u8, reply_length: u8) -> CommandSetup {
+    CommandSetup {
+        send: [0x21, 2, 0, 0, interface, 0, send_length, 0],
+        receive: [0xa1, 3, 0, 0, interface, 0, reply_length, 0],
+    }
 }
 
 impl ReadCommand {
@@ -62,10 +85,7 @@ impl ReadCommand {
             Self::Init2 => (16, 100),
             Self::ConfigByte => (24, 17),
         };
-        CommandSetup {
-            send: [0x21, 2, 0, 0, vendor_interface, 0, send_length, 0],
-            receive: [0xa1, 3, 0, 0, vendor_interface, 0, reply_length, 0],
-        }
+        framed_setup(vendor_interface, send_length, reply_length)
     }
 }
 
@@ -78,6 +98,19 @@ mod proofs {
         let index = u16::from_le_bytes([wire[4], wire[5]]);
         let length = u16::from_le_bytes([wire[6], wire[7]]);
         (wire[0], wire[1], value, index, length)
+    }
+
+    #[kani::proof]
+    fn byte_upload_addresses_both_stages_to_the_vendor_interface() {
+        let interface: u8 = kani::any();
+        let setup = config_byte_write_setup(interface);
+        let index = u16::from(interface);
+        kani::assert(
+            fields(setup.send) == (0x21, 2, 0, index, 25)
+                && fields(setup.receive) == (0xa1, 3, 0, index, 16),
+            "SET_DATA sends 25 bytes and receives the header on the same interface",
+        );
+        kani::cover!(interface == u8::MAX);
     }
 
     #[kani::proof]

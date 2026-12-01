@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "454369b5489a229b7a41185b4ed80b16c4cacd79",
+  "paths": ["crates/audio-core/src/vendor_ep0.rs"],
+  "package": "audio-core",
+  "suite": "config_upload",
+  "test": "address_the_complete_packed_write_and_its_framed_reply",
+  "failure": "send the entire one-byte SET_DATA frame to the resolved vendor interface",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Address a one-byte Solo configuration upload and its framed reply to the resolved vendor interface. Count the header, offset, count and value in the OUT transfer, and the empty-payload header in the IN transfer.",
+  "proofs": ["solo_control::vendor_ep0::proofs::byte_upload_addresses_both_stages_to_the_vendor_interface"],
+  "empirical": "The transport must serialize transfers on the correct attachment, check the complete OUT transfer, and wait for its command ACK before reading the reply."
+}

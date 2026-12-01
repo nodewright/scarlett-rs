@@ -284,10 +284,17 @@ fn config_header(command_low: u8, sequence: u16, payload_length: u8) -> [u8; 16]
     header
 }
 
-/// Check the reply to an outstanding Solo `SET_DATA` upload.
+/// Check the framed reply to an outstanding Solo `SET_DATA` upload. Pass the
+/// write sequence, USB completion status (zero on success) and actual IN bytes
+/// after the pending command's interrupt ACK. A match confirms the upload
+/// reply only; it does not establish activation or an observed switch state.
 #[must_use]
-pub fn valid_set_data_reply(_write_sequence: u16, _completion_status: i32, _reply: &[u8]) -> bool {
-    false
+#[cfg_attr(creusot, ensures(result == (completion_status == 0i32 && reply@.len() == 16 &&
+    reply[0] == 1u8 && reply[1] == 0u8 && reply[2] == 128u8 && reply[3] == 0u8 &&
+    reply[4] == 0u8 && reply[5] == 0u8 && reply[6]@ + 256 * reply[7]@ == write_sequence@ &&
+    (forall<i> 8 <= i && i < 16 ==> reply[i] == 0u8))))]
+pub fn valid_set_data_reply(write_sequence: u16, completion_status: i32, reply: &[u8]) -> bool {
+    completion_status == 0 && reply == config_header(1, write_sequence, 0)
 }
 
 /// A single `GET_DATA` request and the sequence expected in its reply.
@@ -400,6 +407,27 @@ mod proofs {
         clock_frequency_request, clock_validity_request, decode_clock_validity,
         decode_init_2_firmware_version, decode_solo_clock_rate, valid_init_1_reply,
     };
+
+    #[kani::proof]
+    #[kani::unwind(17)] // complete fixed-size response header
+    fn set_data_reply_requires_the_successful_matching_header() {
+        let sequence: u16 = kani::any();
+        let status: i32 = kani::any();
+        let reply = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let accepted = super::valid_set_data_reply(sequence, status, reply);
+        let expected = status == 0
+            && reply.len() == 16
+            && u32::from_le_bytes([reply[0], reply[1], reply[2], reply[3]]) == 0x0080_0001
+            && u16::from_le_bytes([reply[4], reply[5]]) == 0
+            && u16::from_le_bytes([reply[6], reply[7]]) == sequence
+            && reply[8..] == [0; 8];
+        kani::assert(
+            accepted == expected,
+            "only the successful complete SET_DATA reply matches",
+        );
+        kani::cover!(accepted && sequence == 0);
+        kani::cover!(accepted && sequence == u16::MAX);
+    }
 
     #[kani::proof]
     fn clock_range_requests_preserve_target_and_fit_control_length() {
