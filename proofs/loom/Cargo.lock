@@ -14,6 +14,13 @@ dependencies = [
 [[package]]
 name = "audio-core"
 version = "0.1.0"
+dependencies = [
+ "audio-proto",
+]
+
+[[package]]
+name = "audio-proto"
+version = "0.1.0"
 
 [[package]]
 name = "cfg-if"

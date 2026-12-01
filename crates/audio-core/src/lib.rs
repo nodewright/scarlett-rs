@@ -11,6 +11,7 @@ pub use configuration::{
     ConfigurationError, SoloStreamClock, solo_configuration_clock, solo_vendor_interface,
     validate_solo_streaming_endpoints,
 };
+pub mod easy_start;
 pub mod lifecycle;
 pub mod packing;
 pub mod playback;
