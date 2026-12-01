@@ -3,6 +3,8 @@
 use crate::{capture_packet_range, packet_range};
 use core::ops::Range;
 
+mod grant;
+
 /// One submitted packet slot and its matching completion.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
@@ -84,13 +86,7 @@ pub fn copy_capture_packets(
             continue;
         };
         let payload = &transfer[range];
-        let (leading, wrapped) = payload.split_at(payload.len().min(first.len()));
-        let (destination, remaining_first) = first.split_at_mut(leading.len());
-        let (wrap_destination, remaining_second) = second.split_at_mut(wrapped.len());
-        destination.copy_from_slice(leading);
-        wrap_destination.copy_from_slice(wrapped);
-        first = remaining_first;
-        second = remaining_second;
+        (first, second) = grant::copy_payload(payload, first, second);
         result.copied_bytes += payload.len();
     }
     result
