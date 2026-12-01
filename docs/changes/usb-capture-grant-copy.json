@@ -1,0 +1,14 @@
+{
+  "kind": "characterization",
+  "red": "dd15ad66d3ea50dc855a99c2411690d1291655f1",
+  "paths": ["crates/audio-core/src/capture.rs", "crates/audio-core/src/capture/grant.rs", "proofs/creusot/lib.rs"],
+  "package": "audio-core",
+  "suite": "capture_batch",
+  "test": "continue_at_the_unused_grant_after_a_wrapped_200_byte_packet",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "Check the production copy of an admitted capture packet into two writable FIFO spans and the exact unused suffixes returned to the next iteration. The same normal-entry test passes before and after the extraction, with a 200-byte packet crossing the wrap and a subsequent packet at a different source offset.",
+  "proofs": ["capture::proofs::completion_range_is_confined_to_its_submitted_slot", "capture::proofs::batch_preserves_packet_order_and_every_unwritten_byte"],
+  "empirical": "The caller supplies stable completed data and exclusively writable spans in FIFO order. Only admitted payloads enter the copy step. Device retirement, concurrent ownership and publication on the running driver are separate."
+}

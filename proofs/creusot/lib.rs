@@ -1,5 +1,7 @@
 //! Verify the production control and packet modules with the same shared rate predicate.
 
+#[path = "../../crates/audio-core/src/capture/grant.rs"]
+pub mod capture_grant;
 #[path = "../../crates/audio-core/src/playback.rs"]
 pub mod playback;
 #[path = "../../crates/audio-core/src/solo_control.rs"]
