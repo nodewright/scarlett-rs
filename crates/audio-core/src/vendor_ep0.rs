@@ -54,6 +54,16 @@ pub fn config_byte_write_setup(vendor_interface: u8) -> CommandSetup {
     framed_setup(vendor_interface, 25, 16)
 }
 
+/// Address the 20-byte switch activation and its 16-byte framed reply to the
+/// resolved vendor interface. Complete the OUT and await its interrupt ACK
+/// before issuing the IN; the ACK is not the activation reply.
+#[must_use]
+#[cfg_attr(creusot, ensures(setup_fields(result.send, 33u8, 2u8, vendor_interface, 20u8) &&
+    setup_fields(result.receive, 161u8, 3u8, vendor_interface, 16u8)))]
+pub fn switch_activation_setup(vendor_interface: u8) -> CommandSetup {
+    framed_setup(vendor_interface, 20, 16)
+}
+
 #[cfg_attr(creusot, ensures(setup_fields(result.send, 33u8, 2u8, interface, send_length) &&
     setup_fields(result.receive, 161u8, 3u8, interface, reply_length)))]
 fn framed_setup(interface: u8, send_length: u8, reply_length: u8) -> CommandSetup {
@@ -98,6 +108,19 @@ mod proofs {
         let index = u16::from_le_bytes([wire[4], wire[5]]);
         let length = u16::from_le_bytes([wire[6], wire[7]]);
         (wire[0], wire[1], value, index, length)
+    }
+
+    #[kani::proof]
+    fn switch_activation_addresses_both_stages_to_the_vendor_interface() {
+        let interface: u8 = kani::any();
+        let setup = switch_activation_setup(interface);
+        let index = u16::from(interface);
+        kani::assert(
+            fields(setup.send) == (0x21, 2, 0, index, 20)
+                && fields(setup.receive) == (0xa1, 3, 0, index, 16),
+            "activation uses the resolved interface for its 20-byte request and 16-byte reply",
+        );
+        kani::cover!(interface == u8::MAX);
     }
 
     #[kani::proof]

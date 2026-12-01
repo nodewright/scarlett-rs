@@ -187,6 +187,10 @@ pub mod vendor_ep0;
 #[path = "packed_switch.rs"]
 mod packed_switch;
 
+#[path = "switch_activation.rs"]
+mod switch_activation;
+pub use switch_activation::valid_switch_activation_reply;
+
 /// Solo `INIT_1` message (command 0). Excludes the USB setup packet.
 pub const INIT_1_REQUEST: [u8; 16] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
@@ -264,7 +268,7 @@ impl ConfigItem {
     }
 }
 
-// GET_DATA (low byte 0) and SET_DATA (1) use the same header layout.
+// GET_DATA (low byte 0), SET_DATA (1), and DATA_CMD (2) share this header.
 #[cfg_attr(creusot, ensures(result[6]@ + 256 * result[7]@ == sequence@))]
 #[cfg_attr(creusot, ensures(result[0] == command_low && result[1] == 0u8 && result[2] == 128u8 && result[3] == 0u8))]
 #[cfg_attr(creusot, ensures(result[4] == payload_length && result[5] == 0u8))]
