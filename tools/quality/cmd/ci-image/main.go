@@ -61,9 +61,14 @@ func contextKey(dir string) (string, error) {
 	return fmt.Sprintf("%x", hash.Sum(nil)), nil
 }
 
-func missingManifest(message string) bool {
-	// Docker prefixes registry errors with the attempted image reference.
-	message = strings.ToLower(strings.TrimSpace(message))
+func missingManifest(message, tag string) bool {
+	message = strings.TrimSpace(message)
+	// A generic "not found" can refer to credentials, a service or another
+	// resource. Docker's missing-tag diagnostic names the requested tag twice.
+	if message == fmt.Sprintf("Error response from daemon: failed to resolve reference %q: %s: not found", tag, tag) {
+		return true
+	}
+	message = strings.ToLower(message)
 	return strings.HasSuffix(message, "manifest unknown") || strings.HasSuffix(message, ": name unknown")
 }
 
@@ -172,7 +177,7 @@ func (e engine) selectImage(mode, dir, key string) (string, error) {
 			} else {
 				log.Printf("Installed image mismatch: %v; rebuilding once", err)
 			}
-		case missingManifest(message), incompatiblePlatform(message):
+		case missingManifest(message, tag), incompatiblePlatform(message):
 			if mode == "select" {
 				return "", fmt.Errorf("no published %s image for %s; the main publisher must provision it", platform, tag)
 			}

@@ -14,7 +14,7 @@ func TestOnlyMissingManifestsPermitBuild(t *testing.T) {
 		"denied: permission_denied: read_package": false, "unauthorized": false,
 		"dial tcp: connection refused": false, "503 Service Unavailable": false,
 	} {
-		if missingManifest(text) != want {
+		if missingManifest(text, repository+":expected-key") != want {
 			t.Errorf("unexpected registry decision for %q", text)
 		}
 	}
