@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5313a7e086b234e15c880acab51df92a10a9887c",
+  "paths": ["crates/audio-core/src/packed_switch.rs", "crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "packed_switch_write",
+  "test": "encode_only_the_requested_switch_bit_after_matching_readback",
+  "failure": "set Air without overwriting the other seven bits",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Prepare the Solo Air or input 2 Line/Inst SET_DATA frame only after validating the preceding GET_DATA completion. Encode the new sequence and update only bit 0 of the returned register byte.",
+  "proofs": ["solo_control::packed_switch::proofs::packed_switch_write_requires_readback_and_preserves_neighbors"],
+  "empirical": "The caller must serialize read-modify-write on the same register and attachment, establish support, transport the frame, and coordinate activation and readback. A prepared frame establishes neither a successful USB transfer nor the hardware state."
+}

@@ -69,6 +69,8 @@ The [EP0 helpers][ep0] use **class/interface** requests on the resolved vendor i
 
 The [upstream lookup][fc-interface] obtains the interface number and endpoint geometry from the vendor interface. The host lookup recognizes the default altsetting and endpoint profile in the [cached configuration](../../crates/audio-core/tests/fixtures/solo-0645-config.bin); a different or ambiguous profile supplies no EP0 target.
 
+**Packed switch writes:** the [Gen 3a map][gen3a] assigns one bit each to Air and Line/Inst. Upstream [reads the byte before updating that bit][update-bit]. The [`SET_DATA` opcode][set-op] is `0x00800001`; its [payload][set-data] is a little-endian `u32` offset, `u32` byte count, then the new byte. In the [offline fixture](../../crates/audio-core/tests/packed_switch_write.rs), a successful Air read at sequence `0x1234` returns `a4`. Enabling Air at write sequence `0x5678` gives the frame `01 00 80 00 09 00 78 56 00 00 00 00 00 00 00 00 09 00 00 00 01 00 00 00 a5`. This is a source-derived vector. The stock driver handles activation and its delayed save separately; the encoder only prepares the upload.
+
 [mixer]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c
 [id]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2474
 [solo]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L1699-L1710
@@ -86,3 +88,6 @@ The [upstream lookup][fc-interface] obtains the interface number and endpoint ge
 [monitor-bool]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L7232-L7247
 [msd-bool]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L7581-L7625
 [fc-interface]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L8743-L8774
+[set-op]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2538
+[set-data]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2807-L2827
+[update-bit]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2947-L2988
