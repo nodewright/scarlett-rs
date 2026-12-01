@@ -11,6 +11,7 @@ configuration::clock::proofs::configuration_rejects_other_association_ranges
 proofs::solo_match_requires_both_ids_and_high_speed
 proofs::endpoint_prefix_matches_descriptor_fields
 proofs::capability_queries_ignore_unrelated_bits
+easy_start::proofs::persistent_disable_requires_confirmation_support_and_observed_on
 proofs::packet_range_is_exact_and_in_bounds
 proofs::capture_range_respects_dma_and_ring_grant
 capture::proofs::completion_range_is_confined_to_its_submitted_slot
