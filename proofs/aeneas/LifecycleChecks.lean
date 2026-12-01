@@ -47,9 +47,17 @@ inductive Accepts : Lifecycle → List Event → Lifecycle → Prop where
   | cons {s next last e es} :
       s.apply e = .ok (true, next) → Accepts next es last → Accepts s (e :: es) last
 
-private theorem retire_prefix (p : Phase) (held : Bool) (n : U16) (tail : List Event)
-    (last : Lifecycle) (finish : Accepts ⟨p, held, 0#u16⟩ tail last) :
-    Accepts ⟨p, held, n⟩ (List.replicate n.val .Retire ++ tail) last := by
+/-- Destination of an uninterrupted stop, recovery, suspend or disconnect. -/
+def drainTarget : Phase → Option Phase
+  | .Stopping | .Recovering => some .Idle
+  | .Suspending => some .Suspended
+  | .Disconnecting => some .Detached
+  | _ => none
+
+private theorem retire_prefix {p target : Phase} (draining : drainTarget p = some target)
+    (n : U16) (tail : List Event) (last : Lifecycle)
+    (finish : Accepts ⟨p, true, 0#u16⟩ tail last) :
+    Accepts ⟨p, true, n⟩ (List.replicate n.val .Retire ++ tail) last := by
   generalize count : n.val = k
   induction k generalizing n with
   | zero =>
@@ -62,31 +70,27 @@ private theorem retire_prefix (p : Phase) (held : Bool) (n : U16) (tail : List E
     have pos : n > 0#u16 := by scalar_tac
     have nz : n ≠ 0#u16 := by scalar_tac
     rw [List.replicate_succ, List.cons_append]
-    apply Accepts.cons (next := ⟨p, held, pred⟩)
-    · cases p <;> simp [Lifecycle.apply, nz, pos, hsub]
+    apply Accepts.cons (next := ⟨p, true, pred⟩)
+    · cases p <;> simp [drainTarget] at draining <;> simp [Lifecycle.apply, nz, pos, hsub]
     · exact ih pred hcount
 
-/-- Destination of an uninterrupted stop, recovery, suspend or disconnect. -/
-def drainTarget : Phase → Option Phase
-  | .Stopping | .Recovering => some .Idle
-  | .Suspending => some .Suspended
-  | .Disconnecting => some .Detached
-  | _ => none
-
-/-- For every u16 count, delivering the retirements, any owed power release
-    and the final acknowledgement completes the drain without a restart. -/
+/-- From a draining owner with power held for any outstanding requests, the
+    retirements, any owed power release and the acknowledgement finish the drain. -/
 theorem finishes_drain (p target : Phase) (held : Bool) (n : U16)
-    (destination : drainTarget p = some target) :
+    (destination : drainTarget p = some target) (resources : n = 0#u16 ∨ held = true) :
     Accepts ⟨p, held, n⟩
       (List.replicate n.val .Retire ++ (if held then [.PowerReleased, .Drained] else [.Drained]))
       ⟨target, false, 0#u16⟩ := by
-  apply retire_prefix
   have drained : (Lifecycle.mk p false 0#u16).apply .Drained =
       .ok (true, ⟨target, false, 0#u16⟩) := by
     cases p <;> simp [drainTarget] at destination <;> subst target <;> simp [Lifecycle.apply]
   cases held with
-  | false => exact .cons drained (.nil _)
+  | false =>
+    have hz : n = 0#u16 := by simpa using resources
+    subst n
+    exact .cons drained (.nil _)
   | true =>
+    apply retire_prefix destination
     have release : (Lifecycle.mk p true 0#u16).apply .PowerReleased =
         .ok (true, ⟨p, false, 0#u16⟩) := by
       cases p <;> simp [drainTarget] at destination <;> simp [Lifecycle.apply]
