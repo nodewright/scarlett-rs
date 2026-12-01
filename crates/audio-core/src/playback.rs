@@ -2,6 +2,8 @@
 
 use crate::solo_playback_packet_bytes;
 use core::ops::Range;
+#[cfg(creusot)]
+use creusot_std::prelude::*;
 
 /// Fill one reserved transfer slot from the two readable spans of a FIFO grant.
 ///
@@ -12,6 +14,25 @@ use core::ops::Range;
 /// reservation or insufficient grant returns `None` without writing any bytes.
 /// This function does not submit a packet or advance the ring's consumer.
 #[must_use]
+#[cfg_attr(creusot, ensures((result != None) == (
+    (rate_hz@ == 44100 || rate_hz@ == 48000 || rate_hz@ == 88200 ||
+        rate_hz@ == 96000 || rate_hz@ == 176400 || rate_hz@ == 192000) &&
+    rate_hz@ - 8000 <= 8000 * frames@ && 8000 * frames@ <= rate_hz@ + 8000 &&
+    8 * frames@ <= endpoint_max@ && slot.end@ <= transfer@.len() &&
+    slot.start@ + 8 * frames@ <= slot.end@ &&
+    8 * frames@ <= grant.0@.len() + grant.1@.len()
+)))]
+#[cfg_attr(creusot, ensures((^transfer)@.len() == transfer@.len()))]
+#[cfg_attr(creusot, ensures(match result {
+    None => (^transfer)@ == transfer@,
+    Some(bytes) => bytes@ == 8 * frames@ &&
+        (forall<i> 0 <= i && i < transfer@.len() ==> {
+            let j = i - slot.start@;
+            (^transfer)[i] == if j < 0 || bytes@ <= j { transfer[i] }
+                else if j < grant.0@.len() { grant.0[j] }
+                else { grant.1[j - grant.0@.len()] }
+        }),
+}))]
 pub fn fill_solo_playback_packet(
     rate_hz: u32,
     frames: u32,
@@ -20,12 +41,16 @@ pub fn fill_solo_playback_packet(
     transfer: &mut [u8],
     slot: Range<usize>,
 ) -> Option<usize> {
-    let bytes = usize::try_from(solo_playback_packet_bytes(rate_hz, frames, endpoint_max)?).ok()?;
-    let packet = transfer.get_mut(slot)?.get_mut(..bytes)?;
+    // The packet-size check admits at most 200 bytes.
+    let bytes = solo_playback_packet_bytes(rate_hz, frames, endpoint_max)? as usize;
+    let end = slot.start.checked_add(bytes)?;
+    if end > slot.end || slot.end > transfer.len() {
+        return None;
+    }
     let (leading, wrapped) = grant;
     let first = &leading[..leading.len().min(bytes)];
     let second = wrapped.get(..bytes - first.len())?;
-    let (head, tail) = packet.split_at_mut(first.len());
+    let (head, tail) = transfer[slot.start..end].split_at_mut(first.len());
     head.copy_from_slice(first);
     tail.copy_from_slice(second);
     Some(bytes)
