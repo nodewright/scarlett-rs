@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "454369b5489a229b7a41185b4ed80b16c4cacd79",
+  "paths": ["crates/audio-core/src/solo_control.rs"],
+  "package": "audio-core",
+  "suite": "config_upload",
+  "test": "require_the_write_sequence_and_a_successful_empty_payload_reply",
+  "failure": "accept the exact empty-payload SET_DATA reply",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Recognize the complete successful SET_DATA upload reply using the write sequence. An interrupt ACK, a read reply, or the initialization sequence exception cannot confirm an ordinary upload.",
+  "proofs": ["solo_control::proofs::set_data_reply_requires_the_successful_matching_header"],
+  "empirical": "The caller supplies actual IN bytes for the pending upload on this attachment. Activation and independent control readback are still required before reporting device state."
+}
