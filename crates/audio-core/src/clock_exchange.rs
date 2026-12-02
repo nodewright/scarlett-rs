@@ -27,6 +27,17 @@ impl SoloStreamClock {
         hz: u32,
         transport: &mut T,
     ) -> Result<Option<bool>, T::Error> {
+        self.read_range(hz, transport, solo_clock_range_supports)
+    }
+
+    // Interpret the second reply while the backend's buffer is borrowed.
+    // The count passed to the decoder comes from the first transfer.
+    fn read_range<T: ClockReader>(
+        self,
+        hz: u32,
+        transport: &mut T,
+        decode: impl FnOnce(u16, &[u8], u32) -> Option<bool>,
+    ) -> Result<Option<bool>, T::Error> {
         if self.source_controls & 1 == 0 {
             return Ok(None);
         }
@@ -45,7 +56,7 @@ impl SoloStreamClock {
         // probed count before the backend can reuse its receive buffer.
         let count = u16::from_le_bytes([prefix[0], prefix[1]]);
         let table = transport.read(request)?;
-        Ok(solo_clock_range_supports(count, table, hz))
+        Ok(decode(count, table, hz))
     }
 }
 
@@ -111,9 +122,6 @@ mod proofs {
         };
         let prefix = kani::arbitrary::any_slice_ref_unbounded::<u8>();
         let table = kani::arbitrary::any_slice_ref_unbounded::<u8>();
-        // At most two complete rows in this composition proof. The separate
-        // Creusot contract on the production decoder covers arbitrary tables.
-        kani::assume(table.len() <= 26);
         let mut io = Reader {
             target,
             count: if kani::any() {
@@ -128,7 +136,9 @@ mod proofs {
             },
             calls: 0,
         };
-        let hz: u32 = kani::any();
+        // A decoder may report any observation, including unknown. Check
+        // which bytes reach it without duplicating its subrange arithmetic.
+        let observation: Option<bool> = kani::any();
         let expected = match (
             target.source_id != 0 && target.source_controls & 1 != 0,
             io.count,
@@ -138,26 +148,73 @@ mod proofs {
             (true, Ok([lo, hi])) => {
                 let count = u16::from_le_bytes([*lo, *hi]);
                 if (1..=5461).contains(&count) {
-                    (
-                        2,
-                        io.table
-                            .map(|bytes| solo_clock_range_supports(count, bytes, hz)),
-                    )
+                    (2, io.table.map(|_| observation))
                 } else {
                     (1, Ok(None))
                 }
             }
             (true, Ok(_)) => (1, Ok(None)),
         };
-        let result = target.read_rate_support(hz, &mut io);
+        let should_decode = expected.0 == 2 && io.table.is_ok();
+        let hz: u32 = kani::any();
+        let mut decoded = false;
+        let result = target.read_range(hz, &mut io, |count, bytes, query| {
+            decoded = true;
+            kani::assert(
+                prefix == count.to_le_bytes() && core::ptr::eq(bytes, table) && query == hz,
+                "decode the original count, entire second reply and queried hertz",
+            );
+            observation
+        });
         kani::assert(
-            (io.calls, result) == expected,
-            "exact read count and first error or validated membership",
+            decoded == should_decode && (io.calls, result) == expected,
+            "exact read count and first error or decoder observation",
         );
         kani::cover!(io.calls == 0 && target.source_controls == 0xfe && target.source_id != 0);
         kani::cover!(io.calls == 1 && prefix == [0x56, 0x15] && result == Ok(None));
         kani::cover!(io.calls == 2 && prefix == [0x55, 0x15] && result.is_err());
-        kani::cover!(result == Ok(Some(true)) && table.len() == 26);
+        kani::cover!(decoded && prefix == [0x55, 0x15] && table.len() == 65_534);
+        kani::cover!(decoded && table.len() > 65_535 && result == Ok(None));
+    }
+
+    // Exercise the public decoder binding independently of the transport
+    // proof. The first row is discrete; the second spans a four-hertz grid.
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn rate_query_reports_membership_for_the_requested_hertz() {
+        let target = SoloStreamClock {
+            control_interface: kani::any(),
+            source_id: kani::any(),
+            source_controls: kani::any(),
+        };
+        kani::assume(target.source_id != 0 && target.source_controls & 1 != 0);
+        let point: u32 = kani::any();
+        let min: u32 = kani::any();
+        let max: u32 = kani::any();
+        let mut table = [0; 26];
+        table[0] = 2;
+        table[2..6].copy_from_slice(&point.to_le_bytes());
+        table[6..10].copy_from_slice(&point.to_le_bytes());
+        table[14..18].copy_from_slice(&min.to_le_bytes());
+        table[18..22].copy_from_slice(&max.to_le_bytes());
+        table[22] = 4;
+        let mut io = Reader {
+            target,
+            count: Ok(&[2, 0]),
+            table: Ok(&table),
+            calls: 0,
+        };
+        let hz: u32 = kani::any();
+        let result = target.read_rate_support(hz, &mut io);
+        let valid = point < min && min < max && min % 4 == max % 4;
+        let on_grid = min <= hz && hz <= max && hz % 4 == min % 4;
+        let solo = matches!(hz, 44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000);
+        kani::assert(
+            io.calls == 2 && result == Ok(valid.then_some(solo && (hz == point || on_grid))),
+            "report only the queried Solo rate from the complete table",
+        );
+        kani::cover!(result == Ok(Some(true)) && min < hz && hz < max);
         kani::cover!(result == Ok(Some(false)) && hz == 48_000);
+        kani::cover!(result == Ok(None) && hz == point && min > max);
     }
 }

@@ -73,6 +73,11 @@ Kani checked `range_frame_matches_probe_and_usb_limit` on arbitrary valid slices
 
 The four [recording-reader tests](../../crates/audio-core/tests/clock_range_exchange.rs) failed at `f332fe5` and passed unchanged on the implementation. They use the clock resolved from the cached Solo configuration with a synthetic six-rate table, and a second interface/source to check targeting. They distinguish absence from a malformed later row, reject a changed count, check the last representable request size and propagate either transfer's error. In isolated copies, authorizing reads with the clock-validity bit instead, or retaining the probed count in big-endian order, each failed its regression and the Kani exchange assertion.
 
+The first Kani query at `34f2f94` compared two symbolic subrange scans. It did not finish in 56 minutes and was stopped. The revised checks separate the transfer sequence from the table arithmetic:
+
+- `clock_range_requires_both_matching_reads` checks the production transfer sequence for arbitrary clock fields, rates, read errors and reply slices of any length. Its observer must be called exactly once after both reads succeed with a usable count. It must receive the original count, the exact second slice (address and length), and the requested hertz. Any decoder result, including `None`, must propagate unchanged. Kani 0.68.0: 0/447 failed, 5/5 covers, unwind 8.
+- `rate_query_reports_membership_for_the_requested_hertz` calls the public method with the actual decoder and an independent membership oracle. The synthetic two-row table contains a discrete frequency and a four-hertz grid with arbitrary endpoints, including invalid order and spacing. The query ranges over all `u32` values (0/392 failed, 3/3 covers, unwind 8). Hard-coding 44,100 Hz in the public method failed this proof and the stock-target regression. The production decoder's separate [Creusot contract](#interpreting-a-complete-clock-frequency-range-reply--usb-01) covers arbitrary tables and resolutions.
+
 The backend must provide successful transfers' actual lengths on the attachment that supplied the descriptors. This host query neither changes a clock nor measures its active frequency or packet cadence.
 
 ### Clock-frequency readback — USB-01
