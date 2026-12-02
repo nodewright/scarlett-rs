@@ -28,15 +28,28 @@ impl<'ring, I: SequenceCell, S: FrameSlot<Frame = [u8; 8]>>
     }
 
     /// Stage one compact URB and retire its FIFO prefix only after acceptance.
+    /// `accept` sees one byte length per service interval and the used prefix
+    /// of the reservation. It must return normally: `Ok` means accepted in
+    /// service order; `Err` means no submission. An accepted buffer remains
+    /// the backend's responsibility until completion or acknowledged cancellation.
     ///
     /// # Errors
-    /// A short reservation, FIFO shortage or backend refusal commits no progress.
+    /// A short reservation or FIFO shortage leaves the reservation untouched
+    /// and skips the backend. A refusal leaves its prefix staged for this
+    /// attempt, without advancing the shared head or fractional clock credit.
     pub fn submit_queued<'buf, E>(
         &mut self,
-        _transfer: &'buf mut [[u8; 8]],
-        _accept: impl FnOnce(&[u32], &'buf mut [[u8; 8]]) -> Result<(), E>,
+        transfer: &'buf mut [[u8; 8]],
+        accept: impl FnOnce(&[u32], &'buf mut [[u8; 8]]) -> Result<(), E>,
     ) -> Result<(), PlaybackSubmitError<E>> {
-        Err(PlaybackSubmitError::InvalidGrant)
+        self.submit_with(transfer, |reader, packets, data| {
+            let staged = reader
+                .stage_read(data)
+                .ok_or(PlaybackSubmitError::InvalidGrant)?;
+            accept(packets, data).map_err(PlaybackSubmitError::Backend)?;
+            staged.retire();
+            Ok(())
+        })
     }
 }
 
@@ -83,6 +96,25 @@ impl SoloPlaybackStream {
         transfer: &'a mut [[u8; 8]],
         accept: impl FnOnce(&[u32], &'a mut [[u8; 8]]) -> Result<(), E>,
     ) -> Result<ConsumerCursor, PlaybackSubmitError<E>> {
+        self.submit_with(transfer, |head, packets, data| {
+            let next = head
+                .read_frames(tail, fifo, data)
+                .ok_or(PlaybackSubmitError::InvalidGrant)?;
+            accept(packets, data).map_err(PlaybackSubmitError::Backend)?;
+            *head = next;
+            Ok(next)
+        })
+    }
+}
+
+impl<R> SoloPlaybackStream<R> {
+    /// Both FIFO sources share packet planning, reservation bounds and the
+    /// commit point for fractional credit.
+    fn submit_with<'a, T, E>(
+        &mut self,
+        transfer: &'a mut [[u8; 8]],
+        submit: impl FnOnce(&mut R, &[u32], &'a mut [[u8; 8]]) -> Result<T, PlaybackSubmitError<E>>,
+    ) -> Result<T, PlaybackSubmitError<E>> {
         let mut lengths = [0; 4];
         let packets = &mut lengths[..usize::from(self.packing.microframes())];
         let mut next_clock = self.clock;
@@ -96,20 +128,97 @@ impl SoloPlaybackStream {
         let staged = transfer
             .get_mut(..total_frames)
             .ok_or(PlaybackSubmitError::ShortTransfer)?;
-        let next_head = self
-            .head
-            .read_frames(tail, fifo, staged)
-            .ok_or(PlaybackSubmitError::InvalidGrant)?;
-        accept(packets, staged).map_err(PlaybackSubmitError::Backend)?;
-        self.head = next_head;
+        let accepted = submit(&mut self.head, packets, staged)?;
         self.clock = next_clock;
-        Ok(next_head)
+        Ok(accepted)
     }
 }
 
 #[cfg(kani)]
 mod proofs {
     use super::*;
+    use crate::spsc::FrameEnds;
+    use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+
+    #[kani::proof]
+    #[kani::unwind(26)]
+    fn queued_submission_protects_the_prefix_until_acceptance() {
+        const CAP: usize = 24;
+        let sequence: u32 = kani::any();
+        let clock: SoloPlaybackClock = kani::any();
+        let packing: UrbPacking = kani::any();
+        let (mut head, mut tail) = (AtomicU32::new(0), AtomicU32::new(0));
+        let mut slots = [const { AtomicU64::new(0) }; CAP];
+        let FrameEnds {
+            mut producer,
+            consumer,
+        } = FrameEnds::start(&mut head, &mut tail, &mut slots, sequence).unwrap();
+        let used: usize = kani::any();
+        kani::assume(used <= CAP);
+        let input = [[1; 8]; CAP + 1];
+        assert!(producer.try_write(&input[..used]));
+        let reserved: usize = kani::any();
+        kani::assume(reserved <= CAP);
+        let mut transfer = [[0; 8]; CAP];
+        let mut stream = SoloPlaybackStream::with_consumer(clock, consumer, packing);
+        let mut next_clock = clock;
+        let mut frames = 0;
+        let count = usize::from(packing.microframes());
+        let mut bytes = [0; 4];
+        for length in &mut bytes[..count] {
+            let (n, next) = next_clock.plan_packet();
+            *length = n * 8;
+            frames += n as usize;
+            next_clock = next;
+        }
+        let backend_ok: bool = kani::any();
+        let mut called = false;
+        let result = stream.submit_queued(&mut transfer[..reserved], |lengths, data| {
+            called = true;
+            assert_eq!(lengths, &bytes[..count]);
+            assert_eq!(data.len(), frames);
+            kani::assert(
+                !producer.try_write(&input[..CAP - used + 1]),
+                "backend still owns its decision; no FIFO space has been released",
+            );
+            if backend_ok { Ok(()) } else { Err(()) }
+        });
+        let expected = if frames > reserved {
+            Err(PlaybackSubmitError::ShortTransfer)
+        } else if frames > used {
+            Err(PlaybackSubmitError::InvalidGrant)
+        } else if backend_ok {
+            Ok(())
+        } else {
+            Err(PlaybackSubmitError::Backend(()))
+        };
+        assert_eq!(result, expected);
+        assert_eq!(called, frames <= used && frames <= reserved);
+        assert_eq!(
+            stream.clock,
+            if expected.is_ok() { next_clock } else { clock }
+        );
+        let advanced = if expected.is_ok() { frames as u32 } else { 0 };
+        kani::assert(
+            head.load(Ordering::Relaxed) == sequence.wrapping_add(advanced),
+            "only accepted submissions release the complete head",
+        );
+        assert_eq!(
+            tail.load(Ordering::Relaxed),
+            sequence.wrapping_add(used as u32)
+        );
+        let index: usize = kani::any();
+        kani::assume(index < CAP);
+        let contents = if called && index < frames { 1 } else { 0 };
+        assert_eq!(
+            u64::from_le_bytes(transfer[index]),
+            u64::from_le_bytes([contents; 8])
+        );
+        kani::cover!(result.is_ok() && sequence > sequence.wrapping_add(advanced));
+        kani::cover!(called && !backend_ok && packing == UrbPacking::Four);
+        kani::cover!(matches!(result, Err(PlaybackSubmitError::InvalidGrant)));
+        kani::cover!(matches!(result, Err(PlaybackSubmitError::ShortTransfer)));
+    }
 
     #[kani::proof]
     #[kani::unwind(98)]

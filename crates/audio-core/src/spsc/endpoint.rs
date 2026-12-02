@@ -50,20 +50,41 @@ impl<I: SequenceCell, S: FrameSlot> Endpoint<'_, I, S, ConsumerCursor> {
     /// `out` and both cursors unchanged.
     #[must_use]
     pub fn try_read(&mut self, out: &mut [S::Frame]) -> bool {
-        let Ok(count) = u32::try_from(out.len()) else {
+        let Some(staged) = self.stage_read(out) else {
             return false;
         };
-        let Some(plan) = self
+        staged.retire();
+        true
+    }
+
+    /// Copy the prefix, keeping the shared head and local cursor unchanged.
+    /// Dropping the receipt lets the sole reader retry this same prefix.
+    pub(crate) fn stage_read(&mut self, out: &mut [S::Frame]) -> Option<StagedRead<'_, I>> {
+        let count = u32::try_from(out.len()).ok()?;
+        let plan = self
             .cursor
-            .plan_read(self.tail.acquire(), self.capacity, count)
-        else {
-            return false;
-        };
+            .plan_read(self.tail.acquire(), self.capacity, count)?;
         for (index, frame) in plan.first.chain(plan.second).zip(out) {
             *frame = self.slots[index as usize].read();
         }
-        self.cursor = plan.next;
-        self.head.release(plan.next.sequence);
-        true
+        Some(StagedRead {
+            head: self.head,
+            cursor: &mut self.cursor,
+            next: plan.next,
+        })
+    }
+}
+
+/// Exclusive authority to retire the prefix just staged by this reader.
+pub(crate) struct StagedRead<'a, I> {
+    head: &'a I,
+    cursor: &'a mut ConsumerCursor,
+    next: ConsumerCursor,
+}
+
+impl<I: SequenceCell> StagedRead<'_, I> {
+    pub(crate) fn retire(self) {
+        *self.cursor = self.next;
+        self.head.release(self.next.sequence);
     }
 }

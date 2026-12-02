@@ -241,7 +241,7 @@ tasks:
         mv "$report" target/quality/{{.MODULE}}-verus.json
 
   loom:
-    desc: Check the one-slot handoff model and the two-slot production CPU FIFO transfers
+    desc: Check CPU FIFO handoff, two-slot transfers and playback publication after backend acceptance
     cmds:
       - |
         set -eu
@@ -249,6 +249,8 @@ tasks:
         printf '%s\n' "$outcomes" | grep -Ex 'Handoff executions: [1-9][0-9]* still full, [1-9][0-9]* published but not observed, [1-9][0-9]* delivered'
         outcomes=$(cargo test --manifest-path proofs/loom/Cargo.toml --frozen --test frame_owner)
         printf '%s\n' "$outcomes" | grep -Ex 'CPU FIFO executions: [1-9][0-9]* full, [1-9][0-9]* unseen, [1-9][0-9]* delivered'
+        outcomes=$(cargo test --manifest-path proofs/loom/Cargo.toml --frozen --test queued_playback)
+        printf '%s\n' "$outcomes" | grep -Ex 'Playback head observations: [1-9][0-9]* refused, [1-9][0-9]* not yet visible, [1-9][0-9]* retired after acceptance'
 
   miri:
     desc: Interpret the Solo mock transport suites with strict provenance and Tree Borrows
