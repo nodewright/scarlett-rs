@@ -38,15 +38,12 @@ expect model-jre "$MODEL_JRE_VERSION-LTS" "$("$models/jre/bin/java" -XshowSettin
 # launcher tries to create ./tmp in the publisher's read-only checkout.
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-(
-    export RUSTUP_AUTO_INSTALL=0
-    expect miri 'miri 0.1.0 (739adecd44 2026-11-24)' "$(cargo +"$MIRI_RUST_TOOLCHAIN" miri --version)"
-    # Exercise the actual interpreter, flag pair and prebuilt libstd while
-    # the publisher's checkout is read-only. No automatic sysroot setup.
-    echo 'fn main() { assert_eq!(Vec::from([1_u8, 2]).len(), 2); }' > "$scratch/miri_probe.rs"
-    rustup run "$MIRI_RUST_TOOLCHAIN" miri --sysroot "$models/miri-$MIRI_RUST_TOOLCHAIN" \
-        -Zmiri-strict-provenance -Zmiri-tree-borrows "$scratch/miri_probe.rs"
-)
+expect miri 'miri 0.1.0 (739adecd44 2026-11-24)' "$(RUSTUP_AUTO_INSTALL=0 cargo +"$MIRI_RUST_TOOLCHAIN" miri --version)"
+# Exercise the actual interpreter, flag pair and prebuilt libstd while
+# the publisher's checkout is read-only. No automatic sysroot setup.
+echo 'fn main() { assert_eq!(Vec::from([1_u8, 2]).len(), 2); }' > "$scratch/miri_probe.rs"
+RUSTUP_AUTO_INSTALL=0 rustup run "$MIRI_RUST_TOOLCHAIN" miri --sysroot "$models/miri-$MIRI_RUST_TOOLCHAIN" \
+    -Zmiri-strict-provenance -Zmiri-tree-borrows "$scratch/miri_probe.rs"
 expect apalache "$APALACHE_VERSION" "$(TMPDIR="$scratch" PATH="$models/jre/bin:$PATH" "$models/quint/apalache-dist-$APALACHE_VERSION/apalache/bin/apalache-mc" version)"
 extractor="$models/aeneas"
 expect aeneas "aeneas $AENEAS_VERSION" "$("$extractor/aeneas" -version)"
