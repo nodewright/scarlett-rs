@@ -7,14 +7,15 @@ module telemetry_publication {
   pure val empty = { rx: zero(0), tx: zero(0), detached: false }
   var s: {
     rx: Sample, tx: Sample, page: Page, committed: Page,
-    phase: str, version: int, ack: int, readVersion: int, readRx: Sample, bad: bool,
+    phase: str, version: int, ack: int,
+    reader: str, readVersion: int, observed: Page, bad: bool,
     life: str, held: bool, resident: bool, finalPage: Page, replacement: Page
   }
   // Even versions are stable. Limit ordinary/reset publications to three;
   // reserve one further publication for the final snapshot. No version wrap.
   action init = s' = {
     rx: zero(0), tx: zero(0), page: empty, committed: empty,
-    phase: "idle", version: 0, ack: 0, readVersion: -1, readRx: zero(0), bad: false,
+    phase: "idle", version: 0, ack: 0, reader: "idle", readVersion: 0, observed: empty, bad: false,
     life: "online", held: true, resident: true, finalPage: empty, replacement: empty
   }
   action rx = all { s.life == "online", s.rx.count == 0, s' = s.with("rx", s.rx.with("count", 1)) }
@@ -57,7 +58,7 @@ module telemetry_publication {
   // A mapping holds an attachment-specific reference. Model one old mapping
   // and a second independent page, with at least one post-replug publication.
   action unmap = all {
-    s.held, s.readVersion == -1,
+    s.held, s.reader == "idle",
     s' = { ...s, held: false, resident: not(Set("offline", "replugged").contains(s.life)) }
   }
   action mapOld = all { not(s.held), s.life == "online", s' = s.with("held", true) }
@@ -67,17 +68,27 @@ module telemetry_publication {
     s' = s.with("replacement", s.replacement.with("tx", { epoch: 0, count: 1 }))
   }
   action beginRead = all {
-    s.held, s.readVersion == -1, s.version % 2 == 0,
-    s' = { ...s, readVersion: s.version, readRx: s.page.rx }
+    s.held, s.reader == "idle", s.version % 2 == 0,
+    s' = { ...s, readVersion: s.version, reader: "rx" }
+  }
+  action readRx = all {
+    s.reader == "rx", s' = { ...s, observed: s.observed.with("rx", s.page.rx), reader: "tx" }
+  }
+  action readTx = all {
+    s.reader == "tx", s' = { ...s, observed: s.observed.with("tx", s.page.tx), reader: "status" }
+  }
+  action readStatus = all {
+    s.reader == "status",
+    s' = { ...s, observed: s.observed.with("detached", s.page.detached), reader: "validate" }
   }
   action endRead = all {
-    s.readVersion >= 0,
-    val accepted = s.version % 2 == 0
-    val observed = { rx: s.readRx, tx: s.page.tx, detached: s.page.detached }
-    s' = { ...s, readVersion: -1, readRx: zero(0),
-           bad: s.bad or (accepted and observed != s.committed) }
+    s.reader == "validate",
+    val accepted = s.version == s.readVersion
+    s' = { ...s, reader: "idle", readVersion: 0, observed: empty,
+           bad: s.bad or (accepted and s.observed != s.committed) }
   }
-  action step = any { rx, tx, publish, reset, resetTx, writeRx, writeTx, commit, beginRead, endRead,
+  action step = any { rx, tx, publish, reset, resetTx, writeRx, writeTx, commit,
+                      beginRead, readRx, readTx, readStatus, endRead,
                       unplug, publishFinal, teardown, unmap, mapOld, replug, updateNew,
                       all { s.life == "replugged", not(s.held), s' = s } }
   val coherent = and {
