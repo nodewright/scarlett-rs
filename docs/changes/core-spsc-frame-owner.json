@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "570c46490c3ca93a907616f656ce4e1a192be6b7",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/spsc.rs", "crates/audio-core/src/spsc/cells.rs", "crates/audio-core/src/spsc/endpoint.rs"],
+  "package": "audio-core",
+  "suite": "spsc",
+  "test": "borrowed_roles_move_only_complete_packets_across_both_wraps",
+  "failure": "publish a whole packet into the empty ring",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-004-verification-and-release.md",
+  "criterion": "INV-03",
+  "rationale": "Exclusive initialization issues one producer and one consumer for the same initialized storage. Admit only complete transfers through the verified physical/logical range planners, with acquire observation before slot accesses and release publication or retirement after them.",
+  "proofs": ["spsc::proofs::cpu_transfers_match_sequential_fifo"],
+  "empirical": "The production host cell adapter and transfers also run under bounded Loom; custom kernels must supply independent cells and LKMM-correct operations. CPU retirement is not backend acceptance or DMA completion. ALSA and URB ownership, interrupt performance and disconnect/PM qualification remain separate."
+}
