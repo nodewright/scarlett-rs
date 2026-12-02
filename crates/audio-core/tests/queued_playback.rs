@@ -41,7 +41,7 @@ fn backend_acceptance_alone_retires_the_wrapped_playback_prefix() {
     assert_eq!(&refused[5..], &[[0xfe; 8]; 2]);
     assert!(!producer.try_write(&[[99; 8]]));
 
-    let mut held = Vec::new();
+    let mut accepted_buffers = Vec::new();
     let mut first = [[0; 8]; 5];
     let mut second = [[0; 8]; 6];
     stream
@@ -49,7 +49,7 @@ fn backend_acceptance_alone_retires_the_wrapped_playback_prefix() {
             assert_eq!(lengths, &[40], "retry uses unchanged clock credit");
             assert_eq!(data, &input[..5]);
             assert!(!producer.try_write(&[[99; 8]]));
-            held.push(data);
+            accepted_buffers.push(data);
             Ok::<(), ()>(())
         })
         .unwrap();
@@ -59,12 +59,12 @@ fn backend_acceptance_alone_retires_the_wrapped_playback_prefix() {
         .submit_queued(&mut second, |lengths, data| {
             assert_eq!(lengths, &[48]);
             assert!(!producer.try_write(&[[99; 8]]));
-            held.push(data);
+            accepted_buffers.push(data);
             Ok::<(), ()>(())
         })
         .unwrap();
     assert!(producer.try_write(&[[100; 8]; 6]));
-    assert_eq!(held.pop().unwrap(), &input[5..]);
-    assert_eq!(held.pop().unwrap(), &input[..5]);
+    assert_eq!(accepted_buffers.pop().unwrap(), &input[5..]);
+    assert_eq!(accepted_buffers.pop().unwrap(), &input[..5]);
     assert_eq!(head.load(Ordering::Relaxed), 7);
 }
