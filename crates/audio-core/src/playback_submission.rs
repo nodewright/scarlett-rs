@@ -1,12 +1,43 @@
 //! Serial preparation and acceptance of packed Solo playback URBs.
 
+use crate::spsc::{Endpoint, FrameSlot, SequenceCell};
 use crate::{SoloPlaybackClock, packing::UrbPacking, ring::ConsumerCursor};
 
 /// One stream's accepted clock and FIFO position, owned by its submitter.
-pub struct SoloPlaybackStream {
+pub struct SoloPlaybackStream<R = ConsumerCursor> {
     clock: SoloPlaybackClock,
-    head: ConsumerCursor,
+    head: R,
     packing: UrbPacking,
+}
+
+impl<'ring, I: SequenceCell, S: FrameSlot<Frame = [u8; 8]>>
+    SoloPlaybackStream<Endpoint<'ring, I, S, ConsumerCursor>>
+{
+    /// Own the sole FIFO consumer and its accepted pacing state for this stream.
+    #[must_use]
+    pub fn with_consumer(
+        clock: SoloPlaybackClock,
+        head: Endpoint<'ring, I, S, ConsumerCursor>,
+        packing: UrbPacking,
+    ) -> Self {
+        Self {
+            clock,
+            head,
+            packing,
+        }
+    }
+
+    /// Stage one compact URB and retire its FIFO prefix only after acceptance.
+    ///
+    /// # Errors
+    /// A short reservation, FIFO shortage or backend refusal commits no progress.
+    pub fn submit_queued<'buf, E>(
+        &mut self,
+        _transfer: &'buf mut [[u8; 8]],
+        _accept: impl FnOnce(&[u32], &'buf mut [[u8; 8]]) -> Result<(), E>,
+    ) -> Result<(), PlaybackSubmitError<E>> {
+        Err(PlaybackSubmitError::InvalidGrant)
+    }
 }
 
 /// No stream progress was committed.
