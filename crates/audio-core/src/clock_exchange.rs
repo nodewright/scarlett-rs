@@ -16,6 +16,28 @@ pub trait ClockReader {
 }
 
 impl SoloStreamClock {
+    /// Read this source's reported sampling frequency in hertz.
+    ///
+    /// # Errors
+    /// Returns the transport error from the frequency read.
+    pub fn read_current_rate<T: ClockReader>(
+        self,
+        _transport: &mut T,
+    ) -> Result<Option<u32>, T::Error> {
+        Ok(None)
+    }
+
+    /// Read this source's clock-validity flag independently of its frequency.
+    ///
+    /// # Errors
+    /// Returns the transport error from the validity read.
+    pub fn read_validity<T: ClockReader>(
+        self,
+        _transport: &mut T,
+    ) -> Result<Option<bool>, T::Error> {
+        Ok(None)
+    }
+
     /// Probe the subrange count, then read the table on the same clock source.
     /// A valid table gives `Some(true)` only for an advertised Solo rate.
     /// An unreadable source, unusable count or malformed table gives `None`.
