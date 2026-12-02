@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "3806ec9e548b24894f051db9ea3cfd4667c946c7",
+  "paths": ["crates/audio-core/src/capture.rs", "crates/audio-core/src/capture/packet.rs"],
+  "package": "audio-core",
+  "suite": "queued_capture",
+  "test": "publish_only_whole_completed_solo_packets_into_the_shared_fifo",
+  "failure": "publish the actual whole-frame prefix from its submitted slot",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "Validate a CPU-owned completed Solo packet against its own reservation. Publish only its actual whole frames through the sole FIFO producer; reject a malformed packet or shortage without changing other slots. A valid empty packet is a success even at capacity.",
+  "proofs": ["capture::proofs::shared_capture_publishes_exactly_the_admitted_packet", "capture::proofs::completion_range_is_confined_to_its_submitted_slot", "spsc::proofs::cpu_transfers_match_sequential_fifo"],
+  "empirical": "The caller matches the descriptor and attachment, supplies a CPU-owned stable transfer after completion, orders packets, gates delivery during stop or unplug, and accounts for rejected packets. The bounded proof treats atomics sequentially; the existing two-slot Loom check covers the same producer handoff. No device or DMA execution is claimed."
+}
