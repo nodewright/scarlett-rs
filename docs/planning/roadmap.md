@@ -42,7 +42,7 @@ The [production playback calculator](verification.md#synchronous-playback-calcul
 
 - **ABI freeze (M1):** apply ADR-013's endian, compatibility, validity, reset and lifetime rules. Review exact offsets, histogram edges and queue-depth limits before freezing the tables; check initialized wire formats and old-client behavior.
 - **Safe/unsafe boundary (M1/M2):** show how a safe, allocation-free generic SPSC and mmap reader satisfy ADR-002’s unsafe-code quarantine. The [ring primitive review](verification.md#ring-capacity-and-wrap--inv-03) records usable capacities, partial writes and wrap constraints. Audit the chosen primitive and account for its trust boundary. If this cannot be done under the accepted rule, bring evidence for an ADR review before introducing an exception.
-- **Kernel build (M1/M2):** pin a kernel commit/config, matching Rust/LLVM/bindings and guest tooling. Confirm USB/ALSA symbols are available to an out-of-tree module and which sanitizers run together. Provide the reproducible `just test-vm` entry from ADR-009 when wiring the local/CI gate; orchestration behind it can use Task.
+- **Kernel build (M1/M2):** [`just test-vm`](../../test/virtme/README.md) builds the pinned Rust-enabled kernel and boots KASAN, lockdep and kmemleak together on a virtual xHCI controller. Solo-only passthrough, candidate probe and stock reclaim remain separate guest checks.
 - **Profile semantics (M4):** SPEC-001 rejects live retuning with `EBUSY`, while SPEC-003 promises one-click changes across two systems. Define the stream-quiesce policy, concurrency handling, readback and recovery before exposing the switch. The persistent MSD operation is outside this transaction.
 
 ## Promotion and recovery

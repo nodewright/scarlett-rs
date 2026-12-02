@@ -6,6 +6,12 @@ env:
   GOTOOLCHAIN: local
 
 tasks:
+  test-vm:
+    desc: Build and boot the pinned instrumented kernel in a diskless, Solo-free KVM guest
+    cmds:
+      - mkdir -p target/guest
+      - flock target/guest/build.lock bash test/virtme/test-vm.sh
+
   verify:
     desc: Run the same engineering acceptance gate used by CI
     cmds:
@@ -65,6 +71,7 @@ tasks:
       - '"${QUALITY_BIN:-target/quality-tools/bin}/actionlint"'
       - task: lint-container
       - shellcheck ci/toolchain/*.sh ci/*.sh tools/quality/versions.sh
+      - shellcheck -x test/virtme/test-vm.sh
 
   lint-container:
     desc: Check the pinned toolchain recipe before publication and during verification
