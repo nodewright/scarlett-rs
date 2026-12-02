@@ -7,7 +7,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 | Criteria | Checked target or planned target | Current status |
 | --- | --- | --- |
 | USB-01/02, part of INV-02 | Device match, descriptor and packet validation, clock-frequency readback | See [identity](#device-identity-and-link-speed--usb-01), [configuration clock lookup](#clock-lookup-from-a-complete-configuration--usb-01), [clock read](#clock-frequency-readback--usb-01), walker, format, [capture grant](#capture-packet-admission--usb-02) and [playback copy](#playback-slot-preparation--usb-02). Live altsetting and rate discovery, obtaining the ring grant, and DMA ownership remain open. |
-| USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule; [production playback packet bounds](#playback-packet-admission--usb-03-inv-04) | The ideal model and per-packet admission are separate checks. Stock traces, a verified scheduler, cumulative behavior and real duplex remain open. |
+| USB-03, arithmetic slice of INV-04 | Lean ideal synchronous schedule; [production playback packet bounds](#playback-packet-admission--usb-03-inv-04) | [Stock traces and replay](#stock-trace-windows--usb-03) support a bus-synchronous candidate. Production scheduling and its cumulative proof, guest streams and physical qualification remain open. |
 | ABI-01–05, INV-05/06 | Wire layout/initialization in Kani; Aeneas/Lean reject-without-change; model page reset/read/write and test mappings. Replay old client against both transports. | [Assigned capability bits](#abi-02--assigned-capability-bits) checked. The containing wire schema, snapshot/lifetime policy and dispatch remain open. |
 | USB-04, INV-01/03 | Lifecycle/PM and ring under wraps and IRQ interleavings | See [host lifecycle](#host-lifecycle--usb-04-inv-01), [paired cursor alignment](#paired-ring-cursors--inv-03), [cached observations](#cached-peer-positions--inv-03), [sequential payload copies](#sequential-frame-copies--inv-03) and the [one-slot Loom model](#one-slot-publication-and-retirement--inv-03). Concurrent storage ownership, FFI and guest teardown remain open. |
 | USB-05; P1-01/02 | Creusot codec round trips; model and test that probes, profiles, rejected/cancelled setup never issue a persistent write | [Switch reads](#serialized-switch-reads--usb-05), [vendor startup through firmware readback](#vendor-interface-startup--usb-05) and [Easy Start policy](#easy-start-setup-policy--usb-05) are checked at the backend boundary. Guest transfers, interrupt registration and retirement, device writes, ioctl dispatch and physical readback remain open. |
@@ -35,7 +35,7 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 
 In isolated copies, rounding 44.1 kHz down before subtracting one admitted four frames, and changing the endpoint comparison to reject equality rejected valid exact fits. Both changes failed the boundary test, the Kani oracle and the Verus postcondition.
 
-A scheduler could repeatedly select a legal packet size and still drift. The checked bound does not establish the active rate, measured feedback, cumulative accuracy, data availability, or a functioning stream. [ADR-010](../adrs/ADR-010-solo-clock-selection.md) still requires stock playback-only and duplex traces before choosing the pacing algorithm.
+A scheduler could repeatedly select a legal packet size and still drift. The checked bound does not establish the active rate, measured feedback, cumulative accuracy, data availability, or a functioning stream. See the [separate stock measurements](#stock-trace-windows--usb-03) for the ADR-010 comparison.
 
 ### Playback slot preparation — USB-02
 
@@ -158,6 +158,14 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 ### Stock playback and duplex interface selection — USB-01/03
 
 The [six stock ALSA runs](hardware-baseline.md#stock-playback-and-duplex-altsettings--2026-12-02) reached 44.1, 48 and 96 kHz on the physical Solo. At the sampled point in each standalone playback run, only interface 1 was at alt 1; in duplex, both streaming interfaces were at alt 1. These are stock-driver observations, not Rust guest results. The USB packet timing and cumulative frame-count comparison required by ADR-010 is a separate check.
+
+### Stock trace windows — USB-03
+
+The [binary usbmon measurements](hardware-baseline.md#stock-isochronous-packet-trace--2026-12-02) give 8,000 consecutive service intervals for each active direction in six runs. For every prefix of `n` intervals the observed total equals `floor((s+n) × rate / 8000) − floor(s × rate / 8000)` for a single fixed `s` per window. At 44.1 kHz, searching offsets 0–79 gave `s=61` for playback alone and `s=4` (OUT), `s=55` (IN) for duplex. These offsets describe the separately sampled windows; they do not establish device startup phase or a phase relationship between directions. At 48 and 96 kHz the initial phase does not affect packet size.
+
+`cargo test --frozen -p audio-core --test stock_packet_trace` [replays the recorded lengths](../../crates/audio-core/tests/stock_packet_trace.rs). It checks each vector against the descriptor count, endpoint and interval; checks the host timestamp order and consecutive completion start frames; passes each OUT proposal through `solo_playback_packet_bytes`; and compares all 72,000 sampled prefixes with the fitted cumulative totals. In isolated copies, reordering five- and six-frame packets preserved the sizes and final count but failed the prefix check. Truncating a descriptor vector to the text monitor's five-entry limit failed the count check. The production function decides whether one packet fits. It does not generate this sequence.
+
+`lean -DwarningAsError=true proofs/lean4/ClockBounds.lean` checks `window_bounds` on [the ideal mathematical model](../../proofs/lean4/ClockBounds.lean). For all natural starts, counts and rates, the sum of modeled packets in a contiguous window lies between the floor and ceiling of `count × rate / 8000`, including empty windows. Restarting the model's phase at the first trace packet failed the executable 44.1 kHz example at `156a752`. The checked axiom audit allows only `propext`, `Classical.choice` and `Quot.sound` for this theorem. The model assumes ideal consecutive microframes; it supplies neither physical timing evidence nor a proof about a future driver's accumulator.
 
 ### Interface association boundaries — USB-01
 

@@ -47,11 +47,20 @@ theorem packets_telescope (n rate : Nat) : sent n rate = framesThrough n rate :=
     omega
 
 /-- Frames sent in a trace window of `count` consecutive ideal microframes. -/
-def windowFrames (_start count rate : Nat) : Nat := sent count rate
+def windowFrames (start count rate : Nat) : Nat :=
+  sent (start + count) rate - sent start rate
 
 -- A capture beginning at microframe 1 must not restart the fractional phase.
 #guard windowFrames 0 1 44100 == 5
 #guard windowFrames 1 1 44100 == 6
+
+/-- Without knowing the initial phase, the window sum is bounded by the floor
+    and ceiling of its nominal total. The bounds coincide for integral totals. -/
+theorem window_bounds (start count rate : Nat) :
+    count * rate / 8000 ≤ windowFrames start count rate ∧
+    windowFrames start count rate ≤ (count * rate + 7999) / 8000 := by
+  simp only [windowFrames, packets_telescope, framesThrough, Nat.add_mul]
+  omega
 
 -- Pin the transitive axiom audit as part of the normal proof command.
 /-- info: 'Scarlett.IdealClock.cumulative_error' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -63,5 +72,8 @@ def windowFrames (_start count rate : Nat) : Nat := sent count rate
 /-- info: 'Scarlett.IdealClock.packets_telescope' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms packets_telescope
+/-- info: 'Scarlett.IdealClock.window_bounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms window_bounds
 
 end Scarlett.IdealClock

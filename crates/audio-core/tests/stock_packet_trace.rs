@@ -1,0 +1,101 @@
+use audio_core::solo_playback_packet_bytes;
+use std::{fs, path::Path};
+
+const SAMPLE: u64 = 8_000;
+
+#[derive(Default)]
+struct Window {
+    packets: u64,
+    frames: u64,
+    next_start: Option<u32>,
+    last_completion: Option<u64>,
+}
+
+fn lengths(field: &str, count: usize) -> Vec<u32> {
+    let bytes: Vec<_> = field.split(',').map(|s| s.parse().unwrap()).collect();
+    assert_eq!(bytes.len(), count, "truncated descriptor vector");
+    bytes
+}
+
+fn replay(rate: u32, mode: &str, playback_phase: u64, capture_phase: u64) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/solo-0645-stock-iso")
+        .join(format!("{rate}-{mode}.tsv"));
+    let trace = fs::read_to_string(path).unwrap();
+    let mut playback = Window::default();
+    let mut capture = Window::default();
+    let mut rows = trace.lines();
+    assert_eq!(
+        rows.next(),
+        Some(
+            "ep\tsubmit_us\tcomplete_us\tstart_frame\tinterval\tndesc\trequest_bytes\tactual_bytes"
+        )
+    );
+    for row in rows {
+        let fields: Vec<_> = row.split('\t').collect();
+        let [ep, submit, complete, start, "1", ndesc, requested, actual] = fields[..] else {
+            panic!("expected paired URBs with a one-microframe interval");
+        };
+        let (window, phase) = match ep {
+            "01" => (&mut playback, playback_phase),
+            "81" if mode == "duplex" => (&mut capture, capture_phase),
+            _ => panic!("unexpected endpoint in {mode}"),
+        };
+        let submit: u64 = submit.parse().unwrap();
+        let complete: u64 = complete.parse().unwrap();
+        assert!(submit <= complete);
+        assert!(window.last_completion.is_none_or(|t| t <= complete));
+        window.last_completion = Some(complete);
+        let start: u32 = start.parse().unwrap();
+        let count: u32 = ndesc.parse().unwrap();
+        assert!((1..=128).contains(&count));
+        assert!(window.next_start.is_none_or(|s| s == start % 16384));
+        window.next_start = Some((start + count) % 16384);
+        assert!(window.packets < SAMPLE, "unexpected trailing URB");
+        let requested = lengths(requested, count as usize);
+        let actual = lengths(actual, count as usize);
+        for (request, received) in requested.into_iter().zip(actual) {
+            assert!(received.is_multiple_of(8) && received <= request && request <= 200);
+            let frames = received / 8;
+            if ep == "01" {
+                assert_eq!(request, received);
+                assert_eq!(
+                    solo_playback_packet_bytes(rate, frames, 200),
+                    Some(received),
+                    "production admission rejected stock playback"
+                );
+            }
+            if window.packets < SAMPLE {
+                window.packets += 1;
+                window.frames += u64::from(frames);
+                let through = |n| n * u64::from(rate) / SAMPLE;
+                assert_eq!(
+                    window.frames,
+                    through(phase + window.packets) - through(phase),
+                    "{rate} Hz, {mode}, endpoint {ep}, prefix {}",
+                    window.packets
+                );
+            }
+        }
+    }
+    assert_eq!((playback.packets, playback.frames), (SAMPLE, rate.into()));
+    if mode == "duplex" {
+        assert_eq!((capture.packets, capture.frames), (SAMPLE, rate.into()));
+    }
+}
+
+#[test]
+fn stock_windows_match_the_observed_phase_and_playback_admission() {
+    // At 44.1 kHz these are the fitted offsets modulo 80 for the saved
+    // windows. An integral rate has no observable fractional phase.
+    for (rate, mode, playback, capture) in [
+        (44_100, "playback", 61, 0),
+        (44_100, "duplex", 4, 55),
+        (48_000, "playback", 0, 0),
+        (48_000, "duplex", 0, 0),
+        (96_000, "playback", 0, 0),
+        (96_000, "duplex", 0, 0),
+    ] {
+        replay(rate, mode, playback, capture);
+    }
+}
