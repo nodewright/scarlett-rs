@@ -33,6 +33,33 @@ pub trait Transport<const N: usize = 24> {
     fn receive(&mut self, setup: [u8; 8]) -> Result<&[u8], Self::Error>;
 }
 
+/// Startup operations on the same Solo attachment as the framed transport.
+pub trait InitializationTransport: Transport<16> {
+    /// Perform the unframed EP0 IN and return the actual byte count.
+    ///
+    /// # Errors
+    /// Return the transport error on submission or completion failure.
+    fn read_initial(&mut self, setup: [u8; 8]) -> Result<usize, Self::Error>;
+
+    /// Establish ACK-only interrupt handling on the resolved vendor interface.
+    /// Start with stale events excluded. Do not deliver control-change hints.
+    ///
+    /// # Errors
+    /// Return an error if the receiver is not ready for a new command.
+    fn start_ack_only(&mut self, vendor_interface: u8) -> Result<(), Self::Error>;
+}
+
+/// Initialize a freshly probed vendor interface and read its firmware version.
+///
+/// # Errors
+/// Returns the first backend error without retry.
+pub fn initialize_vendor_interface<T: InitializationTransport>(
+    _vendor_interface: u8,
+    _transport: &mut T,
+) -> Result<Option<u32>, T::Error> {
+    Ok(None)
+}
+
 pub(crate) fn exchange<const N: usize, T: Transport<N>>(
     transport: &mut T,
     setup: CommandSetup,
