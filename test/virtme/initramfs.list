@@ -1,5 +1,16 @@
 dir /dev 0755 0 0
 nod /dev/console 0600 0 0 c 5 1
+nod /dev/null 0666 0 0 c 1 3
 dir /proc 0555 0 0
 dir /sys 0555 0 0
 file /init init 0755 0 0
+file /busybox ${GUEST_BUSYBOX} 0755 0 0
+dir /lib 0755 0 0
+dir /lib/modules 0755 0 0
+dir /modules 0755 0 0
+file /modules/snd-hwdep.ko ${GUEST_BUILD}/sound/core/snd-hwdep.ko 0444 0 0
+file /modules/snd-timer.ko ${GUEST_BUILD}/sound/core/snd-timer.ko 0444 0 0
+file /modules/snd-pcm.ko ${GUEST_BUILD}/sound/core/snd-pcm.ko 0444 0 0
+file /modules/snd-rawmidi.ko ${GUEST_BUILD}/sound/core/snd-rawmidi.ko 0444 0 0
+file /modules/snd-usbmidi-lib.ko ${GUEST_BUILD}/sound/usb/snd-usbmidi-lib.ko 0444 0 0
+file /modules/snd-usb-audio.ko ${GUEST_BUILD}/sound/usb/snd-usb-audio.ko 0444 0 0
