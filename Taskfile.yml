@@ -19,6 +19,7 @@ tasks:
       - cargo test --workspace --all-features --frozen
       - task: coverage
       - task: lifecycle
+      - task: telemetry-publication
       - task: capabilities
       - task: codec
       - task: ring
@@ -107,6 +108,20 @@ tasks:
           SOURCE: crates/audio-core/src/lifecycle.rs
           MODULE: Lifecycle
           CHECKS: LifecycleChecks
+
+  telemetry-publication:
+    desc: Model-check coherent snapshots, reset acknowledgement and mapped disconnect
+    cmds:
+      - |
+        set -eu
+        bin=$(realpath "${QUALITY_BIN:-target/quality-tools/bin}")
+        export QUINT_HOME="$bin/models/quint" JAVA_HOME="$bin/models/jre"
+        export PATH="$JAVA_HOME/bin:$bin:$PATH"
+        spec="$PWD/specs/quint/telemetry_publication.qnt"
+        mkdir -p target/quality/telemetry-publication
+        cd target/quality/telemetry-publication
+        quint verify "$spec" --backend=tlc --apalache-version="$APALACHE_VERSION" --invariant=coherent --temporal=progress --verbosity=3
+        quint verify "$spec" --backend=apalache --apalache-version="$APALACHE_VERSION" --invariant=coherent --max-steps=12
 
   capabilities:
     desc: Check capability queries and published masks on the extracted audio-proto crate
