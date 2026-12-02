@@ -128,6 +128,7 @@ func TestMiriMockExchanges(t *testing.T) {
 		"current_rate_comes_from_one_frequency_read",
 		"validity_comes_from_one_validity_read",
 		"firmware_requires_two_distinct_matched_init_replies",
+		"firmware_requires_unframed_read_and_ack_only_startup",
 		"observes_only_the_matching_reply_after_out_and_ack",
 		"observe_direct_monitor_only_after_upload_activation_and_readback",
 		"preserves_neighbors_and_reports_only_the_final_read",
