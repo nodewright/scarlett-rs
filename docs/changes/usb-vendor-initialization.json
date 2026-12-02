@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "7c3ebd3112b2dfad0eda4a12c4d0d4335b553cd4",
+  "paths": ["crates/audio-core/src/vendor_exchange.rs"],
+  "package": "audio-core",
+  "suite": "vendor_initialization",
+  "test": "firmware_requires_unframed_read_and_ack_only_startup",
+  "failure": "firmware follows the unframed read and ACK-only startup",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Request the opaque initial IN on the resolved vendor interface, accept success at any actual length up to the requested 24 bytes, then establish ACK-only handling before either framed command. Return only the first error or the framed firmware result.",
+  "proofs": ["vendor_exchange::proofs::vendor_startup_precedes_both_firmware_commands", "vendor_exchange::proofs::firmware_requires_both_ordered_framed_exchanges"],
+  "empirical": "The caller supplies a freshly probed attachment with notifications disabled. USB submission and lengths, excluding stale ACKs, setting up polling, lifetime through probe unwind and physical readback need guest and hardware evidence."
+}

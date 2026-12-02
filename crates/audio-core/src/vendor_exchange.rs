@@ -1,6 +1,6 @@
-//! Serialized host exchanges for the Solo's framed vendor commands.
+//! Startup and serialized host exchanges on the Solo's vendor interface.
 
-use crate::solo_control::vendor_ep0::{CommandSetup, ReadCommand};
+use crate::solo_control::vendor_ep0::{CommandSetup, ReadCommand, initial_read_setup};
 use crate::solo_control::{
     INIT_1_REQUEST, INIT_2_REQUEST, decode_init_2_firmware_version, valid_init_1_reply,
 };
@@ -50,14 +50,24 @@ pub trait InitializationTransport: Transport<16> {
 }
 
 /// Initialize a freshly probed vendor interface and read its firmware version.
+/// The first IN requests 24 opaque bytes. A successful short read, including
+/// zero bytes, permits ACK-only startup; a reported length above 24 gives
+/// `Ok(None)`. Only the subsequent framed exchange can report firmware.
+/// The caller starts with notifications disabled and owns probe unwind,
+/// including cleanup of partially started polling. Success leaves the
+/// receiver in ACK-only mode until the caller has created the controls.
 ///
 /// # Errors
 /// Returns the first backend error without retry.
 pub fn initialize_vendor_interface<T: InitializationTransport>(
-    _vendor_interface: u8,
-    _transport: &mut T,
+    vendor_interface: u8,
+    transport: &mut T,
 ) -> Result<Option<u32>, T::Error> {
-    Ok(None)
+    if transport.read_initial(initial_read_setup(vendor_interface))? > 24 {
+        return Ok(None);
+    }
+    transport.start_ack_only(vendor_interface)?;
+    read_firmware_version(vendor_interface, transport)
 }
 
 pub(crate) fn exchange<const N: usize, T: Transport<N>>(
@@ -127,14 +137,59 @@ mod proofs {
 
     struct Recorder<'a> {
         interface: u8,
+        startup_calls: u8,
+        initial: Result<usize, u8>,
+        ready: Result<(), u8>,
         calls: usize,
         commands: [Completion<'a>; 2],
+    }
+
+    impl Recorder<'_> {
+        fn symbolic() -> Self {
+            Self {
+                interface: kani::any(),
+                startup_calls: 0,
+                initial: kani::any(),
+                ready: kani::any(),
+                calls: 0,
+                commands: [Completion::symbolic(), Completion::symbolic()],
+            }
+        }
+    }
+
+    impl InitializationTransport for Recorder<'_> {
+        fn read_initial(&mut self, setup: [u8; 8]) -> Result<usize, u8> {
+            kani::assert(
+                self.startup_calls == 0
+                    && self.calls == 0
+                    && setup == [0xa1, 0, 0, 0, self.interface, 0, 24, 0],
+                "first request is the unframed IN on this interface",
+            );
+            self.startup_calls += 1;
+            self.initial
+        }
+
+        fn start_ack_only(&mut self, interface: u8) -> Result<(), u8> {
+            kani::assert(
+                self.startup_calls == 1
+                    && self.calls == 0
+                    && interface == self.interface
+                    && matches!(self.initial, Ok(0..=24)),
+                "start ACK-only handling once after a successful unframed IN",
+            );
+            self.startup_calls += 1;
+            self.ready
+        }
     }
 
     impl Transport<16> for Recorder<'_> {
         type Error = u8;
 
         fn send(&mut self, setup: [u8; 8], frame: &[u8; 16]) -> Result<usize, u8> {
+            kani::assert(
+                self.startup_calls == 2 && self.ready.is_ok(),
+                "receiver ready before OUT",
+            );
             kani::assert(matches!(self.calls, 0 | 3), "send in order, at most twice");
             let cmd = if self.calls == 0 { 0 } else { 2 };
             kani::assert(
@@ -176,18 +231,9 @@ mod proofs {
         }
     }
 
-    #[kani::proof]
-    #[kani::unwind(17)] // fixed 16-byte request and header comparisons
-    fn firmware_requires_both_ordered_framed_exchanges() {
-        let commands = [Completion::symbolic(), Completion::symbolic()];
-        let mut io = Recorder {
-            interface: kani::any(),
-            calls: 0,
-            commands,
-        };
-        let actual = read_firmware_version(io.interface, &mut io);
+    fn expected_firmware(commands: [Completion<'_>; 2]) -> (usize, Result<Option<u32>, u8>) {
         let (first_calls, first) = expected_step(commands[0]);
-        let (calls, expected) = match first {
+        match first {
             Err(error) => (first_calls, Err(error)),
             Ok(Some(reply)) if valid_init_1_reply(reply) => {
                 let (calls, second) = expected_step(commands[1]);
@@ -197,7 +243,18 @@ mod proofs {
                 )
             }
             _ => (first_calls, Ok(None)),
-        };
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(17)] // fixed 16-byte request and header comparisons
+    fn firmware_requires_both_ordered_framed_exchanges() {
+        let mut io = Recorder::symbolic();
+        // This entry point starts after the receiver is ready.
+        io.startup_calls = 2;
+        io.ready = Ok(());
+        let actual = read_firmware_version(io.interface, &mut io);
+        let (calls, expected) = expected_firmware(io.commands);
         kani::assert(
             io.calls == calls && actual == expected,
             "stop at the first invalid stage and return only the second decoded firmware",
@@ -206,5 +263,30 @@ mod proofs {
         kani::cover!(io.calls == 5 && actual.is_err());
         kani::cover!(actual == Ok(Some(0)));
         kani::cover!(actual == Ok(Some(u32::MAX)));
+    }
+
+    #[kani::proof]
+    #[kani::unwind(17)]
+    fn vendor_startup_precedes_both_firmware_commands() {
+        let mut io = Recorder::symbolic();
+        let actual = initialize_vendor_interface(io.interface, &mut io);
+        let expected = match (io.initial, io.ready) {
+            (Err(error), _) => (1, 0, Err(error)),
+            (Ok(length), _) if length > 24 => (1, 0, Ok(None)),
+            (Ok(_), Err(error)) => (2, 0, Err(error)),
+            (Ok(_), Ok(())) => {
+                let (calls, result) = expected_firmware(io.commands);
+                (2, calls, result)
+            }
+        };
+        kani::assert(
+            (io.startup_calls, io.calls, actual) == expected,
+            "only successful startup admits framed commands and their firmware result",
+        );
+        kani::cover!(io.initial == Ok(usize::MAX) && io.calls == 0);
+        kani::cover!(io.initial == Ok(24) && io.ready.is_err() && actual.is_err());
+        kani::cover!(io.initial == Ok(0) && actual == Ok(Some(0)));
+        kani::cover!(io.initial == Ok(23) && actual == Ok(Some(u32::MAX)));
+        kani::cover!(io.calls == 6 && actual.is_err());
     }
 }

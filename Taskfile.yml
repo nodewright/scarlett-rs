@@ -236,7 +236,8 @@ tasks:
         RUSTUP_AUTO_INSTALL=0 MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-tree-borrows" \
           cargo +"$MIRI_RUST_TOOLCHAIN" miri test --frozen --all-features -p audio-core \
           --test clock_range_exchange --test clock_current_reads --test framed_initialization --test switch_read \
-          --test direct_monitor_exchange --test packed_switch_exchange -- --format pretty | tee "$report"
+          --test direct_monitor_exchange --test packed_switch_exchange --test vendor_initialization \
+          -- --format pretty | tee "$report"
         mv "$report" target/quality/miri-run.txt
       - go -C tools/quality test -count=1 -run '^TestMiriMockExchanges$' -v
 
