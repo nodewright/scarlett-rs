@@ -122,9 +122,11 @@ func TestMiriMockExchanges(t *testing.T) {
 	dir := root(t)
 	results := strings.Split(string(read(t, filepath.Join(dir, "target/quality/miri-run.txt"))), "\n")
 	// Cargo's successful exit checks failures, but also permits zero tests.
-	// Require a known-answer case from each of the five transport suites.
+	// Require a known-answer case from each transport suite.
 	for _, name := range []string{
 		"read_the_matching_complete_table_on_the_resolved_clock",
+		"current_rate_comes_from_one_frequency_read",
+		"validity_comes_from_one_validity_read",
 		"firmware_requires_two_distinct_matched_init_replies",
 		"observes_only_the_matching_reply_after_out_and_ack",
 		"observe_direct_monitor_only_after_upload_activation_and_readback",

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "19030610f783ca43cdb331b30d76fcc03427763b",
+  "paths": ["crates/audio-core/src/clock_exchange.rs"],
+  "package": "audio-core",
+  "suite": "clock_current_reads",
+  "test": "validity_comes_from_one_validity_read",
+  "failure": "report the flag from the matching CUR read",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Read the resolved nonzero source only when its validity control is readable. Preserve the distinction between an invalid clock, an unknown flag and a failed transfer.",
+  "proofs": ["clock_exchange::proofs::validity_requires_one_matching_validity_read"],
+  "empirical": "The backend must return the actual outcome of the matching transfer on the same attachment. This read is independent of frequency and is not a measurement of clock stability."
+}
