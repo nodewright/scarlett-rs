@@ -134,6 +134,10 @@ The [production walker](../../crates/audio-core/src/configuration.rs) requires o
 - `each_step_advances_and_respects_scope`: 0/635 failed, 5/5 covers. From arbitrary state and bytes (length 0–65,535, unwind 6), a successful step records a format declaration only once, with the required fields, in its own interface. In an isolated copy, replacing `24` with `_` in the accepted Type I `record_format` pattern failed **unique Type I descriptor for 24 bits in four bytes**.
 - `duplex_requires_both_interface_scopes`: 0/619 failed, 3/3 covers. On an eight-descriptor duplex tree (unwind 9), for arbitrary interface numbers/alternates, all four format subtypes, total length and every truncation, the public API accepts exactly the expected topology and declarations. Other descriptor orderings and the real 271-byte configuration are exercised by integration tests. Clock entities, negotiated sample rates and physical channel mapping remain open.
 
+### Stock playback and duplex interface selection — USB-01/03
+
+The [six stock ALSA runs](hardware-baseline.md#stock-playback-and-duplex-altsettings--2026-12-02) reached 44.1, 48 and 96 kHz on the physical Solo. At the sampled point in each standalone playback run, only interface 1 was at alt 1; in duplex, both streaming interfaces were at alt 1. These are stock-driver observations, not Rust guest results. The USB packet timing and cumulative frame-count comparison required by ADR-010 is a separate check.
+
 ### Interface association boundaries — USB-01
 
 An eight-byte Interface Association Descriptor ends the previous altsetting's scope in the [shared stream walker](../../crates/audio-core/src/configuration.rs). It preserves declarations already seen. An endpoint, `AS_GENERAL` or `FORMAT_TYPE` between the association and the next interface cannot complete the previous stream. A wrongly sized association returns `Malformed`, even after both streams are complete. The [clock lookup](../../crates/audio-core/src/configuration/clock.rs) uses the same reset and separately checks the association's interface range.
