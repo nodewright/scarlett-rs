@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "2e986446824e053caee504f00da0344ded80d611",
+  "paths": ["crates/audio-core/src/playback_submission.rs", "crates/audio-core/src/spsc/endpoint.rs"],
+  "package": "audio-core",
+  "suite": "queued_playback",
+  "test": "backend_acceptance_alone_retires_the_wrapped_playback_prefix",
+  "failure": "return the refusal from the staged shared FIFO",
+  "adr": "docs/adrs/ADR-006-usb-packing-and-pacing.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "The submitter owns the same FIFO reader across attempts. A prepared but unaccepted URB must leave its frames live to producers and must not consume fractional credit. Successful acceptance releases exactly the staged prefix and advances pacing.",
+  "proofs": ["playback_submission::proofs::queued_submission_protects_the_prefix_until_acceptance", "playback_submission::proofs::accepted_submission_alone_commits_the_entire_clock_and_cursor", "spsc::proofs::cpu_transfers_match_sequential_fifo"],
+  "empirical": "The acceptance callback must report the USB disposition truthfully and return normally. The two-thread Loom check uses instrumented counter cells and a relaxed marker. DMA buffer identity, completion or acknowledged cancellation, stop/xrun/unplug, scheduling and physical USB timing remain guest/hardware obligations."
+}

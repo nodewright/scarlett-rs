@@ -62,3 +62,4 @@ clock_exchange::proofs::current_rate_requires_one_matching_frequency_read
 clock_exchange::proofs::validity_requires_one_matching_validity_read
 vendor_exchange::proofs::vendor_startup_precedes_both_firmware_commands
 spsc::proofs::cpu_transfers_match_sequential_fifo
+playback_submission::proofs::queued_submission_protects_the_prefix_until_acceptance
