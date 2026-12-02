@@ -1,10 +1,9 @@
 //! Serialized Direct Monitor change and readback on the Solo Gen 3.
 
-use crate::solo_control::vendor_ep0::{config_byte_write_setup, switch_activation_setup};
-use crate::solo_control::{
-    ConfigItem, ConfigRead, encode_direct_monitor_write, valid_switch_activation_reply,
-};
-use crate::vendor_exchange::{Transport, exchange};
+use crate::solo_control::{ConfigItem, ConfigRead, encode_direct_monitor_write};
+pub use crate::switch_change::Outcome;
+use crate::switch_change::upload_activate_readback;
+use crate::vendor_exchange::Transport;
 use audio_proto::{Capability, DeviceCaps};
 
 /// Desired state and the sequences allocated by the transport for this change.
@@ -19,17 +18,6 @@ pub struct DirectMonitorChange {
     pub activation_sequence: u16,
     /// Sequence for the independent `GET_DATA` readback.
     pub readback_sequence: u16,
-}
-
-/// What the change established about the switch.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Outcome {
-    /// The established mask lacks Direct Monitor. No transfer was issued.
-    Unsupported,
-    /// An incomplete or invalid exchange supplied no switch observation.
-    Unknown,
-    /// State observed by readback, which may differ from the requested state.
-    Observed(bool),
 }
 
 impl DirectMonitorChange {
@@ -52,41 +40,26 @@ impl DirectMonitorChange {
         if !caps.supports(Capability::DirectMonitor) {
             return Ok(Outcome::Unsupported);
         }
-        let item = ConfigItem::DirectMonitor;
         let upload = encode_direct_monitor_write(self.upload_sequence, self.enabled);
-        let Some(reply) = exchange(transport, config_byte_write_setup(vendor_interface), upload)?
-        else {
-            return Ok(Outcome::Unknown);
-        };
-        let Some(activation) =
-            item.encode_switch_activation(self.upload_sequence, 0, reply, self.activation_sequence)
-        else {
-            return Ok(Outcome::Unknown);
-        };
-        let reply = exchange(
-            transport,
-            switch_activation_setup(vendor_interface),
-            activation,
-        )?;
-        if !reply
-            .is_some_and(|bytes| valid_switch_activation_reply(self.activation_sequence, 0, bytes))
-        {
-            return Ok(Outcome::Unknown);
-        }
-        let read = ConfigRead {
-            item,
+        let readback = ConfigRead {
+            item: ConfigItem::DirectMonitor,
             sequence: self.readback_sequence,
         };
-        Ok(read
-            .read_switch(vendor_interface, transport)?
-            .map_or(Outcome::Unknown, Outcome::Observed))
+        upload_activate_readback(
+            transport,
+            vendor_interface,
+            upload,
+            self.upload_sequence,
+            self.activation_sequence,
+            readback,
+        )
     }
 }
 
 #[cfg(kani)]
 mod proofs {
     use super::*;
-    use crate::solo_control::valid_set_data_reply;
+    use crate::solo_control::{valid_set_data_reply, valid_switch_activation_reply};
     use audio_proto::CAP_DIRECT_MONITOR;
 
     #[derive(Clone, Copy)]
