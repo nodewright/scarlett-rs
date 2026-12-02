@@ -70,10 +70,29 @@ At 08:58:58–08:59:23 CET the high-speed `1235:8211`, revision `0645`, was at p
 
 The [offline replay](verification.md#stock-trace-windows--usb-03) checks the prefix counts and production packet admission. The [production clock](verification.md#synchronous-playback-calculator--usb-03-inv-04) reproduces the OUT lengths at each window's fitted phase. The other three supported rates have arithmetic evidence; guest playback-only and duplex qualification remain open.
 
+### Stock analog round-trip latency — 2026-12-02
+
+The right rear line output was patched to input 2 in **Line** mode with Direct Monitor **off**. With both the large MONITOR knob and input 2 gain at midpoint, a direct ALSA check returned a 997 Hz component of 0.02132 full-scale peak at both rates for a right-only −30 dBFS tone. The [earlier low-return run](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/69#issuecomment-7345359333) could not establish latency.
+
+| Start (CET) | Rate / graph quantum | Peak offset in frames (occurrences) | Clean round trip | JACK xrun callbacks / frame discontinuities | Host 1-min load, start → end |
+| --- | --- | --- | --- | --- | --- |
+| 14:42:23 | 48 kHz / 32 | 248 (64) | 5.167 ms | 0 / 0 | 2.33 → 2.23 |
+| 14:42:39 | 96 kHz / 32 | 194 (64) | 2.021 ms | 0 / 0 | 2.04 → 1.87 |
+| 14:43:09 | 48 kHz / 32 | 265 (64) | 5.521 ms | 0 / 0 | 1.78 → 2.04 |
+| 14:43:21 | 96 kHz / 32 | 202 (64) | 2.104 ms | 0 / 0 | 2.04 → 2.10 |
+| 14:43:33 | 48 kHz / 32 | 160 (1), 176 (9), 180 (2), 192 (2), 208 (4), 212 (8), 224 (17), 240 (1), 256 (20) | Interrupted | 39 / 25 | 2.02 → 2.09 |
+| 14:43:45 | 96 kHz / 32 | 174 (5), 206 (35), 213 (1), 238 (23) | Interrupted | 176 / 280 | 2.01 → 2.08 |
+
+**Graph and method.** Each row started a fresh Solo-only PipeWire 1.6.11 graph on the stock driver (`lowlatency=Y`), on the same host kernel and port as the packet trace. Its private socket and fixed rate avoided changing the desktop graph. ALSA capture drove playback on the same clock, with resampling disabled. Both active PCMs reported stereo `S32_LE`, `MMAP_INTERLEAVED`, period 16 and buffer 16,384 frames, at the row's rate. The JACK client checked its rate and 32-frame callback size throughout; no mismatches occurred. The host exposed 32 logical CPUs; no deliberate stress workload was added.
+
+Each 8.75-second acquisition started with six quiet 125 ms windows. In each of the next 64 windows the client emitted one sample at ±0.02 FS on playback FR, alternating sign, and measured the position and signed amplitude of the largest absolute input-2 sample. All 384 returned peaks matched the emitted polarity; across all runs they were 0.01017–0.01246 FS in magnitude versus at most 0.000656 FS in the quiet windows (rounded). A synthetic 17-frame delay checked the detector separately. The [per-window metadata](solo-0645-stock-loopback.csv) lists every peak; the sign correction uses the alternating window sign, including in the quiet controls. The [probe source, graph configuration and acquisition commands](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/69#issuecomment-7347388375) permit a repeat. No audio was saved.
+
+Dividing peak offset by the **effective** rate gives client-to-client physical round-trip time in a continuous run, including graph, stock driver and analog conversion. An interrupted frame stream cannot support that conversion reliably. Two starts per profile were clean; the third at each rate was not. Even the clean 48 kHz results straddled 5.5 ms across starts. These are stock comparison data, not a loaded 60-minute test, application latency or candidate qualification. After the runs both PCMs were closed, streaming interfaces were at alt 0, `snd_usb_audio` was bound and the mixer and desktop graph settings matched preflight.
+
 ### Next bench session
 
 1. Use the [stock packet trace](#stock-isochronous-packet-trace--2026-12-02) as the reference when qualifying candidate playback alone and in duplex in the guest.
-2. Measure stock physical round-trip latency and xruns on the same port and graph that the candidate will use. Patch a line output to **input 2 in line mode**, keep direct monitoring off to avoid a feedback path, and use conservative levels. Record effective settings, load, levels and the full measurement distribution. Restore prior routing and controls afterward.
+2. After guest qualification, compare the candidate with the [stock analog baseline](#stock-analog-round-trip-latency--2026-12-02) using the same port, graph, levels and physical path. Record every start, including interrupted runs, and restore prior routing and controls afterward.
 3. Inventory vendor operations using public references and observed behavior. Separate “readable”, “writable”, “persistent”, and “unknown”; leave undocumented capabilities unadvertised until verified. Skip persistent writes during discovery.
 4. Reserve the guest exclusively for the Solo when testing the new driver. Exercise disconnect, teardown and rebind there before any host trial. No physical stream, passthrough, unbind, persistent write or benchmark was part of the planning inspection.
 
