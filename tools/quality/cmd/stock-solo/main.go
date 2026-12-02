@@ -39,6 +39,12 @@ func requireSame(path string, want os.FileInfo) error {
 	return nil
 }
 
+// Keep the opened directory as the lookup root. A hotplug can reuse the port
+// name or card number while reads from the two Linux filesystems are in flight.
+func fdPath(dir *os.File) string {
+	return fmt.Sprintf("/proc/self/fd/%d", dir.Fd())
+}
+
 func soundCard(sound string) (string, error) {
 	entries, err := os.ReadDir(sound)
 	if err != nil {
@@ -120,11 +126,13 @@ func checkStock(sys, asound, port string) (string, error) {
 	if !physicalPort.MatchString(port) {
 		return "", fmt.Errorf("expected a physical USB port such as 7-4 or 7-4.1")
 	}
-	device := filepath.Join(sys, "bus/usb/devices", port)
-	attached, err := os.Stat(device)
+	portPath := filepath.Join(sys, "bus/usb/devices", port)
+	attached, err := os.Open(portPath)
 	if err != nil {
 		return "", err
 	}
+	defer attached.Close()
+	device := fdPath(attached)
 	for _, attr := range []struct{ name, want string }{
 		{"idVendor", "1235"}, {"idProduct", "8211"}, {"speed", "480"}, {"bConfigurationValue", "1"},
 	} {
@@ -152,22 +160,41 @@ func checkStock(sys, asound, port string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	owner, err := os.Stat(filepath.Join(sound, card))
+	cardDir, err := os.Open(filepath.Join(sound, card))
+	if err != nil {
+		return "", err
+	}
+	defer cardDir.Close()
+	owner, err := cardDir.Stat()
 	if err != nil {
 		return "", err
 	}
 	class := filepath.Join(sys, "class/sound", card)
+	procPath := filepath.Join(asound, card)
+	procCard, err := os.Open(procPath)
+	if err != nil {
+		return "", err
+	}
+	defer procCard.Close()
 	if err := requireSame(class, owner); err != nil {
 		return "", err
 	}
-	if err := checkPCMs(filepath.Join(asound, card)); err != nil {
+	if err := checkPCMs(fdPath(procCard)); err != nil {
 		return "", err
 	}
-	// Recheck the attachment and class link around the separate ALSA procfs reads.
-	if err := requireSame(class, owner); err != nil {
-		return "", err
+	for _, binding := range []struct {
+		path string
+		dir  *os.File
+	}{{portPath, attached}, {class, cardDir}, {procPath, procCard}} {
+		opened, err := binding.dir.Stat()
+		if err != nil {
+			return "", err
+		}
+		if err := requireSame(binding.path, opened); err != nil {
+			return "", err
+		}
 	}
-	return card, requireSame(device, attached)
+	return card, nil
 }
 
 func main() {

@@ -3,7 +3,9 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestStockCheckUsesOnlyNamedPortAndItsCard(t *testing.T) {
@@ -53,7 +55,11 @@ func TestStockDriverAndCardIdentity(t *testing.T) {
 			if _, err := checkStock(sys, asound, port); err == nil {
 				t.Fatal("accepted missing binding")
 			}
-			other := filepath.Join(t.TempDir(), filepath.Base(name))
+			targetName := "snd-usb-audio"
+			if path == "class/sound/card2" {
+				targetName = "card2"
+			}
+			other := filepath.Join(t.TempDir(), targetName)
 			if err := os.Mkdir(other, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -62,6 +68,59 @@ func TestStockDriverAndCardIdentity(t *testing.T) {
 				t.Fatal("accepted foreign binding")
 			}
 		})
+	}
+}
+
+func TestReplacedProcCardCannotPassDuringObservation(t *testing.T) {
+	sys, asound, _ := stockTree(t)
+	card := filepath.Join(asound, "card2")
+	status := filepath.Join(card, "pcm0c/sub0/status")
+	if err := os.Remove(status); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(status, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Opening the writer synchronizes with the observer reaching this PCM.
+	type writerResult struct {
+		file *os.File
+		err  error
+	}
+	writer := make(chan writerResult, 1)
+	done := make(chan error, 1)
+	go func() {
+		f, err := os.OpenFile(status, os.O_WRONLY, 0)
+		writer <- writerResult{f, err}
+	}()
+	go func() {
+		_, err := checkStock(sys, asound, port)
+		done <- err
+	}()
+	select {
+	case w := <-writer:
+		if w.err != nil {
+			t.Fatal(w.err)
+		}
+		defer w.file.Close()
+		if err := os.Rename(card, filepath.Join(asound, "old-card")); err != nil {
+			t.Fatal(err)
+		}
+		for _, pcm := range []string{"pcm0c", "pcm0p"} {
+			write(t, filepath.Join(card, pcm, "sub0/status"), "closed\n")
+		}
+		if _, err := w.file.WriteString("closed\n"); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.file.Close(); err != nil {
+			t.Fatal(err)
+		}
+	case err := <-done:
+		t.Fatalf("check returned before reading capture status: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("check never reached capture status")
+	}
+	if err := <-done; err == nil {
+		t.Fatal("accepted a proc card number reused during observation")
 	}
 }
 
