@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "d714a77ce094e12f4ddef9e52e7849122c9d91ff",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/direct_monitor.rs"],
+  "package": "audio-core",
+  "suite": "direct_monitor_exchange",
+  "test": "observe_direct_monitor_only_after_upload_activation_and_readback",
+  "failure": "report only the independent whole-byte Direct Monitor readback",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Require the established Direct Monitor capability before any transfer. Upload the requested boolean, activate it only after the matched upload reply, then report only the independent configuration read after matched activation.",
+  "proofs": ["direct_monitor::proofs::direct_monitor_requires_capability_and_independent_readback"],
+  "empirical": "The caller supplies the same attachment's resolved interface, capabilities, sequences and serialized transport. No physical change, IRQ handling, persistence, rollback or ioctl error mapping is established by the host proof."
+}
