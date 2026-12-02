@@ -176,6 +176,9 @@ tasks:
         test -s "$root/clock_write/clock_frequency_write.coma"
         test -s "$root/decode_solo_clock_rate.coma"
         test -s verif/solo_control_proof_rlib/solo_rate/solo_playback_packet_bytes.coma
+        clock=verif/solo_control_proof_rlib/solo_rate/synchronous_playback/impl_SoloPlaybackClock
+        test -s "$clock/new.coma"
+        test -s "$clock/plan_packet.coma"
         test -s verif/solo_control_proof_rlib/playback/fill_solo_playback_packet.coma
         test -s verif/solo_control_proof_rlib/capture_grant/copy_payload.coma
         test -s "$root/clock_range/solo_clock_range_supports.coma"
@@ -194,7 +197,7 @@ tasks:
       - go -C tools/quality test -count=1 -run '^TestRingProof$' -v
 
   playback-bounds:
-    desc: Check proposed playback packet sizes against the Solo rate and endpoint bounds
+    desc: Check playback packet admission, synchronous pacing and cumulative frame bounds
     cmds:
       - task: verus-module
         vars: {MODULE: solo_rate}
