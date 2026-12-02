@@ -115,7 +115,13 @@ func TestRingProof(t *testing.T) {
 }
 
 func TestPlaybackPacketProof(t *testing.T) {
-	requireVerusFunctions(t, "solo_rate", "solo_rate::solo_rate_supported", "solo_rate::solo_playback_packet_bytes")
+	requireVerusFunctions(t, "solo_rate",
+		"solo_rate::solo_rate_supported",
+		"solo_rate::solo_playback_packet_bytes",
+		"solo_rate::synchronous_playback::SoloPlaybackClock::new",
+		"solo_rate::synchronous_playback::SoloPlaybackClock::plan_packet",
+		"solo_rate::synchronous_playback::check_window_step",
+	)
 }
 
 func TestMiriMockExchanges(t *testing.T) {

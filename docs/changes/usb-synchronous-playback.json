@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "8a2a64e4e5796c08ccc6dad65652d32de4ee3ebc",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/solo_rate.rs", "crates/audio-core/src/synchronous_playback.rs"],
+  "package": "audio-core",
+  "suite": "synchronous_playback",
+  "test": "committed_packets_carry_the_fraction_across_urb_boundaries",
+  "failure": "carry the fractional frame into the next interval",
+  "adr": "docs/adrs/ADR-010-solo-clock-selection.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-03",
+  "rationale": "Stock OUT windows support bus-synchronous planning without capture. Configure only when every packet at the requested rate fits. Carry the remainder across committed intervals, independent of grouping, so cumulative frame error stays below one frame.",
+  "proofs": ["solo_rate::synchronous_playback::proofs::configured_clock_plans_an_admitted_packet_and_carries_exact_credit"],
+  "empirical": "The caller supplies the configured rate and per-packet endpoint limit and commits successors in service order. Stock-window replay checks measured lengths at three rates. Guest URB submission, startup phase, clock stability and xrun behavior require separate qualification."
+}

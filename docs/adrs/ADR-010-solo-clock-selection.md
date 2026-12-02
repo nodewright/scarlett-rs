@@ -1,6 +1,6 @@
 # ADR-010: Select Solo playback pacing from device evidence
 
-**Accepted:** 2026-11-29, project owner. **Scope:** Scarlett Solo 3rd Gen, `1235:8211`. Partially supersedes ADR-006 and the implicit-feedback assumption in SPEC-002 §2.2. A pacing implementation has not been verified.
+**Accepted:** 2026-11-29, project owner. **Scope:** Scarlett Solo 3rd Gen, `1235:8211`. Partially supersedes ADR-006 and the implicit-feedback assumption in SPEC-002 §2.2. The [stock trace and host calculator](../planning/verification.md#synchronous-playback-calculator--usb-03-inv-04) support bus-synchronous playback. Guest validation remains open.
 
 ## Context
 
