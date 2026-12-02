@@ -20,7 +20,7 @@ The numbered delivery phases below are work packages inside the Scarlett-first a
 
 ## First work item and its successor
 
-**Completed kickoff:** `crates/audio-core` recognizes endpoint prefixes for the [observed Solo](hardware-baseline.md) and validates packet byte ranges. Regression cases include truncation, zero stride, endpoint overflow, partial frames, empty packets, exact ends and overflowing offsets. The [verification register](verification.md) records the Kani domain and bounds, and the separate Lean model result. Drop accounting and continued processing of unrelated packets belong to driver integration.
+**Completed kickoff:** `crates/audio-core` recognizes endpoint prefixes for the [observed Solo](hardware-baseline.md) and validates packet byte ranges. A [completed capture packet](verification.md#capture-into-the-shared-fifo--usb-0204) now publishes its actual frames through the shared CPU producer after checking the submitted reservation and available space. Driver integration must match the completion, establish DMA retirement, account for drops and deliver the remaining valid packets in order.
 
 The [production playback calculator](verification.md#synchronous-playback-calculator--usb-03-inv-04) reproduces the six stock OUT windows. [Playback from the shared FIFO](verification.md#playback-from-the-shared-fifo--usb-0304) releases its head and advances the clock only after backend acceptance. The kernel backend must supply real transfer reservations, report submission results and retire DMA buffers; qualify playback alone and in duplex in the guest. The [stock analog baseline](hardware-baseline.md#stock-analog-round-trip-latency--2026-12-02) was measured before any switch of device ownership.
 

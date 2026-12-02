@@ -1,23 +1,12 @@
 //! Host-side handling of an isochronous capture completion.
 
-use crate::{capture_packet_range, packet_range};
+use crate::capture_packet_range;
 use core::ops::Range;
 
 mod grant;
+mod packet;
 
-/// One submitted packet slot and its matching completion.
-#[derive(Clone, Copy, Debug)]
-#[cfg_attr(kani, derive(kani::Arbitrary))]
-pub struct CapturePacket {
-    /// Submitted byte offset in the transfer buffer.
-    pub offset: usize,
-    /// Requested byte count for this slot.
-    pub requested_length: u32,
-    /// Bytes actually received for this packet.
-    pub actual_length: u32,
-    /// Per-packet completion status; zero means success.
-    pub status: i32,
-}
+pub use packet::CapturePacket;
 
 impl CapturePacket {
     fn received_range(
@@ -27,24 +16,13 @@ impl CapturePacket {
         endpoint_max: u16,
         writable_bytes: usize,
     ) -> Option<Range<usize>> {
-        if self.status != 0 {
-            return None;
-        }
-        // Only the actual payload must contain whole frames. A reserved slot
-        // may be longer than a short completion, but cannot extend outside DMA.
-        let slot = packet_range(
-            self.offset,
-            self.requested_length,
-            1,
-            endpoint_max,
-            transfer_bytes,
-        )?;
+        let slot_end = self.completed_slot_end(transfer_bytes, endpoint_max)?;
         capture_packet_range(
             self.offset,
             self.actual_length,
             frame_bytes,
             endpoint_max,
-            slot.end,
+            slot_end,
             writable_bytes,
         )
     }
@@ -95,6 +73,8 @@ pub fn copy_capture_packets(
 #[cfg(kani)]
 mod proofs {
     use super::*;
+    use crate::spsc::FrameEnds;
+    use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
     // Mathematical end of the submitted reservation; compare the two lengths
     // directly so an overlong reply cannot borrow the next packet's bytes.
@@ -112,6 +92,65 @@ mod proofs {
             && stride != 0
             && packet.actual_length.is_multiple_of(stride)
             && u128::from(packet.actual_length) <= writable as u128
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn shared_capture_publishes_exactly_the_admitted_packet() {
+        const CAP: usize = 3;
+        let sequence: u32 = kani::any();
+        let (mut head, mut tail) = (AtomicU32::new(0), AtomicU32::new(0));
+        let before: u64 = kani::any();
+        let mut slots = core::array::from_fn::<_, CAP, _>(|_| AtomicU64::new(before));
+        let mut ends = FrameEnds::start(&mut head, &mut tail, &mut slots, sequence).unwrap();
+        let advance: usize = kani::any();
+        let used: usize = kani::any();
+        kani::assume(advance < CAP && used <= CAP);
+        let old = [before.to_le_bytes(); CAP];
+        assert!(ends.producer.try_write(&old[..advance]));
+        assert!(ends.consumer.try_read(&mut [[0; 8]; CAP][..advance]));
+        assert!(ends.producer.try_write(&old[..used]));
+
+        let transfer: [u8; 25] = kani::any();
+        let packet: CapturePacket = kani::any();
+        let limit: u16 = kani::any();
+        let admit = admissible(packet, transfer.len(), 8, limit, (CAP - used) * 8);
+        let accepted = packet.publish_solo(&transfer, limit, &mut ends.producer);
+        kani::assert(
+            accepted == admit.then_some(packet.actual_length as usize),
+            "publish only successful whole packets within their own reservation and available frames",
+        );
+        let count = if admit {
+            packet.actual_length as usize / 8
+        } else {
+            0
+        };
+        let first = (advance + used) % CAP;
+        let index: usize = kani::any();
+        let byte: usize = kani::any();
+        kani::assume(index < CAP && byte < 8);
+        let distance = (index + CAP - first) % CAP;
+        let expected = if distance < count {
+            transfer[packet.offset + 8 * distance + byte]
+        } else {
+            before.to_le_bytes()[byte]
+        };
+        kani::assert(
+            slots[index].load(Ordering::Relaxed).to_le_bytes()[byte] == expected,
+            "only the newly published frames contain the actual payload in FIFO order",
+        );
+        let start = sequence.wrapping_add((advance + used) as u32);
+        assert_eq!(
+            head.load(Ordering::Relaxed),
+            sequence.wrapping_add(advance as u32)
+        );
+        assert_eq!(
+            tail.load(Ordering::Relaxed),
+            start.wrapping_add(count as u32)
+        );
+        kani::cover!(first + count > CAP && start.wrapping_add(count as u32) < start);
+        kani::cover!(used == CAP && accepted == Some(0));
+        kani::cover!(admissible(packet, transfer.len(), 8, limit, usize::MAX) && !admit);
     }
 
     #[kani::proof]
