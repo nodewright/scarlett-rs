@@ -24,6 +24,7 @@ tasks:
       - task: ring
       - task: playback-bounds
       - task: loom
+      - task: miri
       - task: kani
       - task: policy
       - lean -DwarningAsError=true proofs/lean4/ClockBounds.lean
@@ -222,6 +223,23 @@ tasks:
         outcomes=$(cargo test --manifest-path proofs/loom/Cargo.toml --frozen --test handoff)
         printf '%s\n' "$outcomes" | grep -Ex 'Handoff executions: [1-9][0-9]* still full, [1-9][0-9]* published but not observed, [1-9][0-9]* delivered'
 
+  miri:
+    desc: Interpret the Solo mock transport suites with strict provenance and Tree Borrows
+    cmds:
+      - |
+        set -eo pipefail
+        export MIRI_SYSROOT
+        MIRI_SYSROOT=$(realpath -e "${QUALITY_BIN:-target/quality-tools/bin}/models/miri-$MIRI_RUST_TOOLCHAIN")
+        mkdir -p target/quality
+        report=$(mktemp target/quality/miri-run.XXXXXX)
+        trap 'rm -f "$report"' EXIT
+        RUSTUP_AUTO_INSTALL=0 MIRIFLAGS="-Zmiri-strict-provenance -Zmiri-tree-borrows" \
+          cargo +"$MIRI_RUST_TOOLCHAIN" miri test --frozen --all-features -p audio-core \
+          --test clock_range_exchange --test framed_initialization --test switch_read \
+          --test direct_monitor_exchange --test packed_switch_exchange -- --format pretty | tee "$report"
+        mv "$report" target/quality/miri-run.txt
+      - go -C tools/quality test -count=1 -run '^TestMiriMockExchanges$' -v
+
   policy:
     desc: Replay Git/test evidence, validate records and compare two frozen release builds
     cmds:
@@ -255,6 +273,7 @@ tasks:
       - task: install-model-tools
       - task: install-creusot
       - task: install-verus
+      - task: install-miri
       - cargo install --locked --root target/quality-tools --version "$LLVM_COV_VERSION" cargo-llvm-cov
       - cargo install --locked --root target/quality-tools --version "$AUDIT_VERSION" cargo-audit
       - cargo install --locked --root target/quality-tools --version "$LYCHEE_VERSION" lychee
@@ -281,3 +300,8 @@ tasks:
     desc: Install the pinned Verus release, its solver and private proof compiler
     cmds:
       - QUALITY_BIN="$PWD/target/quality-tools/bin" bash ci/toolchain/install.sh verus
+
+  install-miri:
+    desc: Install the pinned Miri compiler component and prepare its interpreter sysroot
+    cmds:
+      - QUALITY_BIN=$(realpath -m "${QUALITY_BIN:-target/quality-tools/bin}") bash ci/toolchain/install.sh miri

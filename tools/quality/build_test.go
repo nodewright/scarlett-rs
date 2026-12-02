@@ -118,6 +118,24 @@ func TestPlaybackPacketProof(t *testing.T) {
 	requireVerusFunctions(t, "solo_rate", "solo_rate::solo_rate_supported", "solo_rate::solo_playback_packet_bytes")
 }
 
+func TestMiriMockExchanges(t *testing.T) {
+	dir := root(t)
+	results := strings.Split(string(read(t, filepath.Join(dir, "target/quality/miri-run.txt"))), "\n")
+	// Cargo's successful exit checks failures, but also permits zero tests.
+	// Require a known-answer case from each of the five transport suites.
+	for _, name := range []string{
+		"read_the_matching_complete_table_on_the_resolved_clock",
+		"firmware_requires_two_distinct_matched_init_replies",
+		"observes_only_the_matching_reply_after_out_and_ack",
+		"observe_direct_monitor_only_after_upload_activation_and_readback",
+		"preserves_neighbors_and_reports_only_the_final_read",
+	} {
+		if !slices.Contains(results, "test "+name+" ... ok") {
+			t.Fatalf("missing passing Miri transport test: %s", name)
+		}
+	}
+}
+
 func requireVerusFunctions(t *testing.T, module string, functions ...string) {
 	t.Helper()
 	var report struct {

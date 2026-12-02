@@ -407,6 +407,14 @@ In isolated copies, weakening the head release or the producer's acquire to rela
 
 On x86-64, `three_slot_copies_preserve_fifo_data_or_reject_without_change` checked the actual methods independently against a modulo-three oracle for all `u32` cursor/peer values and arbitrary `u16` frame values, with zero through four frames per request. Kani reported 0/148 failed and 3/3 covers (unwind 9 includes the output array comparison). The [tests](../../crates/audio-core/tests/ring_payload.rs) include older live stereo frames, refusal without mutation, partial consumption followed by refill, both wraps, and oversized zero-sized-frame slices on 64-bit. The two named assertions failed at `92316c9`. Skipping the wrapped write and reading the wrapped span from the allocation end instead of its start failed the payload tests, both Kani content assertions and both Verus method contracts. Concurrent publication, lock-freedom, and payload access during IRQ or DMA remain unqualified.
 
+### Miri on mock transport exchanges — VER-02
+
+`task miri` runs the existing `audio-core` integration suites for clock-range reads, framed initialization, configuration reads, Direct Monitor changes and packed switch changes. On x86-64 Linux, Miri `0.1.0 (739adecd44 2026-11-24)` from `nightly-2026-11-25` executed all 17 tests with `-Zmiri-strict-provenance -Zmiri-tree-borrows`. These exercise production exchanges against recording transports, including short transfers, errors, byte-slice decoding and readback. They do not execute kernel FFI or prove soundness on untested paths.
+
+The [gate](../../Taskfile.yml) requires Cargo to succeed and the [report checker](../../tools/quality/build_test.go) to find a passing known-answer test from each suite. The checker failed at `4a229af` because no Miri report existed. In isolated copies, ignoring the firmware case left Cargo green but failed the report check; adding a safe `with_exposed_provenance` call to a mock test stopped Miri at the integer-to-pointer conversion. No dereference was needed. A missing prebuilt sysroot fails the gate.
+
+Only provisioning runs `cargo miri setup`. The [version check](../../tools/quality/versions.sh) executes a small program using the installed sysroot and required flags before accepting the image. [ADR-012](../adrs/ADR-012-ci-toolchain-image.md) governs publication and rollback: revert the gate and provisioning change together to return to the previously published toolchain. The hosted rollout is established by the trusted publisher and the first verifier to consume its digest.
+
 ## Engineering gate evidence (ENG-01–07)
 
 `task verify` is the local/CI entry point. The first local qualification used x86-64 Linux, Rust 1.100.1, Lean 4.34.0 and the [pinned gate tools](../../tools/quality/versions.env).
