@@ -36,9 +36,10 @@ impl SoloPlaybackStream {
     /// observed from that ring. `accept` sees one byte length per consecutive
     /// service interval and only the used prefix of the exclusive reservation.
     ///
-    /// Return `Ok` from `accept` only once the backend has accepted this URB
-    /// in service order. On success the returned head can be released to the
-    /// producer. Completion and retirement of the submitted buffer are separate.
+    /// `accept` must return normally: `Ok` means the backend accepted this URB
+    /// in service order, and `Err` means that no submission occurred. On success
+    /// the returned head can be released to the producer. Completion and
+    /// retirement of the submitted buffer are separate.
     ///
     /// # Errors
     /// Preparation errors leave the reservation untouched and do not call the
@@ -74,6 +75,7 @@ impl SoloPlaybackStream {
         Ok(next_head)
     }
 }
+
 #[cfg(kani)]
 mod proofs {
     use super::*;
@@ -81,7 +83,7 @@ mod proofs {
     #[kani::proof]
     #[kani::unwind(98)]
     fn accepted_submission_alone_commits_the_entire_clock_and_cursor() {
-        const CAPACITY: u32 = 97;
+        const MAX_CAPACITY: u32 = 97;
         let head = ConsumerCursor {
             sequence: kani::any(),
             slot: kani::any(),
@@ -101,26 +103,29 @@ mod proofs {
             expected_clock = next;
         }
 
-        let fifo = [[0; 8]; CAPACITY as usize];
+        let storage = [[0; 8]; MAX_CAPACITY as usize];
+        let capacity: u32 = kani::any();
+        kani::assume(capacity <= MAX_CAPACITY);
+        let fifo = &storage[..capacity as usize];
         let mut transfer = [[0; 8]; 96];
         let reserved: usize = kani::any();
         kani::assume(reserved <= transfer.len());
         let backend_ok: bool = kani::any();
         let mut called = false;
-        let result = stream.submit(tail, &fifo, &mut transfer[..reserved], |lengths, data| {
+        let result = stream.submit(tail, fifo, &mut transfer[..reserved], |lengths, data| {
             called = true;
             assert_eq!(lengths, &expected_bytes[..count]);
             assert_eq!(data.len(), total as usize);
             if backend_ok { Ok(()) } else { Err(()) }
         });
         let used = tail.wrapping_sub(head.sequence);
-        let valid = head.slot < CAPACITY && total <= used && used <= CAPACITY;
+        let valid = head.slot < capacity && total <= used && used <= capacity;
         let fits = total as usize <= reserved;
         assert_eq!(called, valid && fits);
         if called && backend_ok {
             let next = ConsumerCursor {
                 sequence: head.sequence.wrapping_add(total),
-                slot: (head.slot + total) % CAPACITY,
+                slot: (head.slot + total) % capacity,
             };
             assert_eq!(result, Ok(next));
             assert_eq!(stream.head, next);
@@ -135,7 +140,10 @@ mod proofs {
             };
             assert_eq!(result, Err(reason));
             assert_eq!(stream.head, head);
-            assert_eq!(stream.clock, clock);
+            kani::assert(
+                stream.clock == clock,
+                "failure preserves fractional clock credit",
+            );
         }
         kani::cover!(
             called
@@ -147,5 +155,6 @@ mod proofs {
         kani::cover!(called && !backend_ok && packing == UrbPacking::Four);
         kani::cover!(!called && fits && !valid);
         kani::cover!(!called && !fits && valid);
+        kani::cover!(!called && fits && capacity == 0);
     }
 }
