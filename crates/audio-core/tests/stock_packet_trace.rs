@@ -1,4 +1,4 @@
-use audio_core::solo_playback_packet_bytes;
+use audio_core::{SoloPlaybackClock, solo_playback_packet_bytes};
 use std::{fs, path::Path};
 
 const MICROFRAMES_PER_SECOND: u64 = 8_000;
@@ -25,6 +25,10 @@ fn replay(rate: u32, mode: &str, playback_phase: u64, capture_phase: u64) {
     let trace = fs::read_to_string(path).unwrap();
     let mut playback = Window::default();
     let mut capture = Window::default();
+    let mut clock = SoloPlaybackClock::new(rate, 200).unwrap();
+    for _ in 0..playback_phase {
+        clock = clock.plan_packet().1;
+    }
     let mut rows = trace.lines();
     assert_eq!(
         rows.next(),
@@ -60,6 +64,9 @@ fn replay(rate: u32, mode: &str, playback_phase: u64, capture_phase: u64) {
             let frames = received / 8;
             if ep == "01" {
                 assert_eq!(request, received);
+                let (planned, next) = clock.plan_packet();
+                assert_eq!(planned * 8, request, "reproduce the stock OUT sequence");
+                clock = next;
                 assert_eq!(
                     solo_playback_packet_bytes(rate, frames, 200),
                     Some(received),

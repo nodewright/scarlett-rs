@@ -3,6 +3,10 @@ use creusot_std::prelude::ensures;
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
+#[path = "synchronous_playback.rs"]
+mod synchronous_playback;
+pub use synchronous_playback::SoloPlaybackClock;
+
 #[cfg_attr(creusot, ensures(result == (hz@ == 44100 || hz@ == 48000 || hz@ == 88200 ||
     hz@ == 96000 || hz@ == 176400 || hz@ == 192000)))]
 #[cfg_attr(verus_keep_ghost, verus_spec(result =>
