@@ -47,5 +47,9 @@ timeout 90 qemu-system-x86_64 -no-user-config -nodefaults -machine pc-q35-10.2,a
     -initrd "$PWD/initramfs.cpio.gz" \
     -append 'console=ttyS0,115200 rdinit=/init panic_on_warn=1 oops=panic panic=1 loglevel=7' \
     >serial.log 2>&1
+if ! tr -d '\r' <serial.log | grep -Fx 'SCARLETT_STOCK_MODULE_ROUNDTRIP_OK'; then
+    echo "guest did not demonstrate stock USB audio registration and removal" >&2
+    exit 1
+fi
 tr -d '\r' <serial.log | grep -Fx 'SCARLETT_NO_DEVICE_BOOT_OK'
 grep -F 'reboot: Power down' serial.log
