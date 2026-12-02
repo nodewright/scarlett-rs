@@ -20,6 +20,21 @@ pub struct CapturePacket {
 }
 
 impl CapturePacket {
+    /// Publish this completed Solo packet to the shared CPU FIFO.
+    /// Return the accepted byte count, or `None` if the packet is rejected.
+    #[must_use]
+    pub fn publish_solo<
+        I: crate::spsc::SequenceCell,
+        S: crate::spsc::FrameSlot<Frame = [u8; 8]>,
+    >(
+        self,
+        _transfer: &[u8],
+        _endpoint_max: u16,
+        _producer: &mut crate::spsc::Endpoint<'_, I, S, crate::ring::ProducerCursor>,
+    ) -> Option<usize> {
+        None
+    }
+
     fn received_range(
         self,
         transfer_bytes: usize,
