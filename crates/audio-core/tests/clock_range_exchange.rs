@@ -91,7 +91,7 @@ fn an_unreadable_source_or_bad_count_never_requests_a_table() {
     ] {
         let mut io = Recorder::new(&[1, 0], &[]);
         assert_eq!(clock.read_rate_support(48_000, &mut io), Ok(None));
-        assert!(io.setups.is_empty());
+        assert_eq!(io.setups.len(), 0);
     }
     for count in [&[][..], &[1], &[1, 0, 0], &[0, 0], &[0x56, 0x15]] {
         let mut io = Recorder::new(count, &[]);
