@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5a33431b8300b5274a954c5428131f2498054d89",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/switch_change.rs", "crates/audio-core/src/direct_monitor.rs"],
+  "package": "audio-core",
+  "suite": "packed_switch_exchange",
+  "test": "preserves_neighbors_and_reports_only_the_final_read",
+  "failure": "report the packed bit from post-activation readback",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "Require the selected Air or input level capability and a matching raw read before uploading that register's modified low bit. Activate the uploaded item and report only a separate post-activation read. Direct Monitor shares the upload, activation and readback steps but needs no initial read.",
+  "proofs": ["switch_change::proofs::packed_switch_uses_its_own_capability_register_and_readback", "direct_monitor::proofs::direct_monitor_requires_capability_and_independent_readback"],
+  "empirical": "Capabilities, sequence allocation and serialization across this attachment's register updates belong to the caller. Host checks do not qualify interrupt delivery, persistence, ioctl dispatch or physical readback."
+}
