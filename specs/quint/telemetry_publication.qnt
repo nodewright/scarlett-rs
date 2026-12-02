@@ -36,14 +36,21 @@ module telemetry_publication {
     s.phase == "writeRx", s' = { ...s, page: s.page.with("rx", s.rx), phase: "writeTx" }
   }
   action writeTx = all {
-    s.phase == "writeTx", s' = { ...s, page: s.page.with("tx", s.tx), phase: "commit" }
+    s.phase == "writeTx", s' = { ...s, page: s.page.with("tx", s.tx), phase: "writeStatus" }
+  }
+  action writeStatus = all {
+    s.phase == "writeStatus",
+    s' = { ...s, page: s.page.with("detached", s.life == "publishingFinal"), phase: "commit" }
   }
   action commit = all {
     s.phase == "commit",
-    val page = s.page.with("detached", s.life == "publishingFinal")
-    s' = { ...s, page: page, committed: page, phase: "idle", version: s.version + 1,
-           ack: page.rx.epoch, life: if (page.detached) "final" else s.life,
-           finalPage: if (page.detached) page else s.finalPage }
+    s' = { ...s, committed: s.page, version: s.version + 1,
+           phase: if (s.ack != s.page.rx.epoch) "acknowledge" else "idle",
+           life: if (s.page.detached) "final" else s.life,
+           finalPage: if (s.page.detached) s.page else s.finalPage }
+  }
+  action acknowledge = all {
+    s.phase == "acknowledge", s' = { ...s, ack: s.committed.rx.epoch, phase: "idle" }
   }
   // Unplug may arrive in any writer/reader stage. Drain the active publication
   // before beginning the last one. Only the publisher can mark the page final.
@@ -56,7 +63,7 @@ module telemetry_publication {
     s.life == "final", s' = { ...s, life: "offline", resident: s.held }
   }
   // A mapping holds an attachment-specific reference. Model one old mapping
-  // and a second independent page, with at least one post-replug publication.
+  // and a second independent page that can publish after replug.
   action unmap = all {
     s.held, s.reader == "idle",
     s' = { ...s, held: false, resident: not(Set("offline", "replugged").contains(s.life)) }
@@ -87,13 +94,14 @@ module telemetry_publication {
     s' = { ...s, reader: "idle", readVersion: 0, observed: empty,
            bad: s.bad or (accepted and s.observed != s.committed) }
   }
-  action step = any { rx, tx, publish, reset, resetTx, writeRx, writeTx, commit,
+  action step = any { rx, tx, publish, reset, resetTx, writeRx, writeTx, writeStatus, commit, acknowledge,
                       beginRead, readRx, readTx, readStatus, endRead,
                       unplug, publishFinal, teardown, unmap, mapOld, replug, updateNew,
                       all { s.life == "replugged", not(s.held), s' = s } }
   val coherent = and {
     not(s.bad), s.committed.rx.epoch == s.committed.tx.epoch,
-    s.ack == s.committed.rx.epoch,
+    s.ack <= s.committed.rx.epoch,
+    (s.ack != s.committed.rx.epoch) implies (s.phase == "acknowledge"),
     (s.version % 2 == 0) implies (s.page == s.committed),
     s.held implies s.resident,
     Set("final", "offline", "replugged").contains(s.life) implies
@@ -103,7 +111,7 @@ module telemetry_publication {
   }
   // Given time on the publisher, a reset or disconnect already in progress
   // finishes even if a mapped reader keeps retrying.
-  action advance = any { resetTx, writeRx, writeTx, commit, publishFinal, teardown }
+  action advance = any { resetTx, writeRx, writeTx, writeStatus, commit, acknowledge, publishFinal, teardown }
   temporal progress = advance.weakFair(s) implies and {
     (s.life == "draining") leadsTo Set("offline", "replugged").contains(s.life),
     (s.rx.epoch != s.ack) leadsTo (s.ack == 1),
