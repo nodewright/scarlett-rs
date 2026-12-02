@@ -64,6 +64,7 @@ To update a tool, change its manifest and installer checksum (or base digest) an
 | [ADR-009: Guest-first qualification](docs/adrs/ADR-009-guest-first.md) | SPEC-004 |
 | [ADR-011: Engineering gates](docs/adrs/ADR-011-engineering-gates.md) | [SPEC-005: Engineering acceptance](docs/specs/SPEC-005-engineering-gates.md) · [Contributor instructions](AGENTS.md) |
 | [ADR-012: Private CI toolchain](docs/adrs/ADR-012-ci-toolchain-image.md) | SPEC-005 ENG-08–11 |
+| [ADR-013: Telemetry publication](docs/adrs/ADR-013-telemetry-publication.md) | SPEC-001 ABI-01/04/05 |
 
 ## Original plans
 
