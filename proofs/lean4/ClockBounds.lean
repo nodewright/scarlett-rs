@@ -46,6 +46,13 @@ theorem packets_telescope (n rate : Nat) : sent n rate = framesThrough n rate :=
     simp only [sent, ih, packetFrames]
     omega
 
+/-- Frames sent in a trace window of `count` consecutive ideal microframes. -/
+def windowFrames (_start count rate : Nat) : Nat := sent count rate
+
+-- A capture beginning at microframe 1 must not restart the fractional phase.
+#guard windowFrames 0 1 44100 == 5
+#guard windowFrames 1 1 44100 == 6
+
 -- Pin the transitive axiom audit as part of the normal proof command.
 /-- info: 'Scarlett.IdealClock.cumulative_error' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
