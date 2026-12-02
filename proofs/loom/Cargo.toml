@@ -14,3 +14,7 @@ loom = "=0.7.3"
 [[test]]
 name = "handoff"
 harness = false
+
+[[test]]
+name = "frame_owner"
+harness = false

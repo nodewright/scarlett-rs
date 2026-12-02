@@ -241,12 +241,14 @@ tasks:
         mv "$report" target/quality/{{.MODULE}}-verus.json
 
   loom:
-    desc: Explore publication and retirement of one ring slot in the bounded host model
+    desc: Check the one-slot handoff model and the two-slot production CPU FIFO transfers
     cmds:
       - |
         set -eu
         outcomes=$(cargo test --manifest-path proofs/loom/Cargo.toml --frozen --test handoff)
         printf '%s\n' "$outcomes" | grep -Ex 'Handoff executions: [1-9][0-9]* still full, [1-9][0-9]* published but not observed, [1-9][0-9]* delivered'
+        outcomes=$(cargo test --manifest-path proofs/loom/Cargo.toml --frozen --test frame_owner)
+        printf '%s\n' "$outcomes" | grep -Ex 'CPU FIFO executions: [1-9][0-9]* full, [1-9][0-9]* unseen, [1-9][0-9]* delivered'
 
   miri:
     desc: Interpret the Solo mock transport suites with strict provenance and Tree Borrows
