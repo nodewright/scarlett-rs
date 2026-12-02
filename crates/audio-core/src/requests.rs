@@ -1,30 +1,55 @@
 //! Serialized host-side USB request accounting for one stream.
+//! Request IDs account for obligations; they do not carry DMA ownership.
+//! Serialize operations on the owner, but release any callback-visible lock
+//! before calling USB or waiting for completions.
 
 use crate::lifecycle::{Event, Lifecycle};
+use core::{num::NonZeroU64, ptr};
 
-/// Stable identity borrowed for one request owner.
+#[cfg(kani)]
+mod proofs;
+
+/// A separate identity for each stream owner. Its byte gives it a distinct
+/// address even on two otherwise identical attachments. The byte's value is
+/// immaterial; the exclusive initial borrow keeps its address live and unique.
 #[derive(Default)]
 pub struct StreamIdentity(u8);
 
 /// Callback context for a reservation; copies identify the same request.
 #[derive(Clone, Copy)]
 pub struct RequestId<'a> {
-    _identity: &'a u8,
+    identity: &'a u8,
     slot: usize,
+    serial: NonZeroU64,
 }
 
 /// One stream's lifecycle and outstanding reservations.
 pub struct RequestOwner<'a, const N: usize> {
     identity: &'a u8,
     life: Lifecycle,
+    live: [Option<NonZeroU64>; N],
+    next: Option<NonZeroU64>,
 }
 
 impl StreamIdentity {
     /// Begin with a detached stream and `N` reusable submission slots.
+    /// Keep this owner and the callback contexts alive until every request
+    /// and any deferred work have finished. Dropping it does not cancel USB.
+    ///
+    /// ```compile_fail
+    /// use audio_core::requests::StreamIdentity;
+    /// let mut identity = StreamIdentity::default();
+    /// let mut first = identity.requests::<2>();
+    /// let id = first.reserve(0);
+    /// let mut another = identity.requests::<2>();
+    /// if let Some(id) = id { let _ = another.finish(id); }
+    /// ```
     pub fn requests<const N: usize>(&mut self) -> RequestOwner<'_, N> {
         RequestOwner {
             identity: &self.0,
             life: Lifecycle::default(),
+            live: [None; N],
+            next: Some(NonZeroU64::MIN),
         }
     }
 }
@@ -43,17 +68,39 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
     }
 
     /// Reserve a slot before handing its transfer to USB.
+    /// Save this exact ID with the callback context before submitting. Return
+    /// `None` without progress on an occupied/invalid slot, closed admission,
+    /// count overflow, or exhaustion of this owner's non-repeating serials.
     #[must_use]
     pub fn reserve(&mut self, slot: usize) -> Option<RequestId<'a>> {
-        (slot < N && self.life.apply(Event::Submit)).then_some(RequestId {
-            _identity: self.identity,
+        let entry = self.live.get_mut(slot)?;
+        let serial = self.next?;
+        if entry.is_some() || !self.life.apply(Event::Submit) {
+            return None;
+        }
+        *entry = Some(serial);
+        self.next = serial.checked_add(1);
+        Some(RequestId {
+            identity: self.identity,
             slot,
+            serial,
         })
     }
 
     /// Finish the matching submission and return its reusable slot.
+    /// Call on submit refusal, or after matching giveback/acknowledged
+    /// cancellation and the last use by driver work. An unlink request alone
+    /// is insufficient. Duplicate, stale or foreign IDs make no change.
     #[must_use]
     pub fn finish(&mut self, id: RequestId<'_>) -> Option<usize> {
-        self.life.apply(Event::Retire).then_some(id.slot)
+        let entry = self.live.get_mut(id.slot)?;
+        if !ptr::eq(id.identity, self.identity)
+            || *entry != Some(id.serial)
+            || !self.life.apply(Event::Retire)
+        {
+            return None;
+        }
+        *entry = None;
+        Some(id.slot)
     }
 }
