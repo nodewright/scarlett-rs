@@ -21,6 +21,7 @@ pub mod playback_submission;
 pub mod ring;
 pub mod solo_control;
 mod solo_rate;
+pub mod spsc;
 pub mod switch_change;
 pub mod switch_read;
 pub use solo_rate::{SoloPlaybackClock, solo_playback_packet_bytes};
