@@ -1,6 +1,6 @@
 # SPEC-001 — Control ABI and telemetry
 
-**Accepted baseline:** original SPEC-001; ADR-001/004/010. Target: `crates/audio-proto`, `/dev/scarlett0`, and their kernel/userspace consumers. [Evidence and status](../planning/verification.md).
+**Accepted baseline:** original SPEC-001; ADR-001/004/010 and [ADR-013](../adrs/ADR-013-telemetry-publication.md). Target: `crates/audio-proto`, `/dev/scarlett0`, and their kernel/userspace consumers. [Evidence and status](../planning/verification.md).
 
 | ID | Observable contract | Required checks |
 | --- | --- | --- |
@@ -10,4 +10,14 @@
 | ABI-04 | `IOC_RESET_TELEMETRY` atomically resets resettable counters. One read-only, 4096-byte shared mapping exposes RX/TX and xrun counts, intervals, 16 histogram buckets, scaled ppm, Q16.16 feedback, Q31 input peaks and lifecycle state. No lock in the IRQ update or syscall per UI frame. Distinguish unavailable from measured feedback. | Prove initialization; specify snapshot consistency before selecting atomics. Model concurrent RX/TX/reset/read and check mapping lifetime at disconnect; profile update cost (<50 ns target). |
 | ABI-05 | Adding IronWave capabilities preserves Phase 1 binary compatibility and hides transport-inapplicable controls. | Old-client/layout fixtures, synthetic second transport and UI/CLI conformance. |
 
-**Before ABI freeze:** settle endian/offsets, histogram boundaries, reserved-byte input policy, version negotiation, permissible queue depths, reset epochs and mapping lifetime. These are design dependencies, not properties established by the existing hardware inventory.
+### ABI-04 — Publication, reset and disconnect
+
+1. RX and TX maintain separate counters. One publisher outside IRQ context assembles the page. A successful read sees a single complete publication from one reset epoch; the two directions need not have been sampled at the same instant. A reader racing publication retries or reports no fresh sample.
+2. Acknowledge a successful reset only after publication of the new epoch. No successful sample combines fields from different reset epochs.
+3. Publish one final `Detached` snapshot before teardown completes. Existing read-only mappings retain that snapshot until their last unmap. New mappings and hardware operations fail after disconnect; replug uses a new page.
+
+### ABI-01/05 — Compatible readers and writers
+
+Use little-endian fields and immutable published offsets. Minor versions are append-only and require a checked size; reject incompatible majors before interpreting data. Producers zero reserved bytes, readers ignore unknown output bits and writers reject unknown input flags. An explicit validity bit distinguishes an unavailable metric from a valid zero.
+
+**Before ABI freeze:** review the exact offset, histogram-edge and queue-depth tables. Check layout, initialization and old-client fixtures. Model concurrent publication/reset/read/unplug and separately exercise mapped disconnect and IRQ cost on the implementation.
