@@ -49,6 +49,8 @@ To update a tool, change its manifest and installer checksum (or base digest) an
 
 `task install-verus` installs the checksum-pinned [Verus x86-64 Linux release](https://github.com/verus-lang/verus/releases/tag/release%2F0.2026.11.29.f823b28), its Z3 solver and a private minimal Rust 1.100.0 toolchain under `target/quality-tools/bin/models/verus`. `task versions` runs an executable postcondition in scratch space using `--no-cheating`. This checks that the verifier works; the [ring proof](docs/planning/verification.md#ring-capacity-and-wrap--inv-03) still needs a production ring implementation.
 
+`task install-miri` provisions the pinned nightly's Miri and Rust sources and builds its interpreter sysroot under the quality tools directory. `task miri`, part of `task verify`, uses that sysroot to run the [mock transport checks](docs/planning/verification.md#miri-on-mock-transport-exchanges--ver-02) with strict provenance and Tree Borrows. Neither verification nor a pull-request job installs the sysroot. Product builds stay on pinned stable Rust.
+
 ## Decision and specification index
 
 | Decision | Affected specification |

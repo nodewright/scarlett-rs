@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 recipe=$(dirname "$(realpath "$0")")
-if [[ $1 == models || $1 == creusot || $1 == verus ]]; then
+if [[ $1 == models || $1 == creusot || $1 == verus || $1 == miri ]]; then
     cd tools/quality # standalone native install; QUALITY_BIN is absolute
 else
     cd /opt/recipe
@@ -63,6 +63,16 @@ install_models() {
     install_extractor
 }
 if [[ $1 == models ]]; then install_models; exit; fi
+install_miri() (
+    set -euo pipefail
+    rustup toolchain install "$MIRI_RUST_TOOLCHAIN" --profile minimal --component miri,rust-src --no-self-update
+    # CI verifies as the caller's UID with a fresh HOME, so prebuild libstd
+    # outside the provisioning user's cache. The test job never runs setup.
+    export MIRI_SYSROOT="$QUALITY_BIN/models/miri-$MIRI_RUST_TOOLCHAIN"
+    CARGO_HOME="$temp/cargo" cargo +"$MIRI_RUST_TOOLCHAIN" miri setup
+    chmod -R a+rX "$MIRI_SYSROOT"
+)
+if [[ $1 == miri ]]; then install_miri; exit; fi
 install_verus() (
     set -euo pipefail
     mkdir -p "$QUALITY_BIN/models"
@@ -121,4 +131,5 @@ CARGO_HOME="$temp/cargo" cargo install --locked --root "$HOME/.cargo" --version 
 fetch "$release/model-checking/kani/releases/download/kani-$KANI_VERSION/kani-$KANI_VERSION-x86_64-unknown-linux-gnu.tar.gz" 32e2b484d73ede0bbf64a2cf0879c4259422497d8aec4ee67d448de9ae7843d3
 cargo kani setup --use-local-bundle "$temp/download"
 install_models
+install_miri
 install_verus
