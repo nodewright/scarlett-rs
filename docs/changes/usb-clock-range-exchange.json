@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "f332fe5b80654cd4cb6e4a25db617b19ebea526b",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/clock_exchange.rs"],
+  "package": "audio-core",
+  "suite": "clock_range_exchange",
+  "test": "read_the_matching_complete_table_on_the_resolved_clock",
+  "failure": "only a complete table establishes clock rate support",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Read the count and full sampling-frequency RANGE table from the same frequency-readable nonzero source. Preserve the probed count to validate the table echo; distinguish an unusable reply from a valid table that does not advertise the requested Solo rate.",
+  "proofs": ["clock_exchange::proofs::clock_range_requires_both_matching_reads"],
+  "empirical": "The caller resolves the clock for this attachment and serializes both reads. The backend returns actual successful reply bytes or an error. Host checks do not establish device-advertised rates, the current rate, clock stability or pacing."
+}

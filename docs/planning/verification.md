@@ -67,6 +67,14 @@ The [regression](../../crates/audio-core/tests/clock_range_reply.rs) covers sing
 
 Kani checked `range_frame_matches_probe_and_usb_limit` on arbitrary valid slices and counts against widened length arithmetic (0/89 failed, 2/2 covers). `range_membership_checks_even_the_row_after_a_hit` checked the public decoder on two rows: a singleton followed by an arbitrary interval with a zero- or four-hertz step. The query and endpoints span all `u32` values; the independent grid oracle compares low bits (unwind 5, 0/161 failed, 3/3 covers). The Creusot contract covers the other resolutions and table sizes.
 
+### Reading a clock-frequency range — USB-01
+
+[`SoloStreamClock::read_rate_support`](../../crates/audio-core/src/clock_exchange.rs) connects [request sizing](#sizing-clock-frequency-range-reads--usb-01) to [table validation](#interpreting-a-complete-clock-frequency-range-reply--usb-01). A zero source ID or missing frequency-read bit prevents both transfers. A successful two-byte probe with 1–5,461 entries permits a second `RANGE` on the same interface and source. The method retains the count across reads, so the backend may reuse its receive buffer. Only a complete, matching table gives a yes/no answer. An invalid reply gives `None`; a transport error is returned at the failing call without retry.
+
+The four [recording-reader tests](../../crates/audio-core/tests/clock_range_exchange.rs) failed at `f332fe5` and passed unchanged on the implementation. They use the clock resolved from the cached Solo configuration with a synthetic six-rate table, and a second interface/source to check targeting. They distinguish absence from a malformed later row, reject a changed count, check the last representable request size and propagate either transfer's error. In isolated copies, authorizing reads with the clock-validity bit instead, or retaining the probed count in big-endian order, each failed its regression and the Kani exchange assertion.
+
+The backend must provide successful transfers' actual lengths on the attachment that supplied the descriptors. This host query neither changes a clock nor measures its active frequency or packet cadence.
+
 ### Clock-frequency readback — USB-01
 
 The [offline codec](../../crates/audio-core/src/solo_control.rs) constructs a UAC2 sampling-frequency `CUR` setup packet for a resolved interface and nonzero clock-source ID. It accepts a reply only at four bytes and returns its little-endian value only for the six Solo rates in SPEC-002. The [fixtures](../../crates/audio-core/tests/solo_clock.rs) include the [stock descriptor's target](hardware-baseline.md#configuration-fixture), a second target, all six rates and malformed replies. Both named assertions failed at `6a39ae1` and passed unchanged on the implementation.
