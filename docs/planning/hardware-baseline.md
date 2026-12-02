@@ -49,9 +49,30 @@ For each rate, run `aplay -D hw:USB,0 -t raw -c 2 -f S32_LE -r "$rate" -d 3 /dev
 
 During playback alone, capture was stopped with its PCM closed and its interface at alt 0 in all three snapshots. Duplex showed both streams running in stereo `S32_LE`. All clients exited successfully without reporting an xrun. Afterward both interfaces returned to alt 0, both streams stopped, and the ALSA control contents matched their pre-test snapshot. These observations address active interfaces in [ADR-010](../adrs/ADR-010-solo-clock-selection.md); they do not supply individual USB packet lengths, timestamps or accumulated frame counts.
 
+### Stock isochronous packet trace — 2026-12-02
+
+**Result:** on this Solo, stock playback ran with no capture URBs at 44.1, 48 and 96 kHz. In both playback-only and duplex, the measured OUT packet sequence matched a bus-synchronous nominal schedule throughout each selected 8,000-microframe window. At 44.1 kHz that means 3,900 five-frame packets and 4,100 six-frame packets, in a phase-dependent order. This supports a bus-synchronous playback candidate under [ADR-010](../adrs/ADR-010-solo-clock-selection.md); it does not measure an on-wire clock or qualify the Rust driver.
+
+At 08:58:58–08:59:23 CET the high-speed `1235:8211`, revision `0645`, was at port `7-4`, bus/device `007/008`, on `snd_usb_audio` with `lowlatency=Y`. Kernel and ALSA versions were as in the earlier altsetting runs. Each client used the commands above with `-d 4`: four seconds of stereo `S32_LE` silence, adding input to `/dev/null` for duplex. During streaming, interface 1/2 alts were `1/0` for playback and `1/1` for duplex, and both active PCMs reported the requested rate.
+
+| Rate (Hz) | Mode | OUT requested = completed bytes/packet | IN requested → completed bytes/packet | OUT / IN frames per 8,000 packets | Observed OUT / IN descriptors per URB in sample |
+| ---: | --- | --- | --- | --- | --- |
+| 44,100 | Playback | 40 or 48 | Inactive | 44,100 / — | 42–44 / — |
+| 44,100 | Duplex | 40 or 48 | 72 → 40 or 48 | 44,100 / 44,100 | 42–44 / 8 |
+| 48,000 | Playback | 48 | Inactive | 48,000 / — | 46–48 / — |
+| 48,000 | Duplex | 48 | 72 → 48 | 48,000 / 48,000 | 46–48 / 8 |
+| 96,000 | Playback | 96 | Inactive | 96,000 / — | 46–48 / — |
+| 96,000 | Duplex | 96 | 144 → 96 | 96,000 / 96,000 | 46–48 / 8 |
+
+**Acquisition and completeness.** The binary [usbmon API](https://docs.kernel.org/usb/usbmon.html) supplied both URB events and the complete ISO descriptor vectors. Only bus 7 was opened, read-only. The unprivileged reader selected the rediscovered device number, isochronous transfer type and endpoints `0x01`/`0x81` before reading descriptor metadata. It did not retain transfer payloads, unrelated events or raw URB addresses. For each of the 32,386 selected events, the number of captured descriptors equaled the URB's declared packet count; monitor drops were zero. All 16,193 submissions paired with completions by endpoint and transient URB identifier before reuse. No capture URBs on `0x81` occurred anywhere in the playback-only runs. The 36 capture completions with `-ECONNRESET` were at the ends of the three duplex runs, outside the samples. No client reported an xrun. Both PCMs closed, both alts returned to zero, controls matched, and the temporarily loaded `usbmon` module was removed after its reader closed.
+
+**Sample and timing.** For each active endpoint start at the first completion at or after the one-second settings snapshot. Retain both events' metadata through the URB containing packet 8,000; count only the first 8,000 packets. The [six trace fixtures](../../crates/audio-core/tests/fixtures/solo-0645-stock-iso/) have one paired URB per row: endpoint, submission/completion timestamps in Unix microseconds, completion `start_frame`, interval, descriptor count and the two ordered byte-length vectors. In each sample all URBs and completed descriptors succeeded, offsets matched their submissions, and `start_frame` advanced by the preceding descriptor count modulo 16,384. Every interval was one high-speed microframe. OUT host completion gaps were 5,245–5,512 µs at 44.1 kHz and 5,745–6,035 µs across the integral rates. IN gaps across the three duplex windows were 986–1,014 µs. These are host observations for grouped URBs, not individual packet timestamps. Stock grouping does not set the candidate's `nr_packs`.
+
+The [offline replay](verification.md#stock-trace-windows--usb-03) checks the prefix counts and the existing production packet admission function. Implementation of the candidate scheduler, all-six-rate checks and guest playback-only/duplex qualification remain open.
+
 ### Next bench session
 
-1. Use the stock driver for playback-only and duplex traces as specified in ADR-010; keep packet metadata rather than recorded audio. Compare packet lengths and accumulated frame counts against the [active interface observations](#stock-playback-and-duplex-altsettings--2026-12-02).
+1. Use the [stock packet trace](#stock-isochronous-packet-trace--2026-12-02) as the reference when qualifying candidate playback alone and in duplex in the guest.
 2. Measure stock physical round-trip latency and xruns on the same port and graph that the candidate will use. Patch a line output to **input 2 in line mode**, keep direct monitoring off to avoid a feedback path, and use conservative levels. Record effective settings, load, levels and the full measurement distribution. Restore prior routing and controls afterward.
 3. Inventory vendor operations using public references and observed behavior. Separate “readable”, “writable”, “persistent”, and “unknown”; leave undocumented capabilities unadvertised until verified. Skip persistent writes during discovery.
 4. Reserve the guest exclusively for the Solo when testing the new driver. Exercise disconnect, teardown and rebind there before any host trial. No physical stream, passthrough, unbind, persistent write or benchmark was part of the planning inspection.
