@@ -1,4 +1,7 @@
-use audio_core::{SoloPlaybackClock, solo_playback_packet_bytes};
+use audio_core::{
+    SoloPlaybackClock, packing::UrbPacking, playback_submission::SoloPlaybackStream,
+    ring::ConsumerCursor, solo_playback_packet_bytes,
+};
 use std::{fs, path::Path};
 
 const MICROFRAMES_PER_SECOND: u64 = 8_000;
@@ -105,5 +108,57 @@ fn stock_windows_match_the_observed_phase_and_playback_admission() {
         (96_000, "duplex", 0, 0),
     ] {
         replay(rate, mode, playback, capture);
+    }
+}
+
+#[test]
+fn regrouped_submissions_preserve_the_fractional_stock_out_windows() {
+    // Stock URBs group differently. Flatten their OUT descriptors and replay
+    // the same service order at each permitted candidate grouping.
+    let fifo: [[u8; 8]; 97] = core::array::from_fn(|i| [u8::try_from(i).unwrap(); 8]);
+    for (mode, phase) in [("playback", 61), ("duplex", 4)] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "tests/fixtures/solo-0645-stock-iso/44100-{mode}.tsv"
+        ));
+        let trace = fs::read_to_string(path).unwrap();
+        let out: Vec<u32> = trace
+            .lines()
+            .filter(|row| row.starts_with("01\t"))
+            .flat_map(|row| {
+                let columns: Vec<_> = row.split('\t').collect();
+                lengths(columns[6], columns[5].parse().unwrap())
+            })
+            .take(8_000)
+            .collect();
+        assert_eq!(out.len(), 8_000);
+        let mut clock = SoloPlaybackClock::new(44_100, 200).unwrap();
+        for _ in 0..phase {
+            clock = clock.plan_packet().1;
+        }
+        for packing in [UrbPacking::One, UrbPacking::Two, UrbPacking::Four] {
+            let mut head = ConsumerCursor {
+                sequence: u32::MAX - 5,
+                slot: 94,
+            };
+            let mut stream = SoloPlaybackStream::new(clock, head, packing);
+            let mut transfer = [[0; 8]; 24];
+            for packets in out.chunks_exact(usize::from(packing.microframes())) {
+                let frames = packets.iter().sum::<u32>() / 8;
+                let tail = head.sequence.wrapping_add(97);
+                let next = stream
+                    .submit(tail, &fifo, &mut transfer, |lengths, data| {
+                        assert_eq!(lengths, packets);
+                        assert_eq!(data.len(), frames as usize);
+                        for (i, frame) in data.iter().enumerate() {
+                            assert_eq!(frame, &fifo[(head.slot as usize + i) % fifo.len()]);
+                        }
+                        Ok::<(), ()>(())
+                    })
+                    .unwrap();
+                head.sequence = head.sequence.wrapping_add(frames);
+                head.slot = (head.slot + frames) % 97;
+                assert_eq!(next, head);
+            }
+        }
     }
 }

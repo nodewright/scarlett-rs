@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "640e385ae3c19af81653f6efa21d7d91b96471ff",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/playback_submission.rs", "crates/audio-core/src/synchronous_playback.rs"],
+  "package": "audio-core",
+  "suite": "playback_submission",
+  "test": "accepted_urbs_alone_consume_the_fractional_fifo_prefix",
+  "failure": "return the refusal without consuming the staged prefix",
+  "adr": "docs/adrs/ADR-006-usb-packing-and-pacing.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-03",
+  "rationale": "One serialized playback owner stages packed descriptors and the corresponding FIFO prefix. Release the read cursor and fractional credit together only on backend acceptance. A retry of a refused submission must stage the same service intervals.",
+  "proofs": ["playback_submission::proofs::accepted_submission_alone_commits_the_entire_clock_and_cursor"],
+  "empirical": "The caller supplies stable storage, a tail observed from the same FIFO, the configured clock and idle-selected packing. The backend must truthfully report whether it has accepted the URB and manage its buffer until completion. DMA, concurrent ring ownership, USB service timing, underrun policy and callback teardown remain separate."
+}

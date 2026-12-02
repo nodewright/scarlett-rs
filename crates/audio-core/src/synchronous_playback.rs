@@ -131,6 +131,16 @@ verus! {
 }
 
 #[cfg(kani)]
+impl kani::Arbitrary for SoloPlaybackClock {
+    fn any() -> Self {
+        let rate_hz = kani::any();
+        let remainder = kani::any();
+        kani::assume(solo_rate_supported(rate_hz) && remainder < 8_000);
+        Self { rate_hz, remainder }
+    }
+}
+
+#[cfg(kani)]
 mod proofs {
     use super::*;
     use crate::solo_playback_packet_bytes;
