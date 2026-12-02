@@ -2,6 +2,8 @@
 
 **Deliverable:** a daily-usable Phase 1 stack for the existing Solo; M5 demonstrates an extensibility boundary. Designing the IronWave PCB, analog front end, PCIe transport and firmware is a later project. Keep the [imported workspace layout](../../README.md#original-plans); create each directory when it has a buildable or checkable artifact.
 
+The [GitHub milestones](https://github.com/EpicBlackWolfZ/Scarlett-RS/milestones) track the remaining work, dependencies and evidence for M1–M5. Close a work item against its own acceptance criteria; host or model evidence cannot close a guest or physical qualification item.
+
 ## Phases and first handoffs
 
 The numbered delivery phases below are work packages inside the Scarlett-first architecture. Only the last prepares the IronWave interface; it does not start the board build.
@@ -24,7 +26,7 @@ The [production playback calculator](verification.md#synchronous-playback-calcul
 
 **Configuration walking:** `validate_solo_streaming_endpoints` checks the whole configuration’s framing and requires the matching endpoint and stereo PCM format in each selected altsetting. The [USB-01 format checks](../specs/SPEC-002-usb-and-controls.md#usb-01--solo-audiostreaming-formats) use the 271-byte stock fixture and mismatched declarations for both directions.
 
-**Lifecycle:** the [host-side INV-01 model and Rust replay](verification.md#host-lifecycle--usb-04-inv-01) cover probe, streaming, drain, resume, recovery and unplug with explicit restart. The driver must connect those events to real URB, control and power callbacks in the guest. **Next host-side decision:** settle the ABI wire layout and coherent telemetry snapshot/lifetime contract at the M1 ABI checkpoint below. The independent bench item remains the stock loopback baseline.
+**Lifecycle:** the [host-side INV-01 model and Rust replay](verification.md#host-lifecycle--usb-04-inv-01) cover probe, streaming, drain, resume, recovery and unplug with explicit restart. The driver must connect those events to real URB, control and power callbacks in the guest. [ADR-013](../adrs/ADR-013-telemetry-publication.md) settles the telemetry snapshot and lifetime contract; the [publication model](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/65) and [numeric tables](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/66) are separate M1 items.
 
 ## Milestones and dependencies
 
@@ -38,7 +40,7 @@ The [production playback calculator](verification.md#synchronous-playback-calcul
 
 ## Design checkpoints before the relevant implementation
 
-- **ABI freeze (M1):** settle byte offsets, endianness, reserved bytes, major/minor compatibility, unknown flags and how USB-only metrics are represented on PCIe. Decide what a coherent snapshot means with RX, TX and reset writers; individual atomic fields do not guarantee a consistent multi-field reset. Specify page lifetime for open mappings after unplug.
+- **ABI freeze (M1):** apply ADR-013's endian, compatibility, validity, reset and lifetime rules. Review exact offsets, histogram edges and queue-depth limits before freezing the tables; check initialized wire formats and old-client behavior.
 - **Safe/unsafe boundary (M1/M2):** show how a safe, allocation-free generic SPSC and mmap reader satisfy ADR-002’s unsafe-code quarantine. The [ring primitive review](verification.md#ring-capacity-and-wrap--inv-03) records usable capacities, partial writes and wrap constraints. Audit the chosen primitive and account for its trust boundary. If this cannot be done under the accepted rule, bring evidence for an ADR review before introducing an exception.
 - **Kernel build (M1/M2):** pin a kernel commit/config, matching Rust/LLVM/bindings and guest tooling. Confirm USB/ALSA symbols are available to an out-of-tree module and which sanitizers run together. Provide the reproducible `just test-vm` entry from ADR-009 when wiring the local/CI gate; orchestration behind it can use Task.
 - **Profile semantics (M4):** SPEC-001 rejects live retuning with `EBUSY`, while SPEC-003 promises one-click changes across two systems. Define the stream-quiesce policy, concurrency handling, readback and recovery before exposing the switch. The persistent MSD operation is outside this transaction.
