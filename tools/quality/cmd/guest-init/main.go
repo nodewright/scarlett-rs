@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -31,6 +32,54 @@ func verifyConfig(data []byte, digest string) error {
 		if !strings.Contains(lines, "\n"+line+"\n") {
 			return fmt.Errorf("booted kernel missing %s", line)
 		}
+	}
+	return nil
+}
+
+// Exercise the in-tree module on the empty virtual bus before any passthrough.
+func stockModuleRoundTrip() error {
+	const driver = "/sys/bus/usb/drivers/snd-usb-audio"
+	if err := requireNoModules(driver); err != nil {
+		return fmt.Errorf("before stock load: %w", err)
+	}
+	if err := busybox("depmod", "-a"); err != nil {
+		return err
+	}
+	if err := busybox("modprobe", "snd-usb-audio"); err != nil {
+		return err
+	}
+	owner, err := filepath.EvalSymlinks(driver + "/module")
+	if err != nil {
+		return fmt.Errorf("resolve stock USB driver owner: %w", err)
+	}
+	if owner != "/sys/module/snd_usb_audio" {
+		return fmt.Errorf("unexpected stock USB driver owner %q", owner)
+	}
+	if err := busybox("modprobe", "-r", "snd-usb-audio"); err != nil {
+		return err
+	}
+	return requireNoModules(driver)
+}
+
+func busybox(args ...string) error {
+	if output, err := exec.Command("/busybox", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("%s: %w: %s", strings.Join(args, " "), err, output)
+	}
+	return nil
+}
+
+func requireNoModules(driver string) error {
+	if _, err := os.Lstat(driver); err == nil {
+		return fmt.Errorf("unexpected registered driver %s", driver)
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	data, err := os.ReadFile("/proc/modules")
+	if err != nil {
+		return err
+	}
+	if len(data) != 0 {
+		return fmt.Errorf("expected no loaded modules: %s", data)
 	}
 	return nil
 }
@@ -83,12 +132,16 @@ func checkGuest() error {
 			return fmt.Errorf("unexpected non-root USB device")
 		}
 	}
+	if err := stockModuleRoundTrip(); err != nil {
+		return err
+	}
 	taint, err := os.ReadFile("/proc/sys/kernel/tainted")
 	if err != nil || strings.TrimSpace(string(taint)) != "0" {
 		return fmt.Errorf("expected untainted kernel, got %q (%v)", taint, err)
 	}
 	fmt.Printf("guest kernel %s config %s\n", expectedRelease, expectedConfig)
 	fmt.Println(strings.Join(required, " "))
+	fmt.Println("SCARLETT_STOCK_MODULE_ROUNDTRIP_OK")
 	fmt.Println("SCARLETT_NO_DEVICE_BOOT_OK")
 	return nil
 }
