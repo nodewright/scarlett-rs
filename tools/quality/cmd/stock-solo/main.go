@@ -3,11 +3,171 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 )
 
+var (
+	physicalPort = regexp.MustCompile(`^[1-9][0-9]*-[1-9][0-9]*(\.[1-9][0-9]*)*$`)
+	cardName     = regexp.MustCompile(`^card[0-9]+$`)
+	pcmName      = regexp.MustCompile(`^pcm[0-9]+[cp]$`)
+	subName      = regexp.MustCompile(`^sub[0-9]+$`)
+)
+
+func requireValue(path, want string) error {
+	value, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(value)) != want {
+		return fmt.Errorf("%s: expected %s", path, want)
+	}
+	return nil
+}
+
+func requireSame(path string, want os.FileInfo) error {
+	found, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(found, want) {
+		return fmt.Errorf("unexpected owner or attachment at %s", path)
+	}
+	return nil
+}
+
+func soundCard(sound string) (string, error) {
+	entries, err := os.ReadDir(sound)
+	if err != nil {
+		return "", err
+	}
+	var card string
+	for _, entry := range entries {
+		if cardName.MatchString(entry.Name()) {
+			if card != "" {
+				return "", fmt.Errorf("multiple cards on control interface")
+			}
+			card = entry.Name()
+		}
+	}
+	if card == "" {
+		return "", fmt.Errorf("no card on control interface")
+	}
+	return card, nil
+}
+
+func requireClosed(path string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	// A busy PCM may list client details. Only read enough to match "closed\n" and EOF.
+	const closed = "closed\n"
+	prefix, err := io.ReadAll(io.LimitReader(file, int64(len(closed)+1)))
+	if err != nil {
+		return err
+	}
+	if string(prefix) != closed {
+		return fmt.Errorf("%s: PCM is not closed", path)
+	}
+	return nil
+}
+
+func checkPCMs(card string) error {
+	entries, err := os.ReadDir(card)
+	if err != nil {
+		return err
+	}
+	var capture, playback bool
+	for _, entry := range entries {
+		pcm := entry.Name()
+		if !pcmName.MatchString(pcm) {
+			continue
+		}
+		subs, err := os.ReadDir(filepath.Join(card, pcm))
+		if err != nil {
+			return err
+		}
+		found := false
+		for _, sub := range subs {
+			if subName.MatchString(sub.Name()) {
+				if err := requireClosed(filepath.Join(card, pcm, sub.Name(), "status")); err != nil {
+					return err
+				}
+				found = true
+			}
+		}
+		if !found {
+			return fmt.Errorf("%s: no PCM substreams", pcm)
+		}
+		if strings.HasSuffix(pcm, "c") {
+			capture = true
+		} else {
+			playback = true
+		}
+	}
+	if !capture || !playback {
+		return fmt.Errorf("expected both capture and playback PCMs on %s", card)
+	}
+	return nil
+}
+
 func checkStock(sys, asound, port string) (string, error) {
-	return "", nil
+	if !physicalPort.MatchString(port) {
+		return "", fmt.Errorf("expected a physical USB port such as 7-4 or 7-4.1")
+	}
+	device := filepath.Join(sys, "bus/usb/devices", port)
+	attached, err := os.Stat(device)
+	if err != nil {
+		return "", err
+	}
+	for _, attr := range []struct{ name, want string }{
+		{"idVendor", "1235"}, {"idProduct", "8211"}, {"speed", "480"}, {"bConfigurationValue", "1"},
+	} {
+		if err := requireValue(filepath.Join(device, attr.name), attr.want); err != nil {
+			return "", err
+		}
+	}
+	stock, err := os.Stat(filepath.Join(sys, "bus/usb/drivers/snd-usb-audio"))
+	if err != nil {
+		return "", err
+	}
+	for _, index := range []string{"0", "1", "2"} {
+		intf := filepath.Join(device, port+":1."+index)
+		if err := requireSame(filepath.Join(intf, "driver"), stock); err != nil {
+			return "", err
+		}
+		if index != "0" {
+			if err := requireValue(filepath.Join(intf, "bAlternateSetting"), "0"); err != nil {
+				return "", err
+			}
+		}
+	}
+	sound := filepath.Join(device, port+":1.0", "sound")
+	card, err := soundCard(sound)
+	if err != nil {
+		return "", err
+	}
+	owner, err := os.Stat(filepath.Join(sound, card))
+	if err != nil {
+		return "", err
+	}
+	class := filepath.Join(sys, "class/sound", card)
+	if err := requireSame(class, owner); err != nil {
+		return "", err
+	}
+	if err := checkPCMs(filepath.Join(asound, card)); err != nil {
+		return "", err
+	}
+	// Recheck the attachment and class link around the separate ALSA procfs reads.
+	if err := requireSame(class, owner); err != nil {
+		return "", err
+	}
+	return card, requireSame(device, attached)
 }
 
 func main() {
