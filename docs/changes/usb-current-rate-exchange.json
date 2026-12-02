@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "19030610f783ca43cdb331b30d76fcc03427763b",
+  "paths": ["crates/audio-core/src/clock_exchange.rs"],
+  "package": "audio-core",
+  "suite": "clock_current_reads",
+  "test": "current_rate_comes_from_one_frequency_read",
+  "failure": "report the frequency from the matching CUR read",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Read the resolved nonzero source only when its frequency control is readable. Return only the supported hertz decoded from the actual four-byte CUR reply, or the transport error without retry.",
+  "proofs": ["clock_exchange::proofs::current_rate_requires_one_matching_frequency_read"],
+  "empirical": "The backend must serialize reads on the same attachment and return only bytes actually received. A synthetic reported rate does not establish a hardware setting or packet cadence."
+}

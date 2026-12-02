@@ -1,7 +1,10 @@
 //! Read-only UAC2 clock queries for a resolved Solo stream.
 
 use crate::SoloStreamClock;
-use crate::solo_control::{ClockRangeRead, solo_clock_range_supports};
+use crate::solo_control::{
+    ClockRangeRead, clock_frequency_request, clock_validity_request, decode_clock_validity,
+    decode_solo_clock_rate, solo_clock_range_supports,
+};
 
 /// Serialized `AudioControl` reads on the attachment that supplied the descriptors.
 pub trait ClockReader {
@@ -17,25 +20,40 @@ pub trait ClockReader {
 
 impl SoloStreamClock {
     /// Read this source's reported sampling frequency in hertz.
+    /// An unreadable source, wrong reply length or rate outside the Solo profile
+    /// gives `None`. This does not query clock validity or the supported range.
     ///
     /// # Errors
     /// Returns the transport error from the frequency read.
     pub fn read_current_rate<T: ClockReader>(
         self,
-        _transport: &mut T,
+        transport: &mut T,
     ) -> Result<Option<u32>, T::Error> {
-        Ok(None)
+        if self.source_controls & 1 == 0 {
+            return Ok(None);
+        }
+        let Some(setup) = clock_frequency_request(self.control_interface, self.source_id) else {
+            return Ok(None);
+        };
+        Ok(decode_solo_clock_rate(transport.read(setup)?))
     }
 
     /// Read this source's clock-validity flag independently of its frequency.
+    /// A complete zero byte gives `Some(false)`; an unreadable source or
+    /// malformed reply gives `None`.
     ///
     /// # Errors
     /// Returns the transport error from the validity read.
     pub fn read_validity<T: ClockReader>(
         self,
-        _transport: &mut T,
+        transport: &mut T,
     ) -> Result<Option<bool>, T::Error> {
-        Ok(None)
+        let Some(setup) =
+            clock_validity_request(self.control_interface, self.source_id, self.source_controls)
+        else {
+            return Ok(None);
+        };
+        Ok(decode_clock_validity(transport.read(setup)?))
     }
 
     /// Probe the subrange count, then read the table on the same clock source.
@@ -85,6 +103,107 @@ impl SoloStreamClock {
 #[cfg(kani)]
 mod proofs {
     use super::*;
+
+    struct CurrentRead<'a> {
+        setup: Option<[u8; 8]>,
+        reply: Result<&'a [u8], u8>,
+    }
+
+    impl ClockReader for CurrentRead<'_> {
+        type Error = u8;
+
+        fn read(&mut self, setup: [u8; 8]) -> Result<&[u8], u8> {
+            kani::assert(self.setup.is_none(), "a CUR query never retries");
+            self.setup = Some(setup);
+            self.reply
+        }
+    }
+
+    fn current_query<'a>(bytes: &'a [u8]) -> (SoloStreamClock, CurrentRead<'a>) {
+        let clock = SoloStreamClock {
+            control_interface: kani::any(),
+            source_id: kani::any(),
+            source_controls: kani::any(),
+        };
+        let reply = if kani::any() {
+            Ok(bytes)
+        } else {
+            Err(kani::any())
+        };
+        (clock, CurrentRead { setup: None, reply })
+    }
+
+    #[kani::proof]
+    fn current_rate_requires_one_matching_frequency_read() {
+        let bytes = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let (clock, mut io) = current_query(bytes);
+        let readable = clock.source_id != 0 && clock.source_controls & 1 != 0;
+        let expected = if readable {
+            io.reply.map(|data| match *data {
+                [a, b, c, d] => match u32::from_le_bytes([a, b, c, d]) {
+                    hz @ (44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000) => Some(hz),
+                    _ => None,
+                },
+                _ => None,
+            })
+        } else {
+            Ok(None)
+        };
+        let result = clock.read_current_rate(&mut io);
+        let setup = [
+            0xa1,
+            1,
+            0,
+            1,
+            clock.control_interface,
+            clock.source_id,
+            4,
+            0,
+        ];
+        kani::assert(
+            io.setup == readable.then_some(setup) && result == expected,
+            "report only the complete frequency CUR on its readable source",
+        );
+        kani::cover!(io.setup.is_none() && clock.source_controls == 4 && clock.source_id != 0);
+        kani::cover!(result == Ok(Some(192_000)));
+        kani::cover!(io.setup.is_some() && bytes.len() > 4 && result == Ok(None));
+        kani::cover!(result.is_err());
+    }
+
+    #[kani::proof]
+    fn validity_requires_one_matching_validity_read() {
+        let bytes = kani::arbitrary::any_slice_ref_unbounded::<u8>();
+        let (clock, mut io) = current_query(bytes);
+        let readable = clock.source_id != 0 && clock.source_controls & 4 != 0;
+        let expected = if readable {
+            io.reply.map(|data| match *data {
+                [byte] => Some(byte != 0),
+                _ => None,
+            })
+        } else {
+            Ok(None)
+        };
+        let result = clock.read_validity(&mut io);
+        let setup = [
+            0xa1,
+            1,
+            0,
+            2,
+            clock.control_interface,
+            clock.source_id,
+            1,
+            0,
+        ];
+        kani::assert(
+            io.setup == readable.then_some(setup) && result == expected,
+            "report only the complete validity CUR on its readable source",
+        );
+        kani::cover!(io.setup.is_none() && clock.source_controls == 1 && clock.source_id != 0);
+        kani::cover!(result == Ok(Some(false)));
+        kani::cover!(result == Ok(Some(true)) && bytes[0] == 0x80);
+        kani::cover!(io.setup.is_some() && bytes.len() > 1 && result == Ok(None));
+        kani::cover!(result.is_err());
+    }
 
     struct Reader<'a> {
         target: SoloStreamClock,
