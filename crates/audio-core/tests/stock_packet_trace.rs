@@ -1,7 +1,8 @@
 use audio_core::solo_playback_packet_bytes;
 use std::{fs, path::Path};
 
-const SAMPLE: u64 = 8_000;
+const MICROFRAMES_PER_SECOND: u64 = 8_000;
+const SAMPLE: u64 = MICROFRAMES_PER_SECOND; // one second of service intervals
 
 #[derive(Default)]
 struct Window {
@@ -68,7 +69,7 @@ fn replay(rate: u32, mode: &str, playback_phase: u64, capture_phase: u64) {
             if window.packets < SAMPLE {
                 window.packets += 1;
                 window.frames += u64::from(frames);
-                let through = |n| n * u64::from(rate) / SAMPLE;
+                let through = |n| n * u64::from(rate) / MICROFRAMES_PER_SECOND;
                 assert_eq!(
                     window.frames,
                     through(phase + window.packets) - through(phase),
