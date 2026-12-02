@@ -10,7 +10,7 @@ publish = false
 path = "lib.rs"
 
 [dependencies]
-creusot-std = { version = "=0.15.0", default-features = false, features = ["creusot-deps"] }
+creusot-std = { version = "=0.16.0", default-features = false, features = ["creusot-deps"] }
 
 [lints.rust]
 warnings = "deny"
