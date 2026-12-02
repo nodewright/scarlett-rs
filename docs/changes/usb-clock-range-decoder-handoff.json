@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "34f2f94c821762a1573a11882fd06ce6a9052cfa",
+  "paths": ["crates/audio-core/src/clock_exchange.rs"],
+  "package": "audio-core",
+  "suite": "clock_range_exchange",
+  "test": "read_the_matching_complete_table_on_the_resolved_clock",
+  "failure": "",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Factor the existing exchange at its decoder call to verify transport ordering and the exact decoder inputs for arbitrary reply lengths. The public query still uses the production table decoder and preserves the previously tested results.",
+  "proofs": ["clock_exchange::proofs::clock_range_requires_both_matching_reads", "clock_exchange::proofs::rate_query_reports_membership_for_the_requested_hertz"],
+  "empirical": "The reader must supply actual completions from the same attachment. The all-length transport proof observes the decoder call; the public-entry proof uses a two-row table, and the separate Creusot contract covers the production decoder across table sizes."
+}
