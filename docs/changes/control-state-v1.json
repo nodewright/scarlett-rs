@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "6fe38818b59b838082511fabdd764cfbb8bb7ce8",
+  "red": "a2a5147be885e3f5a8c3f524d38ea62cbe79759b",
   "paths": ["crates/audio-proto/src/control_state.rs", "crates/audio-proto/src/lib.rs", "crates/audio-proto/src/output_header.rs"],
   "package": "audio-proto",
   "suite": "control_state",

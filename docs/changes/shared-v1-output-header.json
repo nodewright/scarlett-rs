@@ -1,6 +1,6 @@
 {
   "kind": "characterization",
-  "red": "6fe38818b59b838082511fabdd764cfbb8bb7ce8",
+  "red": "a2a5147be885e3f5a8c3f524d38ea62cbe79759b",
   "paths": ["crates/audio-proto/src/device_info.rs", "crates/audio-proto/src/output_header.rs"],
   "package": "audio-proto",
   "suite": "device_info_boundaries",
