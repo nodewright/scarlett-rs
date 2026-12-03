@@ -122,7 +122,7 @@ func checkPCMs(card string) error {
 	return nil
 }
 
-func checkStockInterfaces(device, port string, stock os.FileInfo) error {
+func checkSoloDevice(device string) error {
 	for _, attr := range []struct{ name, want string }{
 		{"idVendor", "1235"}, {"idProduct", "8211"}, {"speed", "480"}, {"bConfigurationValue", "1"},
 	} {
@@ -130,6 +130,10 @@ func checkStockInterfaces(device, port string, stock os.FileInfo) error {
 			return err
 		}
 	}
+	return nil
+}
+
+func checkStockInterfaces(device, port string, stock os.FileInfo) error {
 	for _, index := range []string{"0", "1", "2"} {
 		intf := filepath.Join(device, port+":1."+index)
 		if err := requireSame(filepath.Join(intf, "driver"), stock); err != nil {
@@ -159,6 +163,9 @@ func checkStock(sys, asound, port string) (*stockObservation, error) {
 	}
 	defer attached.Close()
 	device := fdPath(attached)
+	if err := checkSoloDevice(device); err != nil {
+		return nil, err
+	}
 	driverPath := filepath.Join(sys, "bus/usb/drivers/snd-usb-audio")
 	driver, err := os.Open(driverPath)
 	if err != nil {
@@ -198,6 +205,9 @@ func checkStock(sys, asound, port string) (*stockObservation, error) {
 	}
 	address, err := checkCardAddressAndPCMs(device, port, fdPath(procCard))
 	if err != nil {
+		return nil, err
+	}
+	if err := checkSoloDevice(device); err != nil {
 		return nil, err
 	}
 	if err := checkStockInterfaces(device, port, stock); err != nil {
