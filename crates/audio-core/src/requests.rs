@@ -20,6 +20,10 @@ pub struct RequestId<'a> {
     serial: NonZeroU64,
 }
 
+/// A completion handed to a single worker.
+#[must_use]
+pub struct DeferredRequest<'a>(RequestId<'a>);
+
 /// One stream's lifecycle and outstanding reservations.
 pub struct RequestOwner<'a, const N: usize> {
     identity: &'a u8,
@@ -99,6 +103,27 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
         }
         *entry = None;
         Some(id.slot)
+    }
+
+    /// Hand a matching giveback to the worker without releasing its slot.
+    #[must_use]
+    pub fn defer<'id>(&mut self, id: RequestId<'id>) -> Option<DeferredRequest<'id>> {
+        Some(DeferredRequest(id))
+    }
+
+    /// Run final delivery if still running, then retire the work.
+    ///
+    /// # Errors
+    /// Returns the token if it does not match this owner.
+    pub fn finish_deferred<'id, T>(
+        &mut self,
+        work: DeferredRequest<'id>,
+        deliver: impl FnOnce(usize) -> T,
+    ) -> Result<Option<T>, DeferredRequest<'id>> {
+        let Some(slot) = self.finish(work.0) else {
+            return Err(work);
+        };
+        Ok((self.life.phase() == crate::lifecycle::Phase::Running).then(|| deliver(slot)))
     }
 }
 
