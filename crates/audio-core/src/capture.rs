@@ -4,8 +4,10 @@ use crate::capture_packet_range;
 use core::ops::Range;
 
 mod grant;
+mod layout;
 mod packet;
 
+pub use layout::{CaptureCompletion, SoloCaptureLayout};
 pub use packet::CapturePacket;
 
 impl CapturePacket {
