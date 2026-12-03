@@ -113,7 +113,15 @@ fn count_saturation_leaves_the_last_free_slot_available() {
             }
             assert_eq!(owner.lifecycle().inflight(), u16::MAX);
             assert!(owner.reserve(SLOTS - 1).is_none());
-            assert_eq!(owner.finish(first), Some(0));
+            let successor = owner
+                .reserve_successor(first)
+                .ok()
+                .flatten()
+                .expect("matching giveback makes room even at the count limit");
+            assert_eq!(owner.lifecycle().inflight(), u16::MAX);
+            assert!(owner.finish(first).is_none());
+            assert!(owner.reserve(SLOTS - 1).is_none());
+            assert_eq!(owner.finish(successor), Some(0));
             assert!(owner.reserve(SLOTS - 1).is_some());
             assert_eq!(owner.lifecycle().inflight(), u16::MAX);
         })
