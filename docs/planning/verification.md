@@ -395,7 +395,7 @@ The [pinned x86-64 guest](../../test/virtme/README.md) ran the production reques
 
 The choice of worker join matters for the Rust case: the queue transfers a strong reference to the work function. A raw `cancel_work_sync` can remove pending work without invoking that function to recover the reference. The [one-shot fixture](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7367202229) kept the coordinator’s reference alive and flushed the accepted work after closing admission to further enqueues.
 
-**Interface power during teardown.** A [separate guest fixture](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7371755563) paired the production ledger at `a435a77` with Linux `usb_autopm_get_interface` and `usb_autopm_put_interface`. These calls ran in a sleepable probe on a virtual bulk interface. The initial usage count was zero in these boots; the assertion used the change from the starting count. No other client changed that count during the test.
+**Interface power during teardown.** A [separate guest fixture](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7371755563) paired the production ledger at `a435a77` with Linux `usb_autopm_get_interface` and `usb_autopm_put_interface`. These calls ran in a sleepable probe on a virtual bulk interface. The initial usage count was zero in these boots; the assertion used the change from the starting count. Interpreting that change as the fixture's own reference assumes no competing power client.
 
 | Result | Reference and request accounting |
 | --- | --- |
@@ -405,7 +405,13 @@ The choice of worker join matters for the Rust case: the queue transfers a stron
 
 In the [missing-put control](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7371767580), the count was still one above baseline after retirement. The check failed before the cleanup put restored the original count. The coordinator owns its successful get; an absolute usage count cannot establish which client owns a reference.
 
-**Close with one active submitter.** In [two guest boots](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7373036994), the coordinator reserved slot 0, then parked a separate submit work item. Stop before `usb_submit_urb` rejected admission to the empty slot 1, but the previously reserved request was still able to reach USB after Stop. The coordinator released and flushed the submitter before inspecting its result. Acceptance required cancellation and joins of the callback and its worker; a pre-poisoned submission instead returned `-EPERM` and retired without a callback. In the third schedule, software Disconnect closed admission **after** USB accepted the request but **before** the submitter reported its result. The coordinator joined the submitter, killed the request, flushed the callback worker and retired the reservation before releasing power. All three paths restored the starting usage count.
+**Close with one active submitter.** In [two guest boots](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7373036994), the coordinator reserved slot 0 and started a separate submit work item. While that item was parked, closing admission rejected the empty slot 1. The coordinator released and flushed the submitter before acting on its result.
+
+| When admission closed | What happened to slot 0 |
+| --- | --- |
+| Stop before `usb_submit_urb` | USB accepted the previously reserved request after Stop. The coordinator unlinked it, joined the callback, flushed the worker and retired the reservation. |
+| Software Disconnect after USB accepted, before the submitter published its result | After joining the submitter, the coordinator killed the request, flushed the callback worker and retired the reservation. |
+| Stop before a pre-poisoned submit | USB returned `-EPERM`. The original reservation retired without a callback. |
 
 The [missing-close control](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7373020082) admitted the spare slot while the submitter was still parked and failed the assertion. The occupied slot alone would have rejected a second reservation even while running. Only the coordinator accessed the Rust ledger; the fixture scheduled one outstanding bulk request and no callback resubmissions.
 
