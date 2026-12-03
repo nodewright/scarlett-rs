@@ -143,6 +143,9 @@ func checkGuest() error {
 	if err := requireEmptyUSB("/sys"); err != nil {
 		return err
 	}
+	if err := requireLockdep("/proc"); err != nil {
+		return fmt.Errorf("before stock load: %w", err)
+	}
 	if err := stockModuleRoundTrip(); err != nil {
 		return err
 	}
@@ -151,6 +154,9 @@ func checkGuest() error {
 	}
 	if err := scanAfterStockUnload(); err != nil {
 		return err
+	}
+	if err := requireLockdep("/proc"); err != nil {
+		return fmt.Errorf("after stock unload: %w", err)
 	}
 	taint, err := os.ReadFile("/proc/sys/kernel/tainted")
 	if err != nil || strings.TrimSpace(string(taint)) != "0" {
