@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "03a3531c6570b64be2cdcee6d54b4305ad535186",
+  "paths": ["crates/audio-proto/src/lib.rs", "crates/audio-proto/src/setter.rs"],
+  "package": "audio-proto",
+  "suite": "setter_inputs",
+  "test": "tuning_input_uses_the_approved_depth_for_every_packing",
+  "failure": "accept every v1 packing/depth pair",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Produce and validate the fixed request for exactly the nine combinations of USB packing and per-direction depth with zero input flags and zero reserved word. Do not truncate either input or turn zero into automatic selection.",
+  "proofs": ["setter::proofs::tuning_wire_admits_exact_packing_and_depth_pairs"],
+  "empirical": "The ABI specifies the requested pair, not USB admission. Atomic application to an idle supported transport and the actual number of submitted URBs require dispatch and stream integration."
+}
