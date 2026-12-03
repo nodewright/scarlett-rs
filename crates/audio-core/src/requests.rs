@@ -183,6 +183,19 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
         })
         .ok_or(work)
     }
+
+    /// Finish work for a stream whose reservation order is its delivery order.
+    ///
+    /// # Errors
+    /// Returns the token on a mismatched owner or an earlier live reservation
+    /// while running.
+    pub fn finish_deferred_in_order<'id, T>(
+        &mut self,
+        work: DeferredRequest<'id>,
+        deliver: impl FnOnce(usize) -> T,
+    ) -> Result<Option<T>, DeferredRequest<'id>> {
+        self.finish_deferred(work, deliver)
+    }
 }
 
 #[cfg(kani)]
