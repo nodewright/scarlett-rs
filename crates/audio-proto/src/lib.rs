@@ -2,6 +2,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod control_state;
 pub mod device_info;
 pub mod setter;
 
