@@ -6,6 +6,11 @@ env:
   GOTOOLCHAIN: local
 
 tasks:
+  check-stock-solo:
+    desc: Check stock binding and closed PCMs on the host port named by SOLO_PORT
+    cmds:
+      - go -C tools/quality run ./cmd/stock-solo "$SOLO_PORT"
+
   test-vm:
     desc: Build and boot the pinned instrumented kernel in a diskless, Solo-free KVM guest
     cmds:

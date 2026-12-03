@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "b3474be403a2a2fa972f09192c57f99f2f5b9521",
+  "red": "10621b5d25767f3359e84dab989e481b03aaf356",
   "paths": ["crates/audio-core/src/requests.rs"],
   "package": "audio-core",
   "suite": "deferred_retirement",
