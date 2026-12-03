@@ -65,20 +65,20 @@ func soundCard(sound string) (string, error) {
 	return card, nil
 }
 
-func requireClosed(path string) error {
+func requireLine(path, want string) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	// A busy PCM may list client details. Only read enough to match "closed\n" and EOF.
-	const closed = "closed\n"
-	prefix, err := io.ReadAll(io.LimitReader(file, int64(len(closed)+1)))
+	// A busy PCM may list client details. Read only enough to match the
+	// expected line and EOF, and never copy the observed value into errors.
+	prefix, err := io.ReadAll(io.LimitReader(file, int64(len(want)+2)))
 	if err != nil {
 		return err
 	}
-	if string(prefix) != closed {
-		return fmt.Errorf("%s: PCM is not closed", path)
+	if string(prefix) != want+"\n" {
+		return fmt.Errorf("%s: expected %q", path, want)
 	}
 	return nil
 }
@@ -101,7 +101,7 @@ func checkPCMs(card string) error {
 		found := false
 		for _, sub := range subs {
 			if subName.MatchString(sub.Name()) {
-				if err := requireClosed(filepath.Join(card, pcm, sub.Name(), "status")); err != nil {
+				if err := requireLine(filepath.Join(card, pcm, sub.Name(), "status"), "closed"); err != nil {
 					return err
 				}
 				found = true
@@ -122,14 +122,18 @@ func checkPCMs(card string) error {
 	return nil
 }
 
-func checkStock(sys, asound, port string) (string, error) {
+type stockObservation struct {
+	card, address string
+}
+
+func checkStock(sys, asound, port string) (*stockObservation, error) {
 	if !physicalPort.MatchString(port) {
-		return "", fmt.Errorf("expected a physical USB port such as 7-4 or 7-4.1")
+		return nil, fmt.Errorf("expected a physical USB port such as 7-4 or 7-4.1")
 	}
 	portPath := filepath.Join(sys, "bus/usb/devices", port)
 	attached, err := os.Open(portPath)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer attached.Close()
 	device := fdPath(attached)
@@ -137,50 +141,51 @@ func checkStock(sys, asound, port string) (string, error) {
 		{"idVendor", "1235"}, {"idProduct", "8211"}, {"speed", "480"}, {"bConfigurationValue", "1"},
 	} {
 		if err := requireValue(filepath.Join(device, attr.name), attr.want); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
 	stock, err := os.Stat(filepath.Join(sys, "bus/usb/drivers/snd-usb-audio"))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	for _, index := range []string{"0", "1", "2"} {
 		intf := filepath.Join(device, port+":1."+index)
 		if err := requireSame(filepath.Join(intf, "driver"), stock); err != nil {
-			return "", err
+			return nil, err
 		}
 		if index != "0" {
 			if err := requireValue(filepath.Join(intf, "bAlternateSetting"), "0"); err != nil {
-				return "", err
+				return nil, err
 			}
 		}
 	}
 	sound := filepath.Join(device, port+":1.0", "sound")
 	card, err := soundCard(sound)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	cardDir, err := os.Open(filepath.Join(sound, card))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer cardDir.Close()
 	owner, err := cardDir.Stat()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	class := filepath.Join(sys, "class/sound", card)
 	procPath := filepath.Join(asound, card)
 	procCard, err := os.Open(procPath)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer procCard.Close()
 	if err := requireSame(class, owner); err != nil {
-		return "", err
+		return nil, err
 	}
-	if err := checkPCMs(fdPath(procCard)); err != nil {
-		return "", err
+	address, err := checkCardAddressAndPCMs(device, port, fdPath(procCard))
+	if err != nil {
+		return nil, err
 	}
 	for _, binding := range []struct {
 		path string
@@ -188,13 +193,13 @@ func checkStock(sys, asound, port string) (string, error) {
 	}{{portPath, attached}, {class, cardDir}, {procPath, procCard}} {
 		opened, err := binding.dir.Stat()
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if err := requireSame(binding.path, opened); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
-	return card, nil
+	return &stockObservation{card: card, address: address}, nil
 }
 
 func main() {
@@ -202,10 +207,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: stock-solo USB-PORT (for example 7-4)")
 		os.Exit(2)
 	}
-	card, err := checkStock("/sys", "/proc/asound", os.Args[1])
+	observed, err := checkStock("/sys", "/proc/asound", os.Args[1])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "stock Solo:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Stock Solo port %s, %s: streaming altsettings 0, playback and capture closed\n", os.Args[1], card)
+	fmt.Printf("Stock Solo port %s, %s: streaming altsettings 0, playback and capture closed; USB %s\n", os.Args[1], observed.card, observed.address)
 }

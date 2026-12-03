@@ -37,6 +37,7 @@ func stockTree(t *testing.T) (sys, asound, device string) {
 	link(t, device, filepath.Join(sys, "bus/usb/devices", port))
 	for name, value := range map[string]string{
 		"idVendor": "1235\n", "idProduct": "8211\n", "speed": "480\n", "bConfigurationValue": "1\n",
+		"busnum": "7\n", "devnum": "53\n", "devpath": "4.1\n",
 	} {
 		write(t, filepath.Join(device, name), value)
 	}
@@ -54,6 +55,7 @@ func stockTree(t *testing.T) (sys, asound, device string) {
 		t.Fatal(err)
 	}
 	link(t, card, filepath.Join(sys, "class/sound/card2"))
+	write(t, filepath.Join(asound, "card2/usbbus"), "007/053\n")
 	for _, pcm := range []string{"pcm0c", "pcm0p"} {
 		write(t, filepath.Join(asound, "card2", pcm, "sub0/status"), "closed\n")
 	}

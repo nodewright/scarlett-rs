@@ -13,9 +13,9 @@ func TestStockCheckUsesOnlyNamedPortAndItsCard(t *testing.T) {
 	// A second attachment and an active PCM elsewhere are outside this check.
 	write(t, filepath.Join(sys, "bus/usb/devices/3-1/idVendor"), "1235\n")
 	write(t, filepath.Join(asound, "card4/pcm0c/sub0/status"), "state: RUNNING\n")
-	card, err := checkStock(sys, asound, port)
-	if err != nil || card != "card2" {
-		t.Fatalf("stock Solo: got %q, %v", card, err)
+	observed, err := checkStock(sys, asound, port)
+	if err != nil || observed.card != "card2" || observed.address != "007/053" {
+		t.Fatalf("stock Solo: got %+v, %v", observed, err)
 	}
 	for _, invalid := range []string{"", "usb7", "7-4:1.0", "7-*", "../7-4.1", "7-4.1/../7-4.1", "3-1"} {
 		if _, err := checkStock(sys, asound, invalid); err == nil {
@@ -74,7 +74,23 @@ func TestStockDriverAndCardIdentity(t *testing.T) {
 func TestReplacedProcCardCannotPassDuringObservation(t *testing.T) {
 	sys, asound, _ := stockTree(t)
 	card := filepath.Join(asound, "card2")
-	status := filepath.Join(card, "pcm0c/sub0/status")
+	err := checkDuringCaptureRead(t, sys, asound, func() {
+		if err := os.Rename(card, filepath.Join(asound, "old-card")); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(card, "usbbus"), "007/053\n")
+		for _, pcm := range []string{"pcm0c", "pcm0p"} {
+			write(t, filepath.Join(card, pcm, "sub0/status"), "closed\n")
+		}
+	})
+	if err == nil {
+		t.Fatal("accepted a proc card number reused during observation")
+	}
+}
+
+func checkDuringCaptureRead(t *testing.T, sys, asound string, change func()) error {
+	t.Helper()
+	status := filepath.Join(asound, "card2/pcm0c/sub0/status")
 	if err := os.Remove(status); err != nil {
 		t.Fatal(err)
 	}
@@ -102,12 +118,7 @@ func TestReplacedProcCardCannotPassDuringObservation(t *testing.T) {
 			t.Fatal(w.err)
 		}
 		defer w.file.Close()
-		if err := os.Rename(card, filepath.Join(asound, "old-card")); err != nil {
-			t.Fatal(err)
-		}
-		for _, pcm := range []string{"pcm0c", "pcm0p"} {
-			write(t, filepath.Join(card, pcm, "sub0/status"), "closed\n")
-		}
+		change()
 		if _, err := w.file.WriteString("closed\n"); err != nil {
 			t.Fatal(err)
 		}
@@ -119,9 +130,7 @@ func TestReplacedProcCardCannotPassDuringObservation(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("check never reached capture status")
 	}
-	if err := <-done; err == nil {
-		t.Fatal("accepted a proc card number reused during observation")
-	}
+	return <-done
 }
 
 func TestRequireEverySubstreamInBothDirections(t *testing.T) {
