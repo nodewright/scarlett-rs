@@ -69,3 +69,4 @@ requests::proofs::deferred_owner_controls_delivery_and_retirement
 capture::layout::proofs::packed_slots_cover_exactly_the_submitted_prefix
 capture::layout::proofs::packed_giveback_preserves_the_order_of_admitted_slots
 requests::proofs::ordered_delivery_waits_for_every_older_live_request
+requests::proofs::callback_successor_requires_matched_giveback_and_open_admission

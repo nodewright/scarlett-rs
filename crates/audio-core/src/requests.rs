@@ -129,6 +129,27 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
         self.finish_held(id, Reservation::Reserved(id.serial), |slot| slot)
     }
 
+    /// Finish a periodic request and decide its next reservation under the
+    /// same serialized owner access. Call after matching giveback and the
+    /// last use of the completed generation's buffer and descriptors.
+    ///
+    /// `Ok(Some(id))` reserves the same slot with a fresh ID. Save that ID
+    /// before submitting, and release the owner lock around USB. If the
+    /// submit is refused, roll back **that ID** with [`Self::finish`].
+    /// `Ok(None)` retired the request without replacement because admission
+    /// closed or the serial space was exhausted. A reservation is not USB
+    /// acceptance, and an empty ledger is not a callback join.
+    ///
+    /// # Errors
+    /// Returns an unmatched or worker-held ID without changing the owner.
+    pub fn reserve_successor<'id>(
+        &mut self,
+        completed: RequestId<'id>,
+    ) -> Result<Option<RequestId<'a>>, RequestId<'id>> {
+        let slot = self.finish(completed).ok_or(completed)?;
+        Ok(self.reserve(slot))
+    }
+
     fn matches(&self, id: RequestId<'_>, expected: Reservation) -> bool {
         ptr::eq(id.identity, self.identity) && self.live.get(id.slot) == Some(&Some(expected))
     }
@@ -332,6 +353,74 @@ mod proofs {
         );
         assert_eq!(owner.life.phase(), phase);
         assert_eq!(owner.life.power_held(), powered);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn callback_successor_requires_matched_giveback_and_open_admission() {
+        let mut identity = StreamIdentity::default();
+        let foreign = StreamIdentity::default();
+        let mut owner = identity.requests::<2>();
+        seed_ledger(&mut owner);
+        let mut expected = owner.live;
+        let phase = owner.life.phase();
+        let powered = owner.life.power_held();
+        let next = owner.next;
+        let mut expected_next = next;
+        let slot: usize = kani::any();
+        let serial = NonZeroU64::new(kani::any()).unwrap_or(NonZeroU64::MIN);
+        let same_owner: bool = kani::any();
+        let id = RequestId {
+            slot,
+            serial,
+            identity: if same_owner {
+                owner.identity
+            } else {
+                &foreign.0
+            },
+        };
+        let entry = expected.get(slot).copied().flatten();
+        let matched = same_owner && entry == Some(Reservation::Reserved(serial));
+        let replace = matched && phase == Phase::Running && next.is_some();
+        let result = owner.reserve_successor(id);
+        kani::assert(
+            result.is_ok() == matched,
+            "only matching giveback can retire or reserve",
+        );
+        match result {
+            Ok(Some(successor)) => {
+                assert!(replace);
+                assert!(ptr::eq(successor.identity, owner.identity));
+                assert_eq!(successor.slot, slot);
+                assert_eq!(Some(successor.serial), next);
+                assert!(successor.serial > serial);
+                expected[slot] = Some(Reservation::Reserved(successor.serial));
+                expected_next = successor.serial.checked_add(1);
+            }
+            Ok(None) => {
+                assert!(matched && !replace);
+                expected[slot] = None;
+            }
+            Err(returned) => {
+                assert!(ptr::eq(returned.identity, id.identity));
+                assert_eq!(returned.slot, id.slot);
+                assert_eq!(returned.serial, id.serial);
+            }
+        }
+        assert!(owner.live == expected);
+        assert_eq!(owner.next, expected_next);
+        assert_eq!(owner.life.phase(), phase);
+        assert_eq!(owner.life.power_held(), powered);
+        assert_eq!(
+            owner.life.inflight(),
+            u16::from(expected[0].is_some()) + u16::from(expected[1].is_some())
+        );
+        kani::cover!(replace && next == Some(NonZeroU64::MAX));
+        kani::cover!(matched && next.is_none() && phase == Phase::Running);
+        kani::cover!(matched && phase == Phase::Stopping);
+        kani::cover!(!same_owner && entry == Some(Reservation::Reserved(serial)));
+        kani::cover!(same_owner && entry == Some(Reservation::Deferred(serial)));
+        kani::cover!(same_owner && slot == 1 && entry.is_none() && phase == Phase::Running);
     }
 
     #[kani::proof]

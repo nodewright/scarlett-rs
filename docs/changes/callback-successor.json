@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "d60b4fc886724ed7a2579d62bc76140617f77cf5",
+  "paths": ["crates/audio-core/src/requests.rs"],
+  "package": "audio-core",
+  "suite": "callback_successor",
+  "test": "running_giveback_reserves_a_fresh_successor_before_releasing_the_owner",
+  "failure": "running giveback must reserve its successor in the same decision",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "A periodic callback using a slot again must retire only its own completed generation. The same serialized decision reserves its successor only while admission is open and the serial is fresh.",
+  "proofs": ["requests::proofs::callback_successor_requires_matched_giveback_and_open_admission"],
+  "empirical": "The caller establishes giveback and final buffer use, serializes the ledger, publishes the returned ID before USB submission, rolls back a refusal, and joins callback and submitter users before releasing storage and power."
+}
