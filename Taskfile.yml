@@ -165,6 +165,9 @@ tasks:
 
   codec:
     desc: Regenerate and discharge the Solo control codec obligations on production Rust
+    preconditions:
+      - sh: test "$(cargo tree --manifest-path proofs/creusot/Cargo.toml --frozen -p creusot-std --depth 0 --prefix none)" = "creusot-std v$CREUSOT_VERSION"
+        msg: The locked creusot-std and verifier must have the same release version.
     cmds:
       - |
         set -eu

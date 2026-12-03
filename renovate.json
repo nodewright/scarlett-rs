@@ -2,5 +2,25 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^tools/quality/versions\\.env$/"],
+      "matchStrings": ["(?:^|\\n)CREUSOT_VERSION=(?<currentValue>\\d+\\.\\d+\\.\\d+)\\n"],
+      "depNameTemplate": "creusot-rs/creusot",
+      "packageNameTemplate": "https://github.com/creusot-rs/creusot.git",
+      "datasourceTemplate": "git-tags",
+      "extractVersionTemplate": "^v(?<version>.+)$",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Creusot publishes its verifier and proof library at a shared workspace version",
+      "matchDepNames": ["creusot-rs/creusot", "creusot-std"],
+      "groupName": "Creusot verifier and standard library",
+      "minimumGroupSize": 2
+    }
   ]
 }
