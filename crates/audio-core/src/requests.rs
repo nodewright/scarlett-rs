@@ -3,7 +3,7 @@
 //! Serialize operations on the owner, but release any callback-visible lock
 //! before calling USB or waiting for completions.
 
-use crate::lifecycle::{Event, Lifecycle};
+use crate::lifecycle::{Event, Lifecycle, Phase};
 use core::{num::NonZeroU64, ptr};
 
 /// A separate identity for each stream owner. Its byte gives it a distinct
@@ -20,11 +20,46 @@ pub struct RequestId<'a> {
     serial: NonZeroU64,
 }
 
+/// The right to finish one handed-back request after its final worker access.
+/// Dropping this token does not cancel the work or free the slot. Keep it
+/// recoverable if scheduling the worker can fail. The token borrows the stream
+/// identity; it cannot extend an attachment's lifetime to satisfy a workqueue.
+///
+/// ```compile_fail
+/// use audio_core::requests::DeferredRequest;
+/// fn duplicate<'a>(work: DeferredRequest<'a>) -> DeferredRequest<'a> {
+///     work.clone()
+/// }
+/// ```
+#[must_use = "finish the deferred work before reusing its slot"]
+pub struct DeferredRequest<'a>(RequestId<'a>);
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Reservation {
+    Reserved(NonZeroU64),
+    Deferred(NonZeroU64),
+}
+
+// Keep both fields live through the last CPU use, including stack unwinding.
+// Construct only for a matched occupied slot with a positive count.
+struct RetireOnReturn<'a> {
+    entry: &'a mut Option<Reservation>,
+    life: &'a mut Lifecycle,
+}
+
+impl Drop for RetireOnReturn<'_> {
+    fn drop(&mut self) {
+        if self.life.apply(Event::Retire) {
+            *self.entry = None;
+        }
+    }
+}
+
 /// One stream's lifecycle and outstanding reservations.
 pub struct RequestOwner<'a, const N: usize> {
     identity: &'a u8,
     life: Lifecycle,
-    live: [Option<NonZeroU64>; N],
+    live: [Option<Reservation>; N],
     next: Option<NonZeroU64>,
 }
 
@@ -75,7 +110,7 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
         if entry.is_some() || !self.life.apply(Event::Submit) {
             return None;
         }
-        *entry = Some(serial);
+        *entry = Some(Reservation::Reserved(serial));
         self.next = serial.checked_add(1);
         Some(RequestId {
             identity: self.identity,
@@ -87,25 +122,98 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
     /// Finish the matching submission and return its reusable slot.
     /// Call on submit refusal, or after matching giveback/acknowledged
     /// cancellation and the last use by driver work. An unlink request alone
-    /// is insufficient. Duplicate, stale or foreign IDs make no change.
+    /// is insufficient. A copied ID cannot retire a reservation handed to
+    /// [`Self::defer`]. Duplicate, stale or foreign IDs make no change.
     #[must_use]
     pub fn finish(&mut self, id: RequestId<'_>) -> Option<usize> {
-        let entry = self.live.get_mut(id.slot)?;
-        if !ptr::eq(id.identity, self.identity)
-            || *entry != Some(id.serial)
-            || !self.life.apply(Event::Retire)
-        {
+        self.finish_held(id, Reservation::Reserved(id.serial), |slot| slot)
+    }
+
+    fn matches(&self, id: RequestId<'_>, expected: Reservation) -> bool {
+        ptr::eq(id.identity, self.identity) && self.live.get(id.slot) == Some(&Some(expected))
+    }
+
+    fn finish_held<T>(
+        &mut self,
+        id: RequestId<'_>,
+        expected: Reservation,
+        last_use: impl FnOnce(usize) -> T,
+    ) -> Option<T> {
+        if !self.matches(id, expected) || self.life.inflight() == 0 {
             return None;
         }
-        *entry = None;
-        Some(id.slot)
+        let _retire = RetireOnReturn {
+            entry: &mut self.live[id.slot],
+            life: &mut self.life,
+        };
+        Some(last_use(id.slot))
+    }
+
+    /// Hand a matching giveback to the worker without releasing its slot.
+    /// This also works during a drain: outstanding driver work still needs
+    /// an owner. The driver must retain the CPU-owned buffer with the token.
+    #[must_use]
+    pub fn defer<'id>(&mut self, id: RequestId<'id>) -> Option<DeferredRequest<'id>> {
+        if !self.matches(id, Reservation::Reserved(id.serial)) {
+            return None;
+        }
+        self.live[id.slot] = Some(Reservation::Deferred(id.serial));
+        Some(DeferredRequest(id))
+    }
+
+    /// Run `deliver` once on the matching slot if still running, then retire
+    /// the work. `Ok(None)` retired without delivery after admission closed.
+    /// The caller orders captures, verifies USB status and owns the returned
+    /// buffer. Keep the closure short: it runs under serialized owner access.
+    /// Neither its result nor queued work may retain access to the slot's
+    /// buffer after the closure returns. If it unwinds, retirement
+    /// follows its stack cleanup. Aborting does not run destructors.
+    ///
+    /// # Errors
+    /// Returns the token if it does not match this owner.
+    pub fn finish_deferred<'id, T>(
+        &mut self,
+        work: DeferredRequest<'id>,
+        deliver: impl FnOnce(usize) -> T,
+    ) -> Result<Option<T>, DeferredRequest<'id>> {
+        let id = work.0;
+        let running = self.life.phase() == Phase::Running;
+        self.finish_held(id, Reservation::Deferred(id.serial), |slot| {
+            running.then(|| deliver(slot))
+        })
+        .ok_or(work)
     }
 }
 
 #[cfg(kani)]
 mod proofs {
     use super::*;
-    use crate::lifecycle::Phase;
+
+    fn arbitrary_slot() -> Option<Reservation> {
+        NonZeroU64::new(kani::any()).map(|serial| {
+            if kani::any() {
+                Reservation::Reserved(serial)
+            } else {
+                Reservation::Deferred(serial)
+            }
+        })
+    }
+
+    fn seed_ledger(owner: &mut RequestOwner<'_, 2>) {
+        let before = [arbitrary_slot(), arbitrary_slot()];
+        let issued_next = NonZeroU64::new(kani::any());
+        // At entry, the count matches the occupied slots and every live serial
+        // has already been issued. None means the serial space was exhausted.
+        let count = u16::from(before[0].is_some()) + u16::from(before[1].is_some());
+        for entry in before.into_iter().flatten() {
+            let (Reservation::Reserved(serial) | Reservation::Deferred(serial)) = entry;
+            kani::assume(issued_next.is_none_or(|next| serial < next));
+        }
+        owner.life = kani::any();
+        kani::assume(owner.life.inflight() == count);
+        owner.live = before;
+        owner.next = issued_next;
+    }
 
     #[kani::proof]
     #[kani::unwind(4)]
@@ -113,18 +221,10 @@ mod proofs {
         let mut identity = StreamIdentity::default();
         let foreign = StreamIdentity::default();
         let mut owner = identity.requests::<2>();
-        let before = [NonZeroU64::new(kani::any()), NonZeroU64::new(kani::any())];
-        let issued_next = NonZeroU64::new(kani::any());
-        // At entry, the count matches the occupied slots and every live serial
-        // has already been issued. None means the serial space was exhausted.
-        let count = u16::from(before[0].is_some()) + u16::from(before[1].is_some());
-        for serial in before.into_iter().flatten() {
-            kani::assume(issued_next.is_none_or(|next| serial < next));
-        }
-        owner.life = kani::any();
-        kani::assume(owner.life.inflight() == count);
-        owner.live = before;
-        owner.next = issued_next;
+        seed_ledger(&mut owner);
+        let before = owner.live;
+        let issued_next = owner.next;
+        let count = owner.life.inflight();
         let phase = owner.life.phase();
         let powered = owner.life.power_held();
 
@@ -143,7 +243,7 @@ mod proofs {
                 assert!(ptr::eq(id.identity, owner.identity));
                 assert_eq!(id.slot, slot);
                 assert_eq!(Some(id.serial), issued_next);
-                expected[slot] = Some(id.serial);
+                expected[slot] = Some(Reservation::Reserved(id.serial));
                 expected_next = id.serial.checked_add(1);
             }
             kani::cover!(accept && issued_next == Some(NonZeroU64::MAX));
@@ -166,7 +266,7 @@ mod proofs {
                     &foreign.0
                 },
             };
-            let matches = before.get(slot) == Some(&Some(serial));
+            let matches = before.get(slot) == Some(&Some(Reservation::Reserved(serial)));
             let retired = owner.finish(id);
             kani::assert(
                 retired == (same_owner && matches).then_some(slot),
@@ -177,7 +277,14 @@ mod proofs {
             }
             kani::cover!(!same_owner && matches);
             kani::cover!(same_owner && matches && phase == Phase::Disconnecting && count == 2);
-            kani::cover!(same_owner && slot == 0 && before[0].is_some_and(|newer| newer > serial));
+            kani::cover!(
+                same_owner
+                    && slot == 0
+                    && matches!(before[0], Some(Reservation::Reserved(newer)) if newer > serial)
+            );
+            kani::cover!(
+                same_owner && slot == 0 && before[0] == Some(Reservation::Deferred(serial))
+            );
         }
         for (actual, expected_slot) in owner.live.iter().zip(expected) {
             kani::assert(*actual == expected_slot, "change exactly the accepted slot");
@@ -193,5 +300,90 @@ mod proofs {
         );
         assert_eq!(owner.life.phase(), phase);
         assert_eq!(owner.life.power_held(), powered);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn deferred_owner_controls_delivery_and_retirement() {
+        let mut identity = StreamIdentity::default();
+        let foreign = StreamIdentity::default();
+        let mut owner = identity.requests::<2>();
+        seed_ledger(&mut owner);
+        let mut expected = owner.live;
+        let next = owner.next;
+        let powered = owner.life.power_held();
+        let phase = owner.life.phase();
+        let same_owner: bool = kani::any();
+        let slot: usize = kani::any();
+        let serial = NonZeroU64::new(kani::any()).unwrap_or(NonZeroU64::MIN);
+        let id = RequestId {
+            slot,
+            serial,
+            identity: if same_owner {
+                owner.identity
+            } else {
+                &foreign.0
+            },
+        };
+        let entry = expected.get(slot).copied().flatten();
+        if kani::any() {
+            let matches = same_owner && entry == Some(Reservation::Reserved(serial));
+            let token = owner.defer(id);
+            kani::assert(
+                token.is_some() == matches,
+                "only the matching reservation can hand off to a worker",
+            );
+            if let Some(DeferredRequest(saved)) = token {
+                assert!(ptr::eq(saved.identity, id.identity));
+                assert_eq!(saved.slot, slot);
+                assert_eq!(saved.serial, serial);
+                expected[slot] = Some(Reservation::Deferred(serial));
+            }
+            kani::cover!(matches && phase == Phase::Disconnecting);
+            kani::cover!(same_owner && entry == Some(Reservation::Deferred(serial)));
+        } else {
+            // Check even tokens with an index, identity or serial a safe client
+            // could not have obtained from this owner.
+            let matches = same_owner && entry == Some(Reservation::Deferred(serial));
+            let delivery = matches && phase == Phase::Running;
+            let mut observed = None;
+            let result = owner.finish_deferred(DeferredRequest(id), |actual| {
+                observed = Some(actual);
+                actual
+            });
+            kani::assert(
+                result.is_ok() == matches,
+                "only the matching worker can finish",
+            );
+            kani::assert(
+                observed == delivery.then_some(slot),
+                "delivery requires both a matching worker and a running stream",
+            );
+            match result {
+                Ok(value) => {
+                    assert_eq!(value, delivery.then_some(slot));
+                    expected[slot] = None;
+                }
+                Err(DeferredRequest(returned)) => {
+                    assert!(ptr::eq(returned.identity, id.identity));
+                    assert_eq!(returned.slot, slot);
+                    assert_eq!(returned.serial, serial);
+                }
+            }
+            kani::cover!(delivery);
+            kani::cover!(matches && phase == Phase::Disconnecting);
+            kani::cover!(!same_owner && entry == Some(Reservation::Deferred(serial)));
+        }
+        kani::assert(
+            owner.live == expected,
+            "only the accepted slot changes ownership",
+        );
+        assert_eq!(
+            owner.life.inflight(),
+            u16::from(expected[0].is_some()) + u16::from(expected[1].is_some())
+        );
+        assert_eq!(owner.life.power_held(), powered);
+        assert_eq!(owner.life.phase(), phase);
+        assert_eq!(owner.next, next);
     }
 }

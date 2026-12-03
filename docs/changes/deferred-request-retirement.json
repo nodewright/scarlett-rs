@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "10621b5d25767f3359e84dab989e481b03aaf356",
+  "paths": ["crates/audio-core/src/requests.rs"],
+  "package": "audio-core",
+  "suite": "deferred_retirement",
+  "test": "callback_copy_cannot_retire_a_deferred_reader_during_disconnect",
+  "failure": "giveback must not release a slot retained by a deferred reader",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Hand a matched giveback to one deferred CPU user without releasing its slot or decrementing the lifecycle count. A worker can deliver only while Running; completing its final use retires exactly once, including while draining. A different owner returns the token without delivery.",
+  "proofs": ["requests::proofs::deferred_owner_controls_delivery_and_retirement", "requests::proofs::ids_preserve_live_slots_and_lifecycle_count", "lifecycle::proofs::transitions_preserve_resources_and_quiescence"],
+  "empirical": "The driver must serialize owner access, keep the actual returned buffer and work context alive, and account for work rejected or cancelled before execution. Callbacks, worker joins, DMA and PM still need guest qualification."
+}
