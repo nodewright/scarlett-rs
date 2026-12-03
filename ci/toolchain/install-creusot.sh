@@ -19,7 +19,7 @@ install_creusot() (
     install -m755 "$temp/download" "$temp/bin/opam"
     fetch https://codeload.github.com/ocaml/opam-repository/tar.gz/884e666f91a4e452ae71c9f7512ca7681928366d e8527f92187a2a7cae05669bd6a8ce3dcf8065b45720fea922306c57afba1c3b
     tar -xf "$temp/download" -C "$temp/registry" --strip-components=1
-    fetch https://codeload.github.com/creusot-rs/creusot/tar.gz/fd4d85b2c237ef93147e99f6a0c04acfc89a6a17 bc57486e87231e87daec0b0f450487c10ce23ee688a421b4951303e7af27c54e
+    fetch "https://codeload.github.com/creusot-rs/creusot/tar.gz/refs/tags/v$CREUSOT_VERSION" "$CREUSOT_SOURCE_SHA256"
     tar -xf "$temp/download" -C "$temp/src" --strip-components=1
     cd "$temp/src"
     grep -Fqx "channel = \"$CREUSOT_RUST_TOOLCHAIN\"" rust-toolchain
