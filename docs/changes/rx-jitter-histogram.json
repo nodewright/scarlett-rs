@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "bf5e293011959d35f24c31658c2d2db0072e64b4",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/rx_jitter.rs", "crates/audio-proto/src/lib.rs", "crates/audio-proto/src/telemetry.rs"],
+  "package": "audio-core",
+  "suite": "rx_jitter",
+  "test": "grouped_completion_uses_the_contiguous_schedule_and_frozen_bins",
+  "failure": "exactly 5 us of grouped completion jitter starts bin one",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Count the absolute deviation of each consecutive host RX completion interval with a known schedule, in exactly the approved lower-inclusive v1 bin. A stream break cuts the predecessor; an epoch reset clears counts as well. A full bin saturates.",
+  "proofs": ["rx_jitter::proofs::jitter_counts_only_the_specified_bin_for_a_contiguous_interval", "rx_jitter::proofs::break_and_reset_do_not_bridge_rx_intervals"],
+  "empirical": "The caller serializes completions for one attachment, supplies a monotonic timestamp and the contiguous scheduled elapsed duration for the whole interval, and signals breaks and resets. The proof does not identify a USB schedule, publish a page, or measure IRQ latency."
+}
