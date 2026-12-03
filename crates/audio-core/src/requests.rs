@@ -129,6 +129,17 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
         self.finish_held(id, Reservation::Reserved(id.serial), |slot| slot)
     }
 
+    /// Retire a periodic giveback and reserve its same-slot successor if admitted.
+    ///
+    /// # Errors
+    /// Returns an unmatched or worker-held ID without changing the owner.
+    pub fn reserve_successor<'id>(
+        &mut self,
+        completed: RequestId<'id>,
+    ) -> Result<Option<RequestId<'a>>, RequestId<'id>> {
+        self.finish(completed).map(|_| None).ok_or(completed)
+    }
+
     fn matches(&self, id: RequestId<'_>, expected: Reservation) -> bool {
         ptr::eq(id.identity, self.identity) && self.live.get(id.slot) == Some(&Some(expected))
     }
