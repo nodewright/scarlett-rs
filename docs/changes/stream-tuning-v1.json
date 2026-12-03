@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "044870d989a5c72922eee039d5f3b14c9d546fb4",
+  "red": "03a3531c6570b64be2cdcee6d54b4305ad535186",
   "paths": ["crates/audio-proto/src/lib.rs", "crates/audio-proto/src/setter.rs"],
   "package": "audio-proto",
   "suite": "setter_inputs",
