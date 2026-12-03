@@ -384,7 +384,7 @@ The pinned kernel's [`Queue::try_spawn`](https://github.com/torvalds/linux/blob/
 
 ### Guest callback and worker joins — USB-04
 
-The [pinned x86-64 guest](../../test/virtme/README.md) ran the production request ledger and lifecycle from `cbddcb0` with test-only built-in kernel code. The linked experiments include fixture sources, build commands, artifact hashes and serial results. Each used one coordinator and one slot with no racing submitter or requeue.
+The [pinned x86-64 guest](../../test/virtme/README.md) ran the production request ledger and lifecycle from `cbddcb0` with test-only built-in kernel code. The four cases below used one coordinator and one slot with no racing submitter or requeue. The linked experiments include fixture sources, build commands, artifact hashes and serial results.
 
 | Case | What the guest observed |
 | --- | --- |
@@ -395,7 +395,21 @@ The [pinned x86-64 guest](../../test/virtme/README.md) ran the production reques
 
 The choice of worker join matters for the Rust case: the queue transfers a strong reference to the work function. A raw `cancel_work_sync` can remove pending work without invoking that function to recover the reference. The [one-shot fixture](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7367202229) kept the coordinator’s reference alive and flushed the accepted work after closing admission to further enqueues.
 
-These are separate fixture kernels. The Rust workqueue test and the USB tests do not constitute a single Rust transport. The ledger’s power-release event does not call Linux runtime PM. Inter-URB capture ordering, stream teardown with resubmission, physical unplug and the guest stress/soak remain open under [#68](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68) and [#76](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/76).
+**Interface power during teardown.** A [separate guest fixture](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7371755563) paired the production ledger at `a435a77` with Linux `usb_autopm_get_interface` and `usb_autopm_put_interface`. These calls ran in a sleepable probe on a virtual bulk interface. The initial usage count was zero in these boots; the assertion used the change from the starting count. No other client changed that count during the test.
+
+| Result | Reference and request accounting |
+| --- | --- |
+| [Power acquisition refused](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7371795830) | On a PM-disabled interface, get returned `-EACCES`. The ledger stayed `Idle`; no submit, callback or put occurred. |
+| Submission refused after a successful get | The submit returned `-EPERM`. The coordinator retired the reservation once and restored the starting usage count with one put. No callback or worker ran. |
+| Accepted submission, then Stop or software Disconnect | The count was one above baseline after submission, after callback join with the worker held, after the worker flush, and after deferred retirement. One put restored baseline before the ledger acknowledged power release and drain. |
+
+In the [missing-put control](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7371767580), the count was still one above baseline after retirement. The check failed before the cleanup put restored the original count. The coordinator owns its successful get; an absolute usage count cannot establish which client owns a reference.
+
+**Close with one active submitter.** In [two guest boots](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7373036994), the coordinator reserved slot 0, then parked a separate submit work item. Stop before `usb_submit_urb` rejected admission to the empty slot 1, but the previously reserved request was still able to reach USB after Stop. The coordinator released and flushed the submitter before inspecting its result. Acceptance required cancellation and joins of the callback and its worker; a pre-poisoned submission instead returned `-EPERM` and retired without a callback. In the third schedule, software Disconnect closed admission **after** USB accepted the request but **before** the submitter reported its result. The coordinator joined the submitter, killed the request, flushed the callback worker and retired the reservation before releasing power. All three paths restored the starting usage count.
+
+The [missing-close control](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68#issuecomment-7373020082) admitted the spare slot while the submitter was still parked and failed the assertion. The occupied slot alone would have rejected a second reservation even while running. Only the coordinator accessed the Rust ledger; the fixture scheduled one outstanding bulk request and no callback resubmissions.
+
+The Rust workqueue and USB fixtures exercise separate pieces of the transport. The production ledger records power events; the guest coordinator calls Linux runtime PM. Actual suspend/resume, inter-URB capture ordering, teardown with resubmission, physical unplug and the guest stress/soak remain open under [#68](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68) and [#76](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/76).
 
 ### Host lifecycle — USB-04, INV-01
 
