@@ -21,7 +21,9 @@ pub struct RequestId<'a> {
 }
 
 /// The right to finish one handed-back request after its final worker access.
-/// Dropping this token does not cancel the work or free the slot.
+/// Dropping this token does not cancel the work or free the slot. Keep it
+/// recoverable if scheduling the worker can fail. The token borrows the stream
+/// identity; it cannot extend an attachment's lifetime to satisfy a workqueue.
 ///
 /// ```compile_fail
 /// use audio_core::requests::DeferredRequest;

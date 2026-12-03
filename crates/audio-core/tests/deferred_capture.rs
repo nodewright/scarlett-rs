@@ -4,6 +4,30 @@ use audio_core::{
 use std::sync::atomic::{AtomicU32, AtomicU64};
 
 #[test]
+fn losing_the_worker_token_is_not_proof_that_the_buffer_is_idle() {
+    let mut identity = StreamIdentity::default();
+    let mut owner = identity.requests::<1>();
+    for event in [
+        Event::Probe,
+        Event::ProbeReady,
+        Event::Prepare,
+        Event::Start,
+    ] {
+        assert!(owner.apply(event));
+    }
+    let id = owner.reserve(0).unwrap();
+    {
+        let _lost_token = owner.defer(id).unwrap();
+    }
+    assert!(owner.finish(id).is_none());
+    assert!(owner.reserve(0).is_none());
+    assert!(owner.apply(Event::Stop));
+    assert_eq!(owner.lifecycle().inflight(), 1);
+    assert!(!owner.apply(Event::PowerReleased));
+    assert!(!owner.apply(Event::Drained));
+}
+
+#[test]
 fn unwind_from_final_cpu_use_does_not_orphan_the_worker_reservation() {
     let mut identity = StreamIdentity::default();
     let mut owner = identity.requests::<1>();
