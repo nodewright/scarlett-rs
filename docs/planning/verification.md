@@ -17,6 +17,8 @@ The read-only [bench inventory](hardware-baseline.md) is device evidence. [SPEC-
 
 Guest instrumentation (VER-04): with `lockdep.prove_locking=0` on the ordinary guest kernel, PID 1 at `857c079` emitted both success markers. The [live lockdep check](../../tools/quality/cmd/guest-init/lockdep.go) rejects that boot before stock load. The [regression](../../tools/quality/cmd/guest-init/lockdep_test.go) failed at `3daeeea` and passes with separate checks of `prove_locking` and `debug_locks`. The same two observations are required again after the kmemleak scans.
 
+Stock reclaim (VER-04): the [duplex regression](../../tools/quality/cmd/stock-solo/duplex_regression_test.go) accepted two closed PCMs as running at `5ec47aa`. The [stock observer](../../test/virtme/README.md#observe-stock-state-on-the-host) now distinguishes idle from an explicit rate-matched duplex observation. The [fixture tests](../../tools/quality/cmd/stock-solo/duplex_test.go) cover loss of a running PCM, address or active altsetting during the read. See [#70](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/70) for physical stock and handoff evidence.
+
 ### Kickoff evidence — 2026-11-29, local x86-64 Linux
 
 **`task verify`: pass locally** with Rust 1.100.1 and Task 3.54.0 (formatting, strict Clippy, tests and both proof tools). `actionlint .github/workflows/verify.yml` also passed; no hosted CI run is claimed. Kani reported `caller_location` and a foreign-function construct in the compiled unit; neither produced a reachable unsupported-operation failure in these harnesses.

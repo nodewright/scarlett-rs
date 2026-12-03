@@ -133,14 +133,14 @@ func checkSoloDevice(device string) error {
 	return nil
 }
 
-func checkStockInterfaces(device, port string, stock os.FileInfo) error {
+func checkStockInterfaces(device, port string, stock os.FileInfo, alt string) error {
 	for _, index := range []string{"0", "1", "2"} {
 		intf := filepath.Join(device, port+":1."+index)
 		if err := requireSame(filepath.Join(intf, "driver"), stock); err != nil {
 			return err
 		}
 		if index != "0" {
-			if err := requireValue(filepath.Join(intf, "bAlternateSetting"), "0"); err != nil {
+			if err := requireValue(filepath.Join(intf, "bAlternateSetting"), alt); err != nil {
 				return err
 			}
 		}
@@ -152,7 +152,7 @@ type stockObservation struct {
 	card, address string
 }
 
-func checkStock(sys, asound, port string) (*stockObservation, error) {
+func observeStock(sys, asound, port, duplexRate string) (*stockObservation, error) {
 	if !physicalPort.MatchString(port) {
 		return nil, fmt.Errorf("expected a physical USB port such as 7-4 or 7-4.1")
 	}
@@ -176,7 +176,13 @@ func checkStock(sys, asound, port string) (*stockObservation, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkStockInterfaces(device, port, stock); err != nil {
+	alt := "0"
+	check := checkPCMs
+	if duplexRate != "" {
+		alt = "1"
+		check = func(card string) error { return checkDuplexPCMs(card, duplexRate) }
+	}
+	if err := checkStockInterfaces(device, port, stock, alt); err != nil {
 		return nil, err
 	}
 	sound := filepath.Join(device, port+":1.0", "sound")
@@ -203,14 +209,14 @@ func checkStock(sys, asound, port string) (*stockObservation, error) {
 	if err := requireSame(class, owner); err != nil {
 		return nil, err
 	}
-	address, err := checkCardAddressAndPCMs(device, port, fdPath(procCard))
+	address, err := checkCardAddressAndPCMs(device, port, fdPath(procCard), check)
 	if err != nil {
 		return nil, err
 	}
 	if err := checkSoloDevice(device); err != nil {
 		return nil, err
 	}
-	if err := checkStockInterfaces(device, port, stock); err != nil {
+	if err := checkStockInterfaces(device, port, stock, alt); err != nil {
 		return nil, err
 	}
 	currentCard, err := soundCard(sound)
@@ -238,15 +244,35 @@ func checkStock(sys, asound, port string) (*stockObservation, error) {
 	return &stockObservation{card: card, address: address}, nil
 }
 
+// The one-argument form always checks for idle, including when a previously
+// used duplex rate is still present in the caller's environment.
+func stockArgs(args []string) (port, duplexRate string, ok bool) {
+	if len(args) == 1 {
+		return args[0], "", true
+	}
+	if len(args) == 3 && args[1] == "--duplex-rate" {
+		switch args[2] {
+		case "44100", "48000", "88200", "96000", "176400", "192000":
+			return args[0], args[2], true
+		}
+	}
+	return "", "", false
+}
+
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: stock-solo USB-PORT (for example 7-4)")
+	port, duplexRate, ok := stockArgs(os.Args[1:])
+	if !ok {
+		fmt.Fprintln(os.Stderr, "usage: stock-solo USB-PORT [--duplex-rate HZ]")
 		os.Exit(2)
 	}
-	observed, err := checkStock("/sys", "/proc/asound", os.Args[1])
+	observed, err := observeStock("/sys", "/proc/asound", port, duplexRate)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "stock Solo:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Stock Solo port %s, %s: streaming altsettings 0, playback and capture closed; USB %s\n", os.Args[1], observed.card, observed.address)
+	state := "streaming altsettings 0, playback and capture closed"
+	if duplexRate != "" {
+		state = fmt.Sprintf("streaming altsettings 1, playback and capture RUNNING, stereo S32_LE at %s Hz", duplexRate)
+	}
+	fmt.Printf("Stock Solo port %s, %s: %s; USB %s\n", port, observed.card, state, observed.address)
 }

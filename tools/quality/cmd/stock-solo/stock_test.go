@@ -91,10 +91,18 @@ func TestReplacedProcCardCannotPassDuringObservation(t *testing.T) {
 func checkDuringCaptureRead(t *testing.T, sys, asound string, change func()) error {
 	t.Helper()
 	status := filepath.Join(asound, "card2/pcm0c/sub0/status")
-	if err := os.Remove(status); err != nil {
+	return observeDuringRead(t, status, "closed\n", func() error {
+		_, err := checkStock(sys, asound, port)
+		return err
+	}, change)
+}
+
+func observeDuringRead(t *testing.T, path, value string, check func() error, change func()) error {
+	t.Helper()
+	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Mkfifo(status, 0o600); err != nil {
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// Opening the writer synchronizes with the observer reaching this PCM.
@@ -105,12 +113,11 @@ func checkDuringCaptureRead(t *testing.T, sys, asound string, change func()) err
 	writer := make(chan writerResult, 1)
 	done := make(chan error, 1)
 	go func() {
-		f, err := os.OpenFile(status, os.O_WRONLY, 0)
+		f, err := os.OpenFile(path, os.O_WRONLY, 0)
 		writer <- writerResult{f, err}
 	}()
 	go func() {
-		_, err := checkStock(sys, asound, port)
-		done <- err
+		done <- check()
 	}()
 	select {
 	case w := <-writer:
@@ -119,16 +126,16 @@ func checkDuringCaptureRead(t *testing.T, sys, asound string, change func()) err
 		}
 		defer w.file.Close()
 		change()
-		if _, err := w.file.WriteString("closed\n"); err != nil {
+		if _, err := w.file.WriteString(value); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.file.Close(); err != nil {
 			t.Fatal(err)
 		}
 	case err := <-done:
-		t.Fatalf("check returned before reading capture status: %v", err)
+		t.Fatalf("check returned before reading %s: %v", path, err)
 	case <-time.After(5 * time.Second):
-		t.Fatal("check never reached capture status")
+		t.Fatalf("check never reached %s", path)
 	}
 	return <-done
 }

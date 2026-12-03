@@ -11,6 +11,11 @@ tasks:
     cmds:
       - go -C tools/quality run ./cmd/stock-solo "$SOLO_PORT"
 
+  check-stock-duplex:
+    desc: Observe the named Solo during externally started stock duplex at SOLO_RATE Hz
+    cmds:
+      - go -C tools/quality run ./cmd/stock-solo "$SOLO_PORT" --duplex-rate "$SOLO_RATE"
+
   test-vm:
     desc: Build and boot the pinned instrumented kernel in a diskless, Solo-free KVM guest
     cmds:

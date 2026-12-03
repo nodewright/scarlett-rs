@@ -11,7 +11,7 @@ import (
 // device is the pinned sysfs directory. Its bus and physical route must
 // match the requested port; devnum belongs to this enumeration only.
 func usbAddress(device, port string) (string, error) {
-	busText, route, _ := strings.Cut(port, "-") // checkStock validated the port syntax.
+	busText, route, _ := strings.Cut(port, "-") // observeStock validated the port syntax.
 	bus, err := strconv.ParseUint(busText, 10, 32)
 	if err != nil {
 		return "", fmt.Errorf("invalid bus number in %s", port)
@@ -34,7 +34,7 @@ func usbAddress(device, port string) (string, error) {
 	return fmt.Sprintf("%03d/%03d", bus, num), nil
 }
 
-func checkCardAddressAndPCMs(device, port, procCard string) (string, error) {
+func checkCardAddressAndPCMs(device, port, procCard string, checkPCMs func(string) error) (string, error) {
 	before, err := usbAddress(device, port)
 	if err != nil {
 		return "", err
