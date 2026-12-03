@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "616d528ae23dc6962e22ecb650132818143dfd2c",
+  "paths": ["crates/audio-proto/src/telemetry_read.rs"],
+  "package": "audio-proto",
+  "suite": "telemetry_scalars",
+  "test": "nominal_feedback_does_not_establish_a_measured_rate",
+  "failure": "read signed drift and nominal feedback without manufacturing a measurement",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Return signed drift and unsigned nominal/measured feedback in wire units. A valid nominal value does not imply any measured value; a valid measured zero is distinct from unavailable feedback.",
+  "proofs": ["telemetry_read::proofs::counters_and_clock_use_their_own_offsets_widths_and_validity"],
+  "empirical": "Reads fields of an admitted private copy. The clock source, accuracy of a device observation and live mapping ordering are outside the accessor proof."
+}

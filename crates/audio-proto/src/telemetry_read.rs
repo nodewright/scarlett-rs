@@ -2,9 +2,9 @@
 use crate::output_header;
 
 /// Counters for one stream direction in a single publication.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StreamCounts {
-    /// Completed USB URBs since reset (RX for capture, TX for playback).
+    /// Completed USB URBs (RX for capture, TX for playback).
     pub completed_urbs: Option<u64>,
     /// Xruns since the start of this reset epoch.
     pub epoch_xruns: Option<u64>,
@@ -13,7 +13,7 @@ pub struct StreamCounts {
 }
 
 /// Clock observations from one publication, in the v1 wire units.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ClockReadings {
     /// Thousandths of a ppm against `CLOCK_MONOTONIC_RAW`, positive if faster.
     pub drift_millippm: Option<i32>,
@@ -59,6 +59,14 @@ impl<'a> StableTelemetry<'a> {
         u64::from(self.word(offset)) | (u64::from(self.word(offset + 4)) << 32)
     }
 
+    fn valid(&self, bit: u32) -> bool {
+        self.word(36) & (1 << bit) != 0
+    }
+
+    fn count(&self, offset: usize, bit: u32) -> Option<u64> {
+        self.valid(bit).then(|| self.wide(offset))
+    }
+
     /// Stable attachment-local generation.
     #[must_use]
     pub fn generation(&self) -> u64 {
@@ -80,25 +88,37 @@ impl<'a> StableTelemetry<'a> {
     /// RX completions and capture xruns, each qualified independently.
     #[must_use]
     pub fn capture_counts(&self) -> StreamCounts {
-        StreamCounts::default()
+        StreamCounts {
+            completed_urbs: self.count(40, 0),
+            epoch_xruns: self.count(56, 2),
+            lifetime_xruns: self.count(256, 11),
+        }
     }
 
     /// TX completions and playback xruns, each qualified independently.
     #[must_use]
     pub fn playback_counts(&self) -> StreamCounts {
-        StreamCounts::default()
+        StreamCounts {
+            completed_urbs: self.count(48, 1),
+            epoch_xruns: self.count(64, 3),
+            lifetime_xruns: self.count(264, 12),
+        }
     }
 
     /// Return drift, nominal feedback and measured feedback independently.
     #[must_use]
     pub fn clock_readings(&self) -> ClockReadings {
-        ClockReadings::default()
+        ClockReadings {
+            drift_millippm: self.valid(6).then(|| self.word(232).cast_signed()),
+            nominal_q16_16: self.valid(7).then(|| self.word(236)),
+            measured_q16_16: self.valid(8).then(|| self.word(240)),
+        }
     }
 
     /// Sixteen jitter counts, or `None` when the entire group is unavailable.
     #[must_use]
     pub fn rx_jitter_counts(&self) -> Option<[u64; 16]> {
-        if self.word(36) & (1 << 5) == 0 {
+        if !self.valid(5) {
             return None;
         }
         Some(core::array::from_fn(|i| self.wide(104 + 8 * i)))
@@ -108,6 +128,45 @@ impl<'a> StableTelemetry<'a> {
 #[cfg(kani)]
 mod proofs {
     use super::StableTelemetry;
+
+    #[kani::proof]
+    fn counters_and_clock_use_their_own_offsets_widths_and_validity() {
+        let b: [u8; 4096] = kani::any();
+        let wide = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
+        let word = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+        let generation = wide(16);
+        if let Some(view) = StableTelemetry::from_copy(generation, &b, generation) {
+            let capture = view.capture_counts();
+            let playback = view.playback_counts();
+            let clock = view.clock_readings();
+            let valid = word(36);
+            assert_eq!(capture.completed_urbs, (valid & 1 != 0).then(|| wide(40)));
+            assert_eq!(playback.completed_urbs, (valid & 2 != 0).then(|| wide(48)));
+            assert_eq!(capture.epoch_xruns, (valid & 4 != 0).then(|| wide(56)));
+            assert_eq!(playback.epoch_xruns, (valid & 8 != 0).then(|| wide(64)));
+            assert_eq!(
+                capture.lifetime_xruns,
+                (valid & 0x800 != 0).then(|| wide(256))
+            );
+            assert_eq!(
+                playback.lifetime_xruns,
+                (valid & 0x1000 != 0).then(|| wide(264))
+            );
+            let drift = i32::from_le_bytes(b[232..236].try_into().unwrap());
+            assert_eq!(clock.drift_millippm, (valid & 64 != 0).then_some(drift));
+            assert_eq!(clock.nominal_q16_16, (valid & 128 != 0).then(|| word(236)));
+            assert_eq!(clock.measured_q16_16, (valid & 256 != 0).then(|| word(240)));
+            kani::cover!(valid == 0 && wide(264) == u64::MAX);
+            kani::cover!(valid == u32::MAX && drift == i32::MIN);
+            kani::cover!(
+                valid == 0x880
+                    && capture.lifetime_xruns == Some(u64::MAX)
+                    && clock.nominal_q16_16 == Some(0)
+                    && clock.measured_q16_16.is_none()
+            );
+            kani::cover!(valid == 0x100 && clock.measured_q16_16 == Some(0));
+        }
+    }
 
     #[kani::proof]
     fn reader_requires_a_complete_compatible_copy_and_three_equal_even_generations() {

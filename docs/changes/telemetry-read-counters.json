@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "616d528ae23dc6962e22ecb650132818143dfd2c",
+  "paths": ["crates/audio-proto/src/telemetry_read.rs"],
+  "package": "audio-proto",
+  "suite": "telemetry_scalars",
+  "test": "direction_and_epoch_do_not_substitute_for_attachment_counts",
+  "failure": "capture lifetime xruns survive without a valid capture epoch count",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Read both completion counts and four xrun counts at their separate u64 offsets. Each needs its own validity bit, even when the value is zero or only the lifetime count is available.",
+  "proofs": ["telemetry_read::proofs::counters_and_clock_use_their_own_offsets_widths_and_validity"],
+  "empirical": "Assumes an admitted private copy. Actual counter collection, reset publication and disconnect lifetime require kernel/guest qualification."
+}

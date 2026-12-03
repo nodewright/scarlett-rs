@@ -598,6 +598,12 @@ Kani 0.68.0 on x86-64 checked arbitrary contents of a 4097-byte buffer, all pref
 
 This checks data already copied and the supplied generation values. The mapping reader still has to order both loads around the copy from one attachment, exclude generation reuse during a read, and honor the mapping lifetime.
 
+### Directional counters and clock readings — ABI-04
+
+The [reader](../../crates/audio-proto/src/telemetry_read.rs) keeps the RX and TX completion counts, epoch xruns and attachment-lifetime xruns separate. It returns signed drift in milli-ppm and unsigned nominal and measured feedback in Q16.16. Each of the nine observations has its own validity bit. [Both regressions](../../crates/audio-proto/tests/telemetry_scalars.rs) failed at `616d528` and passed unchanged on the implementation.
+
+On x86-64, Kani 0.68.0 checked all nine results against little-endian bytes of an arbitrary 4096-byte page accepted by `from_copy` (0/292 failed, 4/4 covers). Returning the epoch value for lifetime capture xruns, or testing the nominal-valid bit for measured feedback, each failed its regression and the proof. The result establishes decoding only; it does not establish that the producer measured a rate or collected counters across reset correctly.
+
 ### RX completion jitter histogram — ABI-04
 
 The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the interval. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
