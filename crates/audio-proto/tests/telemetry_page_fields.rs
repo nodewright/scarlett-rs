@@ -1,4 +1,30 @@
 use audio_proto::telemetry_page::{DriverState, RxIntervals, TelemetryMetrics, TelemetryPage};
+use audio_proto::telemetry_read::StableTelemetry;
+
+#[test]
+fn v1_reader_recovers_the_published_epoch_state_and_available_histogram() {
+    let mut page = TelemetryPage {
+        bytes: [0xa5; 4096],
+    };
+    let counts = core::array::from_fn(|i| (1_u64 << 32) + i as u64);
+    for (generation, epoch, state, code, jitter) in [
+        (2, 0, DriverState::Running, 4, Some(counts)),
+        (4, 1, DriverState::Idle, 2, Some([0; 16])),
+        (6, 1, DriverState::Detached, 0, None),
+    ] {
+        let metrics = TelemetryMetrics {
+            jitter,
+            ..Default::default()
+        };
+        assert!(page.encode(generation, epoch, state, &metrics));
+        let view = StableTelemetry::from_copy(generation, &page.bytes, generation).unwrap();
+        assert_eq!(view.generation(), generation);
+        assert_eq!(view.reset_epoch(), epoch);
+        assert_eq!(view.driver_state_code(), code);
+        assert_eq!(view.rx_jitter_counts(), jitter);
+        assert!(StableTelemetry::from_copy(generation - 2, &page.bytes, generation - 2).is_none());
+    }
+}
 
 #[test]
 fn all_metrics_use_their_own_offsets_and_are_cleared_on_reuse() {

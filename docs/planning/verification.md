@@ -598,6 +598,8 @@ On x86-64, Kani 0.68.0 called the production encoder with arbitrary initialized 
 
 The iterator-based oracle at `9ea2d93` exhausted the local verifier's memory. Checking the thirteen masks, six counter offsets and two peak offsets directly passed the same even-generation property in a 2560 MiB no-swap scope. The encoder, input domain, symbolic histogram and tail indices, and all cover conditions were unchanged. Mutating the producer to mark measured feedback with the nominal-valid bit failed both the all-fields fixture and the revised proof.
 
+The [producer/reader fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) reads the actual encoded image after each reuse: a Running histogram with high-word counts, an Idle histogram with sixteen measured zeros in the next epoch, and a Detached image with no histogram. The reader rejects a generation pair from the previous publication.
+
 Inputs describe observations already collected for one attachment and epoch. The encoder does not calculate intervals or jitter, take a coherent sample from IRQ counters, implement a live mapped read/write protocol, or establish safe reset and teardown.
 
 ### v1.0 telemetry copy admission and jitter reader — ABI-01/04/05
