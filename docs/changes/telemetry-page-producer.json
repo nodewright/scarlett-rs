@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "11e40a8e0577e3fbcb90d4bfc2d2e305223ed9d6",
+  "paths": ["crates/audio-proto/src/lib.rs", "crates/audio-proto/src/telemetry_page.rs"],
+  "package": "audio-proto",
+  "suite": "telemetry_page",
+  "test": "stable_page_replaces_old_bytes_and_marks_only_available_metrics",
+  "failure": "encode a stable telemetry image over poisoned storage",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Encode one stable private TelemetryPage image with the frozen v1 offsets, independent validity bits, initialized reserves and 272-byte defined prefix. Refuse an odd generation without touching the old image.",
+  "proofs": ["telemetry_page::proofs::stable_image_has_exact_v1_fields_and_initialized_tail", "telemetry_page::proofs::odd_generation_preserves_entire_destination"],
+  "empirical": "The caller supplies actual observations from one attachment and epoch and owns the staging buffer exclusively. Live publication ordering, no generation reuse, same-generation reads, reset acknowledgement, mapped lifetime and IRQ cost require separate implementation and guest evidence."
+}

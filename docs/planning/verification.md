@@ -588,6 +588,16 @@ The [gate](../../Taskfile.yml) requires Cargo to succeed and the [report checker
 
 Only provisioning runs `cargo miri setup`. The [version check](../../tools/quality/versions.sh) executes a small program using the installed sysroot and required flags before accepting the image. [ADR-012](../adrs/ADR-012-ci-toolchain-image.md) governs publication and rollback: revert the gate and provisioning change together to return to the previously published toolchain. The hosted rollout is established by the trusted publisher and the first verifier to consume its digest.
 
+### v1.0 telemetry page producer — ABI-01/04
+
+The [wire encoder](../../crates/audio-proto/src/telemetry_page.rs) replaces a privately owned 4096-byte image for an even generation. The 272-byte defined prefix contains the header, generation, epoch, explicit lifecycle code, thirteen validity bits and their corresponding values. The reserved word at 252 and all space after the defined prefix are zero. An odd generation leaves even a previously used buffer unchanged.
+
+The unchanged [poisoned-storage regression](../../crates/audio-proto/tests/telemetry_page.rs) failed at `11e40a8`. Its golden image distinguishes a valid zero RX count, programmed nominal feedback without measured feedback, and a saturated input-2 peak. The [field fixtures](../../crates/audio-proto/tests/telemetry_page_fields.rs) exercise every metric offset and lifecycle code, signed drift, separate epoch/lifetime counts and reuse for an empty Detached sample.
+
+On x86-64, Kani 0.68.0 called the production encoder with arbitrary initialized destination bytes, metric values and availability, generation, epoch and named state. For even generations it checked the header, every metric and validity bit, every bin and every reserved byte (0/1039 failed, 3/3 covers). For odd generations it checked rejection and preservation of an arbitrary byte anywhere in the page (0/448 failed, 1/1 cover). Retaining a stale tail or substituting nominal for measured feedback failed the golden test. A write to the last byte during odd-generation rejection failed both the test and the preservation proof.
+
+Inputs describe observations already collected for one attachment and epoch. The encoder does not calculate intervals or jitter, take a coherent sample from IRQ counters, implement a live mapped read/write protocol, or establish safe reset and teardown.
+
 ### Telemetry publication and disconnect — ABI-04
 
 `task telemetry-publication` checks the [Quint reference protocol](../../specs/quint/telemetry_publication.qnt) for [ADR-013](../adrs/ADR-013-telemetry-publication.md). A single publisher samples RX and TX separately, overwrites page fields while its generation is odd, then commits an even generation. A reader samples the generation, copies RX, TX and lifecycle status in separate steps, then validates the generation. Updates, reset and unplug may interleave with those steps. The model remembers the publisher's committed page independently of the reader's copy.
