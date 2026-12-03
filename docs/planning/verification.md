@@ -600,6 +600,16 @@ The iterator-based oracle at `9ea2d93` exhausted the local verifier's memory. Ch
 
 Inputs describe observations already collected for one attachment and epoch. The encoder does not calculate intervals or jitter, take a coherent sample from IRQ counters, implement a live mapped read/write protocol, or establish safe reset and teardown.
 
+### v1.0 telemetry copy admission and jitter reader — ABI-01/04/05
+
+The [private-copy reader](../../crates/audio-proto/src/telemetry_read.rs) admits a page only if at least 4096 bytes were copied, its compatible v1 header declares 272..=4096 bytes, and the generation observed before, in and after the copy is the same even `u64`. It preserves the raw lifecycle code and epoch. Bit 5 alone makes the sixteen jitter counts available; valid all-zero counts differ from no observation.
+
+The [regression](../../crates/audio-proto/tests/telemetry_read.rs) failed at `d4c265c` for two even generations that differ only in their high word. The [compatibility fixtures](../../crates/audio-proto/tests/telemetry_read_boundaries.rs) exercise short copies, oversized declarations even in a larger buffer, bad headers, odd and changed generations, and a future minor with unknown bits, state and appended bytes.
+
+Kani 0.68.0 on x86-64 checked arbitrary contents of a 4097-byte buffer, all prefix lengths 0..=4097 and arbitrary full-width generation observations against an independent byte-level admission and field oracle (0/376 failed; 5/5 covers). Comparing only the low generation words failed the regression and proof. Using interval validity instead of jitter validity failed the compatibility fixture and proof.
+
+This checks data already copied and the supplied generation values. The mapping reader still has to order both loads around the copy from one attachment, exclude generation reuse during a read, and honor the mapping lifetime.
+
 ### RX completion jitter histogram — ABI-04
 
 The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the interval. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
