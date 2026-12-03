@@ -1,10 +1,9 @@
 //! The fixed 64-byte v1 `GET_INFO` reply.
 use crate::DeviceCaps;
+use crate::output_header::{self, MAGIC, VERSION};
 
-const MAGIC: u32 = 0x5343_5253;
-const VERSION: u32 = 0x0001_0000;
 const DEFINED: u32 = 48;
-const EXTENT: usize = 64;
+const EXTENT: u32 = 64;
 
 // Option::unwrap_or is not const on the pinned product compiler.
 const fn wire_value<T: Copy>(observed: Option<T>, zero: T) -> T {
@@ -118,10 +117,7 @@ impl DeviceInfo {
     }
 
     fn fields(&self) -> Option<InfoFields> {
-        if self.word(0) != MAGIC
-            || self.word(1) >> 16 != VERSION >> 16
-            || !(DEFINED..=64).contains(&self.word(2))
-        {
+        if !output_header::accepts(self.word(0), self.word(1), self.word(2), DEFINED, EXTENT) {
             return None;
         }
         let transport = self.word(4);
@@ -144,7 +140,7 @@ impl DeviceInfo {
 // Each word is four wire bytes, not a native-endian u32. Check the actual
 // constructor at compile time so a field reorder cannot silently change v1.
 const _: () = {
-    assert!(size_of::<DeviceInfo>() == EXTENT && align_of::<DeviceInfo>() == 8);
+    assert!(size_of::<DeviceInfo>() == EXTENT as usize && align_of::<DeviceInfo>() == 8);
     assert!(core::mem::offset_of!(DeviceInfo, words) == 0);
     let usb = Transport::Usb {
         ids: Some((20, 22)),
