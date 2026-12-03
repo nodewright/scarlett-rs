@@ -225,35 +225,34 @@ mod proofs {
         ];
         assert_eq!(states.get(word(b, 32) as usize), Some(&state));
         let flags = word(b, 36);
-        let present = [
-            metrics.rx_urbs.is_some(),
-            metrics.tx_urbs.is_some(),
-            metrics.capture_xruns.is_some(),
-            metrics.playback_xruns.is_some(),
-            metrics.intervals.is_some(),
-            metrics.jitter.is_some(),
-            metrics.drift_millippm.is_some(),
-            metrics.nominal_q16_16.is_some(),
-            metrics.measured_q16_16.is_some(),
-            metrics.peaks[0].is_some(),
-            metrics.peaks[1].is_some(),
-            metrics.lifetime_capture_xruns.is_some(),
-            metrics.lifetime_playback_xruns.is_some(),
-        ];
         assert_eq!(flags >> 13, 0);
-        for (i, observed) in present.into_iter().enumerate() {
-            assert_eq!(flags >> i & 1 != 0, observed);
-        }
-        for (offset, value) in [
-            (40, metrics.rx_urbs),
-            (48, metrics.tx_urbs),
-            (56, metrics.capture_xruns),
-            (64, metrics.playback_xruns),
-            (256, metrics.lifetime_capture_xruns),
-            (264, metrics.lifetime_playback_xruns),
-        ] {
-            assert_eq!(wide(b, offset), value.unwrap_or_default());
-        }
+        // Check the fixed wire fields directly to bound verifier memory.
+        let valid = |mask| flags & mask != 0u32;
+        assert_eq!(valid(0x001), metrics.rx_urbs.is_some());
+        assert_eq!(valid(0x002), metrics.tx_urbs.is_some());
+        assert_eq!(valid(0x004), metrics.capture_xruns.is_some());
+        assert_eq!(valid(0x008), metrics.playback_xruns.is_some());
+        assert_eq!(valid(0x010), metrics.intervals.is_some());
+        assert_eq!(valid(0x020), metrics.jitter.is_some());
+        assert_eq!(valid(0x040), metrics.drift_millippm.is_some());
+        assert_eq!(valid(0x080), metrics.nominal_q16_16.is_some());
+        assert_eq!(valid(0x100), metrics.measured_q16_16.is_some());
+        assert_eq!(valid(0x200), metrics.peaks[0].is_some());
+        assert_eq!(valid(0x400), metrics.peaks[1].is_some());
+        assert_eq!(valid(0x800), metrics.lifetime_capture_xruns.is_some());
+        assert_eq!(valid(0x1000), metrics.lifetime_playback_xruns.is_some());
+        assert_eq!(wide(b, 40), metrics.rx_urbs.unwrap_or_default());
+        assert_eq!(wide(b, 48), metrics.tx_urbs.unwrap_or_default());
+        assert_eq!(wide(b, 56), metrics.capture_xruns.unwrap_or_default());
+        assert_eq!(wide(b, 64), metrics.playback_xruns.unwrap_or_default());
+        assert_eq!(
+            wide(b, 256),
+            metrics.lifetime_capture_xruns.unwrap_or_default()
+        );
+        assert_eq!(
+            wide(b, 264),
+            metrics.lifetime_playback_xruns.unwrap_or_default()
+        );
         let stats = metrics.intervals;
         assert_eq!(wide(b, 72), stats.map_or(0, |s| s.last));
         assert_eq!(wide(b, 80), stats.map_or(0, |s| s.min));
@@ -271,11 +270,9 @@ mod proofs {
         );
         assert_eq!(word(b, 236), metrics.nominal_q16_16.unwrap_or_default());
         assert_eq!(word(b, 240), metrics.measured_q16_16.unwrap_or_default());
-        for (i, peak) in metrics.peaks.into_iter().enumerate() {
-            let magnitude = peak.unwrap_or_default();
-            let expected = i32::try_from(magnitude).unwrap_or(i32::MAX);
-            assert_eq!(word(b, 244 + 4 * i).cast_signed(), expected);
-        }
+        let peak = |p: Option<u32>| i32::try_from(p.unwrap_or_default()).unwrap_or(i32::MAX);
+        assert_eq!(word(b, 244).cast_signed(), peak(metrics.peaks[0]));
+        assert_eq!(word(b, 248).cast_signed(), peak(metrics.peaks[1]));
         assert_eq!(word(b, 252), 0);
         let tail: usize = kani::any();
         kani::assume((272..4096).contains(&tail));
