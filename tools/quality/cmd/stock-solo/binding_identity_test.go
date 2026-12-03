@@ -3,8 +3,31 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestStockRejectsWrongDeviceBeforeLookingUpTheDriver(t *testing.T) {
+	sys, asound, device := stockTree(t)
+	write(t, filepath.Join(device, "idProduct"), "0000\n")
+	if err := os.Remove(filepath.Join(sys, "bus/usb/drivers/snd-usb-audio")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkStock(sys, asound, port); err == nil || !strings.Contains(err.Error(), "idProduct") {
+		t.Fatalf("want Solo identity rejection before driver lookup, got %v", err)
+	}
+}
+
+func TestStockRejectsActiveInterfaceBeforeLookingAtPCMs(t *testing.T) {
+	sys, asound, device := stockTree(t)
+	write(t, filepath.Join(device, port+":1.1/bAlternateSetting"), "1\n")
+	if err := os.Remove(filepath.Join(asound, "card2/pcm0c/sub0/status")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkStock(sys, asound, port); err == nil || !strings.Contains(err.Error(), "bAlternateSetting") {
+		t.Fatalf("want active interface rejection before PCM reads, got %v", err)
+	}
+}
 
 func TestStockDriverRegistrationMustStillNameThePinnedDriver(t *testing.T) {
 	sys, asound, device := stockTree(t)
