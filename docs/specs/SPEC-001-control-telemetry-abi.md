@@ -20,4 +20,39 @@
 
 Use little-endian fields and immutable published offsets. Minor versions are append-only and require a checked size; reject incompatible majors before interpreting data. Producers zero reserved bytes, readers ignore unknown output bits and writers reject unknown input flags. An explicit validity bit distinguishes an unavailable metric from a valid zero.
 
-**Before ABI freeze:** review the exact offset, histogram-edge and queue-depth tables. Check layout, initialization and old-client fixtures. Model concurrent publication/reset/read/unplug and separately exercise mapped disconnect and IRQ cost on the implementation.
+### ABI v1.0 numeric tables — accepted
+
+The project owner [accepted](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/66#issuecomment-7387734210) [revision 1](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/66#issuecomment-7348193932) on 2026-12-03. Offsets below are decimal bytes from the start of each object. Integers are little-endian `u32` unless indicated otherwise.
+
+Every output starts with `0 magic=0x53435253`, `4 version=0x00010000`, `8 defined_bytes`, `12 flags=0`. Before decoding known fields, check magic, major, minimum defined prefix and enclosing extent. Ignore unknown output flags, validity bits, capability bits and appended fields. Producers zero unused fields, padding and space after `defined_bytes`.
+
+| Output | Fixed extent | v1.0 defined bytes | Fields after header |
+|---|---:|---:|---|
+| `DeviceInfo` | 64 | 48 | `16 transport` (1 USB, 2 PCIe), `20 vid:u16`, `22 pid:u16`, `24 caps:u64`, `32 active_rate_hz`, `36 active_nr_packs`, `40 active_period_frames`, `44 valid`. Valid bits 0=USB IDs, 1=rate, 2=packing, 3=period. PCIe does not synthesize USB identity or packing. |
+| `ControlState` | 32 | 24 | `16 verified`, `20 values`: bits 0 Air enabled, 1 input-2 Inst enabled, 2 Direct Monitor enabled, 3 MSD **disabled**. A value bit means nothing unless its verified bit is set. Capability, verification and value are separate. |
+| `TelemetryPage` | 4096 | 272 | Shared read-only, mmap offset 0. Page alignment is a mapping requirement. All `u64` wire fields have offsets divisible by 8. |
+
+| Telemetry offset | Type and meaning |
+|---:|---|
+| 16, 24 | `u64 generation`, `u64 reset_epoch`. Generation is attachment-local, even when stable, odd during writes. A successful read must validate the same stable generation around the entire copy. No sequence reuse across an outstanding reader is assumed; preventing wrap/ABA is an implementation proof obligation. |
+| 32, 36 | `driver_state`, `valid`. States: 0 Detached, 1 Probing, 2 Idle, 3 Prepared, 4 Running, 5 Suspending, 6 Recovering, 7 Faulted, 8 Stopping, 9 Suspended, 10 Disconnecting. Map explicitly; never cast a Rust enum to the wire. Unknown output states display as unknown. |
+| 40, 48, 56, 64 | `u64` completed RX URBs, completed TX URBs, capture xruns, playback xruns. Valid bits 0/1 qualify the two USB counts; valid bits 2/3 qualify xrun counts. |
+| 72, 80, 88, 96 | `u64` last/min/max/mean consecutive RX completion interval in ns (mean rounded down). Valid bit 4 covers the interval group. Use host monotonic timestamps; no interval across a reset, stop/start or missing predecessor. |
+| 104..231 | Sixteen `u64` RX jitter bucket counts at `104+8*i`, `i=0..15`. Valid bit 5. Sample = absolute deviation in ns of a consecutive host completion interval from the scheduled elapsed service time for that interval. Require a known contiguous schedule; a grouped URB timestamp is not a packet timestamp. |
+| 232, 236, 240 | `i32 drift_millippm` (1/1000 ppm vs `CLOCK_MONOTONIC_RAW`, positive = device faster), `nominal_frames_per_microframe_q16_16`, `measured_frames_per_microframe_q16_16`. Independent valid bits 6/7/8. A programmed nominal rate cannot set measured-valid. |
+| 244, 248 | `i32` nonnegative saturating Q31 input-1/input-2 peak magnitude for the publication window, independent valid bits 9/10. No new sample → unavailable, not a measured zero. |
+| 252, 256, 264 | `reserved:u32=0`; `u64` capture/playback attachment-lifetime xrun totals, valid bits 11/12. `56/64` are resettable per-epoch counts. Lifetime totals survive reset but not a new attachment. |
+
+Epoch counts, interval statistics and histogram reset for the new epoch. Validity denotes a supported/available observation, including a real counted zero. No pre-reset interval or peak may be relabelled as a new-epoch observation. Per-attachment counts should saturate rather than silently wrap; generation and epoch identity are separate.
+
+**RX jitter histogram (ns):** lower-inclusive edges for bins 0..15 are **0, 5000, 10000, 15000, 20000, 30000, 40000, 60000, 80000, 100000, 125000, 160000, 200000, 250000, 375000, 500000**. The next edge is upper-exclusive; bin 15 is unbounded. Exactly 5 µs goes in bin 1 and exactly 500 µs in bin 15. Test both sides of every boundary. Unavailable jitter is not bucket 0.
+
+| Input | Size | Offsets and allowed values |
+|---|---:|---|
+| `ControlCmd` | 16 | `0 control_id`, `4 value`, `8 reserved0=0`, `12 reserved1=0`. IDs 1 Air, 2 Inst, 3 Direct Monitor, values 0/1. This ordinary setter cannot persist an MSD change; any explicit same-attachment confirmation interface is separate. |
+| `StreamTuning` | 16 | `0 nr_packs`, `4 queue_depth`, `8 input_flags=0`, `12 reserved=0`. For **each** packing 1, 2 or 4, depth is **4, 5 or 6 outstanding URBs per active direction**. `0` is not automatic. This bounds admission and does not promise zero xruns. Unsupported transport → no USB tuning. Only apply the whole pair while idle. |
+| Reset | 0 | No payload or input flags; acknowledge after the new epoch publication under ADR-013. |
+
+Fixed v1 GET copy extents prevent an older buffer from receiving a larger copy. An append-only minor may use the remaining envelope and raise `defined_bytes`; once an ioctl envelope is full, use a separately sized request and retain the old one. A minor cannot reinterpret v1 fields or enlarge the old ioctl copy. Old producers never silently accept new input flags or IDs. Linux request-number allocation and dispatch errors are checked separately in [#71](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/71).
+
+**Verification:** check layout, initialization, reserved/unknown fields, queue boundaries and old/new fixtures on production wire code in [#66](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/66). Model concurrent publication/reset/read/unplug and separately exercise mapped disconnect and IRQ cost on the implementation. Table acceptance does not publish or qualify the kernel mapping.
