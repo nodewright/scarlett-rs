@@ -65,20 +65,20 @@ func soundCard(sound string) (string, error) {
 	return card, nil
 }
 
-func requireClosed(path string) error {
+func requireLine(path, want string) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	// A busy PCM may list client details. Only read enough to match "closed\n" and EOF.
-	const closed = "closed\n"
-	prefix, err := io.ReadAll(io.LimitReader(file, int64(len(closed)+1)))
+	// A busy PCM may list client details. Read only enough to match the
+	// expected line and EOF, and never copy the observed value into errors.
+	prefix, err := io.ReadAll(io.LimitReader(file, int64(len(want)+2)))
 	if err != nil {
 		return err
 	}
-	if string(prefix) != closed {
-		return fmt.Errorf("%s: PCM is not closed", path)
+	if string(prefix) != want+"\n" {
+		return fmt.Errorf("%s: expected %q", path, want)
 	}
 	return nil
 }
@@ -101,7 +101,7 @@ func checkPCMs(card string) error {
 		found := false
 		for _, sub := range subs {
 			if subName.MatchString(sub.Name()) {
-				if err := requireClosed(filepath.Join(card, pcm, sub.Name(), "status")); err != nil {
+				if err := requireLine(filepath.Join(card, pcm, sub.Name(), "status"), "closed"); err != nil {
 					return err
 				}
 				found = true
@@ -179,7 +179,7 @@ func checkStock(sys, asound, port string) (string, error) {
 	if err := requireSame(class, owner); err != nil {
 		return "", err
 	}
-	if err := checkPCMs(fdPath(procCard)); err != nil {
+	if err := checkCardAddressAndPCMs(device, port, fdPath(procCard)); err != nil {
 		return "", err
 	}
 	for _, binding := range []struct {
