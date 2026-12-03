@@ -89,6 +89,10 @@ func requireEmptyUSB(sys string) error {
 	if err != nil || len(controllers) != 1 {
 		return fmt.Errorf("expected one bound virtual xHCI controller: %v", controllers)
 	}
+	ports := filepath.Join(sys, "kernel/debug/usb/xhci", filepath.Base(controllers[0]), "ports")
+	if err := requireEmptyPorts(ports); err != nil {
+		return err
+	}
 	hubs, err := filepath.Glob(filepath.Join(sys, "bus/usb/devices/*/idVendor"))
 	if err != nil || len(hubs) != 2 {
 		return fmt.Errorf("expected only the two virtual root hubs, got %d devices", len(hubs))
@@ -141,6 +145,9 @@ func checkGuest() error {
 	}
 	if err := stockModuleRoundTrip(); err != nil {
 		return err
+	}
+	if err := requireEmptyUSB("/sys"); err != nil {
+		return fmt.Errorf("after stock unload: %w", err)
 	}
 	taint, err := os.ReadFile("/proc/sys/kernel/tainted")
 	if err != nil || strings.TrimSpace(string(taint)) != "0" {

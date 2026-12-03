@@ -48,7 +48,7 @@ printf 'slink /lib/modules/%s /modules 0777 0 0\n' "$KERNEL_RELEASE" >>initramfs
 sha256sum kernel.config "$build/arch/x86/boot/bzImage" initramfs.cpio.gz >hashes
 timeout 90 qemu-system-x86_64 -no-user-config -nodefaults -machine pc-q35-10.2,accel=kvm \
     -cpu qemu64 -m 2048 -smp 2 -display none -monitor none -serial stdio -nic none -no-reboot \
-    -device qemu-xhci -L "$qemu_data" -bios "$bios" -kernel "$build/arch/x86/boot/bzImage" \
+    -device qemu-xhci,p2=4,p3=4 -L "$qemu_data" -bios "$bios" -kernel "$build/arch/x86/boot/bzImage" \
     -initrd "$PWD/initramfs.cpio.gz" \
     -append 'console=ttyS0,115200 rdinit=/init panic_on_warn=1 oops=panic panic=1 loglevel=7' \
     >serial.log 2>&1
