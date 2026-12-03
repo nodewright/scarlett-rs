@@ -4,6 +4,7 @@
 
 pub mod device_info;
 pub mod setter;
+pub mod telemetry;
 
 /// Capability bits from `DeviceInfo`. Unknown bits are retained for newer peers.
 /// This is the decoded mask; the containing wire layout is specified separately.

@@ -20,6 +20,7 @@ pub mod playback;
 pub mod playback_submission;
 pub mod requests;
 pub mod ring;
+pub mod rx_jitter;
 pub mod solo_control;
 mod solo_rate;
 pub mod spsc;
