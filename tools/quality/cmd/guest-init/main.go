@@ -137,7 +137,7 @@ func checkGuest() error {
 	if err := verifyConfig(data, expectedConfig); err != nil {
 		return err
 	}
-	if err := checkKmemleakReport("/sys/kernel/debug/kmemleak"); err != nil {
+	if _, err := os.Stat(kmemleakPath); err != nil {
 		return fmt.Errorf("kmemleak interface: %w", err)
 	}
 	if err := requireEmptyUSB("/sys"); err != nil {
@@ -148,6 +148,9 @@ func checkGuest() error {
 	}
 	if err := requireEmptyUSB("/sys"); err != nil {
 		return fmt.Errorf("after stock unload: %w", err)
+	}
+	if err := scanAfterStockUnload(); err != nil {
+		return err
 	}
 	taint, err := os.ReadFile("/proc/sys/kernel/tainted")
 	if err != nil || strings.TrimSpace(string(taint)) != "0" {
