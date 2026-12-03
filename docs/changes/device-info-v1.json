@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "ebedbb5f4c66c37cd84280e7f7dc3351bdc96c2d",
+  "paths": ["crates/audio-proto/src/lib.rs", "crates/audio-proto/src/device_info.rs"],
+  "package": "audio-proto",
+  "suite": "device_info",
+  "test": "v1_device_info_is_an_initialized_fixed_reply",
+  "failure": "encode the fixed v1 GET_INFO envelope",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-01",
+  "rationale": "Produce exactly the initialized 64-byte v1.0 DeviceInfo reply; decode the known prefix only after checking the version, defined size and fixed enclosing extent. Unknown output bits do not create valid USB observations.",
+  "proofs": ["device_info::proofs::encoder_initializes_every_wire_byte", "device_info::proofs::reader_checks_extent_and_only_decodes_valid_v1_fields"],
+  "empirical": "The reader consumes a stable byte slice. The producer's caller must establish the attachment, capabilities and active settings; kernel GET_INFO dispatch, userspace copy and physical probe are separate."
+}
