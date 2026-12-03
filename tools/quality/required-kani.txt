@@ -66,3 +66,5 @@ playback_submission::proofs::queued_submission_protects_the_prefix_until_accepta
 capture::proofs::shared_capture_publishes_exactly_the_admitted_packet
 requests::proofs::ids_preserve_live_slots_and_lifecycle_count
 requests::proofs::deferred_owner_controls_delivery_and_retirement
+capture::layout::proofs::packed_slots_cover_exactly_the_submitted_prefix
+capture::layout::proofs::packed_giveback_preserves_the_order_of_admitted_slots

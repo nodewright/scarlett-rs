@@ -1,0 +1,14 @@
+{
+  "kind": "characterization",
+  "red": "4447d6c97c6c0b6b1b588fa4b8cb5221c5194140",
+  "paths": ["crates/audio-core/src/capture.rs", "crates/audio-core/src/capture/grant.rs", "proofs/creusot/lib.rs"],
+  "package": "audio-core",
+  "suite": "capture_batch",
+  "test": "drop_a_bad_slot_without_losing_its_neighbors",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "Kbuild parses the capture module under Rust 2021, including the syntax in its disabled Kani module. Express the oracle's existing optional in-range index check without a Rust 2024 let-chain. The private grant helper needs only parent visibility; unrestricted pub inside the private module fails Kbuild's unreachable_pub lint. Keep the same inputs, predicate, expected byte, assertions, unwind bound and Creusot contracts. Ordinary batch behavior is unchanged.",
+  "proofs": ["capture::proofs::batch_preserves_packet_order_and_every_unwritten_byte"],
+  "empirical": "Compile the enclosing capture module and packed publisher with the pinned warnings-denied Kbuild probe. Object compatibility does not demonstrate a kernel giveback, DMA retirement or live publication."
+}

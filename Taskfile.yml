@@ -211,6 +211,7 @@ tasks:
         test -s "$clock/plan_packet.coma"
         test -s verif/solo_control_proof_rlib/playback/fill_solo_playback_packet.coma
         test -s verif/solo_control_proof_rlib/capture_grant/copy_payload.coma
+        test -s verif/solo_control_proof_rlib/exact_capture_fill.coma
         test -s "$root/clock_range/solo_clock_range_supports.coma"
         test -s "$root/clock_range/complete_table.coma"
         test -s "$root/clock_range/check_subrange.coma"
