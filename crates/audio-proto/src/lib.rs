@@ -2,7 +2,9 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod control_state;
 pub mod device_info;
+mod output_header;
 pub mod setter;
 pub mod telemetry;
 

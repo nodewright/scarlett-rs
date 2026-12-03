@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "a2a5147be885e3f5a8c3f524d38ea62cbe79759b",
+  "paths": ["crates/audio-proto/src/control_state.rs", "crates/audio-proto/src/lib.rs", "crates/audio-proto/src/output_header.rs"],
+  "package": "audio-proto",
+  "suite": "control_state",
+  "test": "v1_controls_require_independent_verification",
+  "failure": "distinguish verified off from unknown in the v1 switch reply",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Encode all 32 v1 GET_CONTROLS bytes from independent readbacks. Interpret a value only with its matching verified bit, including MSD disabled. Reject incompatible headers or an invalid defined extent; tolerate unknown output fields.",
+  "proofs": ["control_state::proofs::producer_initializes_the_two_independent_control_masks", "control_state::proofs::reader_ignores_values_without_the_matching_verified_bit"],
+  "empirical": "The caller must supply independently verified values from this attachment and a stable reply buffer. Neither encode nor decode establishes capability, accesses the device, or authorizes a persistent change."
+}

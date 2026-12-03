@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "0848a778db85795dd3ff5c1d61e187a6ce6b93a0",
+  "red": "bf5e293011959d35f24c31658c2d2db0072e64b4",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/rx_jitter.rs", "crates/audio-proto/src/lib.rs", "crates/audio-proto/src/telemetry.rs"],
   "package": "audio-core",
   "suite": "rx_jitter",
