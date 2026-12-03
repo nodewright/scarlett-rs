@@ -167,8 +167,9 @@ func main() {
 	}
 	if err := checkGuest(); err != nil {
 		fmt.Fprintln(os.Stderr, "guest check:", err)
-		os.Exit(1)
 	}
+	// PID 1 must power down even on rejection. The launcher checks the
+	// specific serial outcome; a clean shutdown alone never qualifies a boot.
 	if err := syscall.Reboot(syscall.LINUX_REBOOT_CMD_POWER_OFF); err != nil {
 		panic(err)
 	}

@@ -22,6 +22,8 @@ Each invocation saves the effective `kernel.config`, artifact hashes, initramfs 
 
 Before stock load and after unload, PID 1 checks that all eight ports of the pinned xHCI controller (four USB 2, four USB 3) are powered and disconnected. It reads the live [PORTSC register](https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/drivers/usb/host/xhci-debugfs.c#L327-L335) of each port. A connected device can already be enumerating before its `idVendor` is visible in sysfs. The current connection bit, not the change bit, determines whether a device is present. These two observations do not monitor intervening hotplug.
 
+`just test-vm` also boots the same kernel and initramfs with a simulated full-speed hub on virtual connector 1. This negative control must report `port05: connected xHCI port` before stock load, emit neither success marker and power down. Its serial output is saved in `connected-hub.log` beside the clean boot's `serial.log`. Neither boot uses host USB.
+
 This boot validates the kernel/tools and virtual controller. It neither loads a Scarlett-RS module nor exercises a physical URB, VMA, suspend or detach. Solo-only passthrough and subsequent stock reclaim remain part of [#70](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/70). The hardware runner is separate from ordinary hosted verification; the guest's Go tests and launcher lint run in `task verify`.
 
 ### Observe stock state on the host
