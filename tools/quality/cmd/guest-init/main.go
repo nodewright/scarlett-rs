@@ -84,6 +84,23 @@ func requireNoModules(driver string) error {
 	return nil
 }
 
+func requireEmptyUSB(sys string) error {
+	controllers, err := filepath.Glob(filepath.Join(sys, "bus/pci/drivers/xhci_hcd/0000:*"))
+	if err != nil || len(controllers) != 1 {
+		return fmt.Errorf("expected one bound virtual xHCI controller: %v", controllers)
+	}
+	hubs, err := filepath.Glob(filepath.Join(sys, "bus/usb/devices/*/idVendor"))
+	if err != nil || len(hubs) != 2 {
+		return fmt.Errorf("expected only the two virtual root hubs, got %d devices", len(hubs))
+	}
+	for _, id := range hubs {
+		if !strings.HasPrefix(filepath.Base(filepath.Dir(id)), "usb") {
+			return fmt.Errorf("unexpected non-root USB device")
+		}
+	}
+	return nil
+}
+
 func checkGuest() error {
 	for _, fs := range []struct{ kind, path string }{
 		{"proc", "/proc"}, {"sysfs", "/sys"}, {"debugfs", "/sys/kernel/debug"},
@@ -119,18 +136,8 @@ func checkGuest() error {
 	if _, err := os.Stat("/sys/kernel/debug/kmemleak"); err != nil {
 		return fmt.Errorf("kmemleak interface: %w", err)
 	}
-	controllers, err := filepath.Glob("/sys/bus/pci/drivers/xhci_hcd/0000:*")
-	if err != nil || len(controllers) != 1 {
-		return fmt.Errorf("expected one bound virtual xHCI controller: %v", controllers)
-	}
-	hubs, err := filepath.Glob("/sys/bus/usb/devices/*/idVendor")
-	if err != nil || len(hubs) != 2 {
-		return fmt.Errorf("expected only the two virtual root hubs, got %d devices", len(hubs))
-	}
-	for _, id := range hubs {
-		if !strings.HasPrefix(filepath.Base(filepath.Dir(id)), "usb") {
-			return fmt.Errorf("unexpected non-root USB device")
-		}
+	if err := requireEmptyUSB("/sys"); err != nil {
+		return err
 	}
 	if err := stockModuleRoundTrip(); err != nil {
 		return err
