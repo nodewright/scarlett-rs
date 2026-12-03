@@ -28,10 +28,11 @@ impl SoloCaptureLayout {
     #[must_use]
     pub fn prepare(
         packing: UrbPacking,
-        slot_bytes: u16,
+        slot_bytes: u32,
         endpoint_max: u16,
         capacity: usize,
     ) -> Option<Self> {
+        let slot_bytes = u16::try_from(slot_bytes).ok()?;
         let length = usize::from(slot_bytes).checked_mul(usize::from(packing.microframes()))?;
         (slot_bytes != 0 && slot_bytes <= endpoint_max && length <= capacity).then_some(Self {
             packing,

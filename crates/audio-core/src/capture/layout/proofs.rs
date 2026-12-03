@@ -6,26 +6,30 @@ use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 #[kani::unwind(6)]
 fn packed_slots_cover_exactly_the_submitted_prefix() {
     let packing: UrbPacking = kani::any();
-    let width: u16 = kani::any();
+    let width: u32 = kani::any();
     let limit: u16 = kani::any();
     let capacity: usize = kani::any();
     let expected = u64::from(width) * u64::from(packing.microframes());
     let layout = SoloCaptureLayout::prepare(packing, width, limit, capacity);
     kani::assert(
-        layout.is_some() == (width != 0 && width <= limit && expected <= capacity as u64),
+        layout.is_some()
+            == (width != 0 && width <= u32::from(limit) && expected <= capacity as u64),
         "admit exactly the nonempty slots that all fit the endpoint and backing storage",
     );
     if let Some(layout) = layout {
         let mut next = 0;
         for slot in layout.slots() {
             assert_eq!(slot.start, next);
-            assert_eq!(slot.len(), usize::from(width));
+            assert_eq!(slot.len() as u64, u64::from(width));
             next = slot.end;
         }
         assert_eq!(next as u64, expected);
         assert_eq!(layout.transfer_bytes(), next);
-        kani::cover!(width == u16::MAX && packing == UrbPacking::Four && next == capacity);
+        kani::cover!(
+            width == u32::from(u16::MAX) && packing == UrbPacking::Four && next == capacity
+        );
     }
+    kani::cover!(width == 65_544 && limit == 200 && expected <= capacity as u64);
 }
 
 #[kani::proof]

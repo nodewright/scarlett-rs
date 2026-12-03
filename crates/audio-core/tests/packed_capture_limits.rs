@@ -20,12 +20,16 @@ const FRAME: CaptureCompletion = CaptureCompletion {
 fn prepare_checks_the_entire_reservation_before_submit() {
     for packing in [UrbPacking::One, UrbPacking::Two, UrbPacking::Four] {
         let n = usize::from(packing.microframes());
+        for invalid in [65_544, u32::MAX] {
+            assert!(SoloCaptureLayout::prepare(packing, invalid, u16::MAX, usize::MAX).is_none());
+        }
         for width in [1, 23, 72, 200, u16::MAX] {
             let end = n * usize::from(width);
+            let request = u32::from(width);
             assert!(SoloCaptureLayout::prepare(packing, 0, width, end).is_none());
-            assert!(SoloCaptureLayout::prepare(packing, width, width - 1, end).is_none());
-            assert!(SoloCaptureLayout::prepare(packing, width, width, end - 1).is_none());
-            let layout = SoloCaptureLayout::prepare(packing, width, width, end + 1).unwrap();
+            assert!(SoloCaptureLayout::prepare(packing, request, width - 1, end).is_none());
+            assert!(SoloCaptureLayout::prepare(packing, request, width, end - 1).is_none());
+            let layout = SoloCaptureLayout::prepare(packing, request, width, end + 1).unwrap();
             assert_eq!(layout.transfer_bytes(), end);
             let ranges: Vec<_> = (0..end)
                 .step_by(usize::from(width))

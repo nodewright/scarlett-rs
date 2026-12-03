@@ -33,12 +33,12 @@ fn lengths(field: &str, count: usize) -> Vec<u32> {
 // Regroup one recorded eight-descriptor IN URB; only the lengths are from
 // hardware. Give every synthetic frame a distinct value and poison the padding.
 fn replay_capture(requested: &[u32], actual: &[u32]) {
-    let width = u16::try_from(requested[0]).unwrap();
-    assert!(requested.iter().all(|&bytes| bytes == u32::from(width)));
+    let width = requested[0];
+    assert!(requested.iter().all(|&bytes| bytes == width));
     assert_eq!(actual.len(), 8);
     for packing in [UrbPacking::One, UrbPacking::Two, UrbPacking::Four] {
         let n = usize::from(packing.microframes());
-        let len = n * usize::from(width);
+        let len = n * width as usize;
         let layout = SoloCaptureLayout::prepare(packing, width, 200, len).unwrap();
         let (mut h, mut t) = (AtomicU32::new(0), AtomicU32::new(0));
         let mut slots = [const { AtomicU64::new(0) }; 100];
@@ -48,7 +48,7 @@ fn replay_capture(requested: &[u32], actual: &[u32]) {
             let mut transfer = vec![0xff; len];
             let mut expected = Vec::new();
             let mut replies = Vec::new();
-            for (slot, &bytes) in transfer.chunks_exact_mut(usize::from(width)).zip(group) {
+            for (slot, &bytes) in transfer.chunks_exact_mut(width as usize).zip(group) {
                 let (frames, remainder) = slot[..bytes as usize].as_chunks_mut::<8>();
                 assert_eq!(remainder, []);
                 for frame in frames {
