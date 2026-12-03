@@ -64,3 +64,4 @@ vendor_exchange::proofs::vendor_startup_precedes_both_firmware_commands
 spsc::proofs::cpu_transfers_match_sequential_fifo
 playback_submission::proofs::queued_submission_protects_the_prefix_until_acceptance
 capture::proofs::shared_capture_publishes_exactly_the_admitted_packet
+requests::proofs::ids_preserve_live_slots_and_lifecycle_count
