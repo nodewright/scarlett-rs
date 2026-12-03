@@ -137,7 +137,7 @@ func checkGuest() error {
 	if err := verifyConfig(data, expectedConfig); err != nil {
 		return err
 	}
-	if _, err := os.Stat("/sys/kernel/debug/kmemleak"); err != nil {
+	if err := checkKmemleakReport("/sys/kernel/debug/kmemleak"); err != nil {
 		return fmt.Errorf("kmemleak interface: %w", err)
 	}
 	if err := requireEmptyUSB("/sys"); err != nil {
