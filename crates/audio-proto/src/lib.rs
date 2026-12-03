@@ -2,6 +2,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod control_state;
 pub mod device_info;
 
 /// Capability bits from `DeviceInfo`. Unknown bits are retained for newer peers.
