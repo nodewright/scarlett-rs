@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "3a416376043b0d740ecd4341bf20ecb4e0b9ea8b",
+  "paths": ["crates/audio-core/src/requests.rs"],
+  "package": "audio-core",
+  "suite": "ordered_capture",
+  "test": "later_completion_waits_before_publishing_to_capture_fifo",
+  "failure": "a later completed capture must wait for the older reservation",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "On an ordered capture pipe a later completed request must keep its token and slot until all earlier live reservations have retired. During drain, suppress delivery and allow either retirement order.",
+  "proofs": ["requests::proofs::ordered_delivery_waits_for_every_older_live_request", "requests::proofs::ids_preserve_live_slots_and_lifecycle_count"],
+  "empirical": "The caller must serialize reservations in stream order, use the ordered path consistently, retain the matched buffer and retry ready tokens. The ledger cannot establish on-wire order, DMA retirement or worker quiescence."
+}

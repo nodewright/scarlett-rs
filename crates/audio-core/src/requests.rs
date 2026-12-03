@@ -183,6 +183,38 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
         })
         .ok_or(work)
     }
+
+    /// Like [`Self::finish_deferred`], but while running deliver only the
+    /// oldest live reservation. During drain, matching work can retire in
+    /// any order without delivery.
+    ///
+    /// Use for one capture pipe whose submitter reserves in stream order.
+    /// Use this path for every delivery on that pipe. Retire a refused
+    /// submission with [`Self::finish`]; serials need not be consecutive.
+    /// This does not infer bus order from racing submissions or callbacks.
+    /// Before calling, establish CPU ownership and join other users of the
+    /// buffer. The delivery closure may make the final access to that slot.
+    ///
+    /// # Errors
+    /// Returns the token without calling `deliver` or changing the owner if
+    /// it does not match, or an earlier reservation is still live while
+    /// running. Keep the matching buffer with the returned token, outside
+    /// the closure, and retry after earlier work retires or admission closes.
+    pub fn finish_deferred_in_order<'id, T>(
+        &mut self,
+        work: DeferredRequest<'id>,
+        deliver: impl FnOnce(usize) -> T,
+    ) -> Result<Option<T>, DeferredRequest<'id>> {
+        let earlier = |entry: &Reservation| match entry {
+            Reservation::Reserved(serial) | Reservation::Deferred(serial) => {
+                *serial < work.0.serial
+            }
+        };
+        if self.life.phase() == Phase::Running && self.live.iter().flatten().any(earlier) {
+            return Err(work);
+        }
+        self.finish_deferred(work, deliver)
+    }
 }
 
 #[cfg(kani)]
@@ -385,5 +417,72 @@ mod proofs {
         assert_eq!(owner.life.power_held(), powered);
         assert_eq!(owner.life.phase(), phase);
         assert_eq!(owner.next, next);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn ordered_delivery_waits_for_every_older_live_request() {
+        let mut identity = StreamIdentity::default();
+        let foreign = StreamIdentity::default();
+        let mut owner = identity.requests::<2>();
+        seed_ledger(&mut owner);
+        let before = owner.live;
+        let count = owner.life.inflight();
+        let phase = owner.life.phase();
+        let powered = owner.life.power_held();
+        let next = owner.next;
+        let same: bool = kani::any();
+        let slot: usize = kani::any();
+        let serial = NonZeroU64::new(kani::any()).unwrap_or(NonZeroU64::MIN);
+        let id = RequestId {
+            identity: if same { owner.identity } else { &foreign.0 },
+            slot,
+            serial,
+        };
+        let matching = same && before.get(slot) == Some(&Some(Reservation::Deferred(serial)));
+        // For a matching ID the only possible blocker is the opposite slot.
+        let other = if slot == 0 { before[1] } else { before[0] };
+        let older = match other {
+            None => false,
+            Some(Reservation::Reserved(n) | Reservation::Deferred(n)) => n < serial,
+        };
+        let running = phase == Phase::Running;
+        let retire = matching && !(running && older);
+        let mut calls = 0;
+        let result = owner.finish_deferred_in_order(DeferredRequest(id), |actual| {
+            calls += 1;
+            actual
+        });
+        kani::assert(
+            result.is_ok() == retire,
+            "while running, an older reserved or deferred slot blocks retirement",
+        );
+        assert_eq!(calls, u8::from(retire && running));
+        let mut expected = before;
+        match result {
+            Ok(value) => {
+                assert_eq!(value, running.then_some(slot));
+                expected[slot] = None;
+            }
+            Err(DeferredRequest(saved)) => {
+                assert!(ptr::eq(saved.identity, id.identity));
+                assert_eq!(saved.slot, slot);
+                assert_eq!(saved.serial, serial);
+            }
+        }
+        assert!(owner.live == expected);
+        assert_eq!(owner.life.inflight(), count - u16::from(retire));
+        assert_eq!(owner.life.phase(), phase);
+        assert_eq!(owner.life.power_held(), powered);
+        assert_eq!(owner.next, next);
+        kani::cover!(
+            matching && running && older && matches!(other, Some(Reservation::Reserved(_)))
+        );
+        kani::cover!(
+            matching && running && older && matches!(other, Some(Reservation::Deferred(_)))
+        );
+        kani::cover!(retire && running && serial == NonZeroU64::MAX);
+        kani::cover!(retire && older && phase == Phase::Disconnecting);
+        kani::cover!(!same && before.get(slot) == Some(&Some(Reservation::Deferred(serial))));
     }
 }
