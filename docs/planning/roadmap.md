@@ -40,7 +40,7 @@ The [production playback calculator](verification.md#synchronous-playback-calcul
 
 ## Design checkpoints before the relevant implementation
 
-- **ABI freeze (M1):** apply ADR-013's endian, compatibility, validity, reset and lifetime rules. Review exact offsets, histogram edges and queue-depth limits before freezing the tables; check initialized wire formats and old-client behavior.
+- **ABI freeze (M1):** the [accepted v1.0 tables](../specs/SPEC-001-control-telemetry-abi.md#abi-v10-numeric-tables--accepted) fix the offsets, histogram edges and queue-depth limits. Check each initialized wire format and old-client behavior under ADR-013's compatibility, validity, reset and lifetime rules.
 - **Safe/unsafe boundary (M1/M2):** [borrowed CPU FIFO roles](verification.md#borrowed-cpu-fifo-roles--inv-03) enforce whole-frame transfers with no owned unsafe or allocation. Connect the owner to stream acceptance, completion, stop and unplug. Audit the kernel cells and mapping lifetimes before real callbacks or mmap. Bring evidence for ADR review before introducing any unsafe-boundary exception.
 - **Kernel build (M1/M2):** [`just test-vm`](../../test/virtme/README.md) builds the pinned Rust-enabled kernel and boots KASAN, lockdep and kmemleak together on a virtual xHCI controller. Solo-only passthrough, candidate probe and stock reclaim remain separate guest checks.
 - **Profile semantics (M4):** SPEC-001 rejects live retuning with `EBUSY`, while SPEC-003 promises one-click changes across two systems. Define the stream-quiesce policy, concurrency handling, readback and recovery before exposing the switch. The persistent MSD operation is outside this transaction.

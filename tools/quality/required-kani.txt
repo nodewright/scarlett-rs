@@ -11,6 +11,8 @@ configuration::clock::proofs::configuration_rejects_other_association_ranges
 proofs::solo_match_requires_both_ids_and_high_speed
 proofs::endpoint_prefix_matches_descriptor_fields
 proofs::capability_queries_ignore_unrelated_bits
+device_info::proofs::encoder_initializes_every_wire_byte
+device_info::proofs::reader_checks_extent_and_only_decodes_valid_v1_fields
 easy_start::proofs::persistent_disable_requires_confirmation_support_and_observed_on
 proofs::packet_range_is_exact_and_in_bounds
 proofs::capture_range_respects_dma_and_ring_grant
