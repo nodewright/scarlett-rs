@@ -18,12 +18,17 @@ func scanAfterStockUnload() error {
 		return err
 	}
 	defer control.Close()
+	return scanAndCheckKmemleak(control, kmemleakPath)
+}
+
+func scanAndCheckKmemleak(control io.Writer, reportPath string) error {
+	// The debugfs handler accepts only the first command in each write.
 	for range 2 {
-		if _, err := control.WriteString("scan\n"); err != nil {
+		if _, err := io.WriteString(control, "scan\n"); err != nil {
 			return fmt.Errorf("request kmemleak scan: %w", err)
 		}
 	}
-	return checkKmemleakReport(kmemleakPath)
+	return checkKmemleakReport(reportPath)
 }
 
 func checkKmemleakReport(path string) error {
