@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "6fe38818b59b838082511fabdd764cfbb8bb7ce8",
+  "paths": ["crates/audio-proto/src/device_info.rs", "crates/audio-proto/src/output_header.rs"],
+  "package": "audio-proto",
+  "suite": "device_info_boundaries",
+  "test": "v1_ioctl_extent_is_fixed_even_in_a_larger_buffer",
+  "failure": "",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-01",
+  "rationale": "Share magic, major and defined-length admission across the two v1 outputs. DeviceInfo still checks a 48-byte minimum in its own 64-byte envelope before interpreting fields.",
+  "proofs": ["device_info::proofs::encoder_initializes_every_wire_byte", "device_info::proofs::reader_checks_extent_and_only_decodes_valid_v1_fields"],
+  "empirical": "This refactor changes no ioctl copy size or output semantics. The actual userspace copy and attachment readback remain driver obligations."
+}

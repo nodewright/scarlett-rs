@@ -352,6 +352,14 @@ The three [recording transport tests](../../crates/audio-core/tests/vendor_initi
 
 The backend owns interrupt registration, stale-event exclusion and latching early ACKs. Upstream starts polling before enabling ACK handling and delays 20 ms; this host check makes no timing claim. The probe owner must unwind partial setup and stop polling on failure or disconnect. A synthetic firmware observation does not qualify those paths or a physical transfer.
 
+### v1.0 ControlState — ABI-01/03/05
+
+The [host codec](../../crates/audio-proto/src/control_state.rs) writes a fixed 32-byte `GET_CONTROLS` reply, with 24 defined bytes and zero tail. Each of the four readbacks is independently unavailable, verified off or verified on. The fourth bit means MSD **disabled**. The reader ignores values without matching verification, unknown bits and appended minor fields. Its [header check](../../crates/audio-proto/src/output_header.rs) is shared with `DeviceInfo`; each reader enforces its own minimum and copy extent.
+
+The [golden and old-reader fixture](../../crates/audio-proto/tests/control_state.rs) failed at `6fe3881` and passes unchanged. The [boundary suite](../../crates/audio-proto/tests/control_state_boundaries.rs) checks all 81 producer combinations, short replies, bad magic/major and sizes outside 24..32. The unchanged `DeviceInfo` extent test passed before and after the shared-header refactor.
+
+Kani 0.68.0 on x86-64 checked both production codecs. For `ControlState` all producer inputs yield the specified 32 bytes and round-trip (0/378 failed; 3/3 covers). For arbitrary 33-byte buffers and every prefix length 0..33, admission is exact and only verified, known values are decoded (0/337 failed; 4/4 covers). Ignoring verification for set value bits failed the golden test and reader proof. Encoding verified Inst-off as unknown failed the all-combinations test and producer proof. The two existing `DeviceInfo` harnesses passed against the shared header check. This does not establish hardware support, readback on an attachment, or Linux ioctl dispatch.
+
 ### v1.0 DeviceInfo — ABI-01/02/05
 
 The [host codec](../../crates/audio-proto/src/device_info.rs) produces a 64-byte reply with a 48-byte defined prefix under the [accepted numeric tables](../specs/SPEC-001-control-telemetry-abi.md#abi-v10-numeric-tables--accepted). Its aligned `repr(C)` storage contains only initialized bytes. USB identity and packing cannot be supplied by a PCIe producer. Valid zero and unavailable are distinct. The reader checks the enclosing v1 copy extent even when its caller supplies a larger buffer. It retains unknown capability bits and reads known fields across append-only minors.
