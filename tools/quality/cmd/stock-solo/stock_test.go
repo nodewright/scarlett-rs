@@ -13,9 +13,9 @@ func TestStockCheckUsesOnlyNamedPortAndItsCard(t *testing.T) {
 	// A second attachment and an active PCM elsewhere are outside this check.
 	write(t, filepath.Join(sys, "bus/usb/devices/3-1/idVendor"), "1235\n")
 	write(t, filepath.Join(asound, "card4/pcm0c/sub0/status"), "state: RUNNING\n")
-	card, err := checkStock(sys, asound, port)
-	if err != nil || card != "card2" {
-		t.Fatalf("stock Solo: got %q, %v", card, err)
+	observed, err := checkStock(sys, asound, port)
+	if err != nil || observed.card != "card2" || observed.address != "007/053" {
+		t.Fatalf("stock Solo: got %+v, %v", observed, err)
 	}
 	for _, invalid := range []string{"", "usb7", "7-4:1.0", "7-*", "../7-4.1", "7-4.1/../7-4.1", "3-1"} {
 		if _, err := checkStock(sys, asound, invalid); err == nil {

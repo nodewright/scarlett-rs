@@ -34,24 +34,27 @@ func usbAddress(device, port string) (string, error) {
 	return fmt.Sprintf("%03d/%03d", bus, num), nil
 }
 
-func checkCardAddressAndPCMs(device, port, procCard string) error {
+func checkCardAddressAndPCMs(device, port, procCard string) (string, error) {
 	before, err := usbAddress(device, port)
 	if err != nil {
-		return err
+		return "", err
 	}
 	usbbus := filepath.Join(procCard, "usbbus")
 	if err := requireLine(usbbus, before); err != nil {
-		return err
+		return "", err
 	}
 	if err := checkPCMs(procCard); err != nil {
-		return err
+		return "", err
 	}
 	after, err := usbAddress(device, port)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if after != before {
-		return fmt.Errorf("USB address changed at port %s", port)
+		return "", fmt.Errorf("USB address changed at port %s", port)
 	}
-	return requireLine(usbbus, before)
+	if err := requireLine(usbbus, before); err != nil {
+		return "", err
+	}
+	return before, nil
 }

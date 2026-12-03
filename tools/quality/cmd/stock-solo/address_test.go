@@ -63,8 +63,8 @@ func TestStockAddressChangesDuringPCMObservation(t *testing.T) {
 					t.Fatal(err)
 				}
 				write(t, status, "closed\n")
-				if _, err := checkStock(sys, asound, port); err != nil {
-					t.Fatalf("rejected stable re-enumerated address: %v", err)
+				if next, err := checkStock(sys, asound, port); err != nil || next.address != "007/127" {
+					t.Fatalf("expected the newly observed address, got %+v, %v", next, err)
 				}
 			}
 		})
