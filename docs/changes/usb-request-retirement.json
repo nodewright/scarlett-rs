@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "0c26e6ca4d2983bd25ad5bd1d254b23e097b0c57",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/requests.rs"],
+  "package": "audio-core",
+  "suite": "request_retirement",
+  "test": "late_or_foreign_completions_cannot_retire_a_reused_slot",
+  "failure": "a late completion must not retire the new transfer in the same slot",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Reserve a specific slot before USB submission and allow only the same owner's matching live serial to debit Lifecycle::inflight. Stop, xrun and disconnect preserve pending work. Duplicates, stale IDs, foreign IDs and counter exhaustion cannot authorize reuse.",
+  "proofs": ["requests::proofs::ids_preserve_live_slots_and_lifecycle_count", "lifecycle::proofs::transitions_preserve_resources_and_quiescence"],
+  "empirical": "The driver must serialize events, keep the correct ID in the callback context, report actual submit refusal or completed giveback, and join deferred users before reuse or power release. This adapter does not cancel USB, own DMA storage or define a wire ID. Kernel callback races and guest stress remain open."
+}
