@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "d4c265cd88cffed6e3626907373a40903f3baa96",
+  "paths": ["crates/audio-proto/src/lib.rs", "crates/audio-proto/src/telemetry_read.rs"],
+  "package": "audio-proto",
+  "suite": "telemetry_read",
+  "test": "v1_reader_requires_the_same_even_generation_across_the_copy",
+  "failure": "reject two different even generations around one telemetry copy",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Validate the fixed extent and v1 header, then require the two generation observations and the copied generation to agree at full width and be even. Report the epoch, raw state and only valid RX jitter counts from that copy.",
+  "proofs": ["telemetry_read::proofs::reader_requires_a_complete_compatible_copy_and_three_equal_even_generations"],
+  "empirical": "The caller provides a private immutable copy bracketed by properly ordered loads of the same attachment's generation without reuse. This does not prove a live memory-order protocol, no wrap/ABA, reset acknowledgement or mapped lifetime."
+}
