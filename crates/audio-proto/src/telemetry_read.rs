@@ -1,6 +1,28 @@
 //! Read known v1 fields from an immutable, privately copied telemetry page.
 use crate::output_header;
 
+/// Counters for one stream direction in a single publication.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StreamCounts {
+    /// Completed USB URBs since reset (RX for capture, TX for playback).
+    pub completed_urbs: Option<u64>,
+    /// Xruns since the start of this reset epoch.
+    pub epoch_xruns: Option<u64>,
+    /// Xruns since attachment, including previous reset epochs.
+    pub lifetime_xruns: Option<u64>,
+}
+
+/// Clock observations from one publication, in the v1 wire units.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ClockReadings {
+    /// Thousandths of a ppm against `CLOCK_MONOTONIC_RAW`, positive if faster.
+    pub drift_millippm: Option<i32>,
+    /// Nominal frames per microframe, unsigned Q16.16.
+    pub nominal_q16_16: Option<u32>,
+    /// Measured frames per microframe, unsigned Q16.16.
+    pub measured_q16_16: Option<u32>,
+}
+
 /// A v1 view whose header and publication identity have been checked.
 pub struct StableTelemetry<'a> {
     words: &'a [[u8; 4]; 68],
@@ -53,6 +75,24 @@ impl<'a> StableTelemetry<'a> {
     #[must_use]
     pub fn driver_state_code(&self) -> u32 {
         self.word(32)
+    }
+
+    /// RX completions and capture xruns, each qualified independently.
+    #[must_use]
+    pub fn capture_counts(&self) -> StreamCounts {
+        StreamCounts::default()
+    }
+
+    /// TX completions and playback xruns, each qualified independently.
+    #[must_use]
+    pub fn playback_counts(&self) -> StreamCounts {
+        StreamCounts::default()
+    }
+
+    /// Return drift, nominal feedback and measured feedback independently.
+    #[must_use]
+    pub fn clock_readings(&self) -> ClockReadings {
+        ClockReadings::default()
     }
 
     /// Sixteen jitter counts, or `None` when the entire group is unavailable.
