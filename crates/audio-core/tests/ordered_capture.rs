@@ -47,13 +47,11 @@ fn later_completion_waits_before_publishing_to_capture_fifo() {
 
     let ready = owner
         .finish_deferred_in_order(ready, &mut publish)
-        .err()
-        .expect("a later completed capture must wait for the older reservation");
+        .expect_err("a later completed capture must wait for the older reservation");
     let earlier = owner.defer(first).unwrap();
     let ready = owner
         .finish_deferred_in_order(ready, &mut publish)
-        .err()
-        .expect("the older deferred reader still owns its slot");
+        .expect_err("the older deferred reader still owns its slot");
     assert_eq!(owner.lifecycle().inflight(), 2);
     assert!(owner.finish(second).is_none());
     assert!(owner.reserve(0).is_none());
