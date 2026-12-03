@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod device_info;
+pub mod setter;
 
 /// Capability bits from `DeviceInfo`. Unknown bits are retained for newer peers.
 /// This is the decoded mask; the containing wire layout is specified separately.
