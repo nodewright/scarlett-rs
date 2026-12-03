@@ -1,6 +1,38 @@
 use audio_core::{lifecycle::Event, requests::StreamIdentity};
 
 #[test]
+fn matching_slot_and_serial_on_another_stream_cannot_publish() {
+    let (mut a, mut b) = (StreamIdentity::default(), StreamIdentity::default());
+    let (mut first, mut other) = (a.requests::<1>(), b.requests::<1>());
+    for owner in [&mut first, &mut other] {
+        for event in [
+            Event::Probe,
+            Event::ProbeReady,
+            Event::Prepare,
+            Event::Start,
+        ] {
+            assert!(owner.apply(event));
+        }
+    }
+    let first_id = first.reserve(0).unwrap();
+    let other_id = other.reserve(0).unwrap();
+    let first_work = first.defer(first_id).unwrap();
+    let other_work = other.defer(other_id).unwrap();
+    let intact = other
+        .finish_deferred_in_order(first_work, |slot| slot)
+        .expect_err("equal slot and serial must still match the stream identity");
+    assert_eq!(other.lifecycle().inflight(), 1);
+    assert_eq!(
+        first.finish_deferred_in_order(intact, |slot| slot).ok(),
+        Some(Some(0))
+    );
+    assert_eq!(
+        other.finish_deferred_in_order(other_work, |slot| slot).ok(),
+        Some(Some(0))
+    );
+}
+
+#[test]
 fn six_reservations_deliver_in_stream_order_despite_a_refused_middle_submit() {
     let mut identity = StreamIdentity::default();
     let mut owner = identity.requests::<6>();

@@ -192,7 +192,8 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
     /// Use this path for every delivery on that pipe. Retire a refused
     /// submission with [`Self::finish`]; serials need not be consecutive.
     /// This does not infer bus order from racing submissions or callbacks.
-    /// As with ordinary deferred work, join the last buffer user first.
+    /// Before calling, establish CPU ownership and join other users of the
+    /// buffer. The delivery closure may make the final access to that slot.
     ///
     /// # Errors
     /// Returns the token without calling `deliver` or changing the owner if
