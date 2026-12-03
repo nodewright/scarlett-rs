@@ -1,0 +1,23 @@
+{
+  "kind": "behavior",
+  "red": "69ed77df42aaa23468197d7b035818ad86f218c3",
+  "paths": [
+    "crates/audio-core/src/capture.rs",
+    "crates/audio-core/src/capture/layout.rs",
+    "crates/audio-core/src/capture/layout/proofs.rs"
+  ],
+  "package": "audio-core",
+  "suite": "packed_capture",
+  "test": "short_and_failed_packets_do_not_shift_the_next_capture_slot",
+  "failure": "publish the actual prefixes of the saved capture reservations",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-02",
+  "rationale": "Plan contiguous fixed-size reservations for a packed capture URB before submission; at completion, use the saved layout and publish whole admissible prefixes in descriptor order. Reject a mismatched batch before writing and count individual packet drops without moving later reservations.",
+  "proofs": [
+    "capture::layout::proofs::packed_slots_cover_exactly_the_submitted_prefix",
+    "capture::layout::proofs::packed_giveback_preserves_the_order_of_admitted_slots",
+    "capture::proofs::shared_capture_publishes_exactly_the_admitted_packet"
+  ],
+  "empirical": "The caller validates the endpoint, chooses the slot width and packing, and matches the saved layout and stable CPU-owned buffer to the deliverable URB. Stock trace replay uses recorded lengths and synthetic bytes. Kernel synchronization, inter-URB ordering, DMA retirement and behavior during a physical stream remain separate."
+}

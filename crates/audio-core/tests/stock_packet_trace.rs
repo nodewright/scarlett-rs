@@ -1,8 +1,17 @@
 use audio_core::{
-    SoloPlaybackClock, packing::UrbPacking, playback_submission::SoloPlaybackStream,
-    ring::ConsumerCursor, solo_playback_packet_bytes,
+    SoloPlaybackClock,
+    capture::{CaptureCompletion, CaptureResult, SoloCaptureLayout},
+    packing::UrbPacking,
+    playback_submission::SoloPlaybackStream,
+    ring::ConsumerCursor,
+    solo_playback_packet_bytes,
+    spsc::FrameEnds,
 };
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::Path,
+    sync::atomic::{AtomicU32, AtomicU64},
+};
 
 const MICROFRAMES_PER_SECOND: u64 = 8_000;
 const SAMPLE: u64 = MICROFRAMES_PER_SECOND; // one second of service intervals
@@ -19,6 +28,51 @@ fn lengths(field: &str, count: usize) -> Vec<u32> {
     let bytes: Vec<_> = field.split(',').map(|s| s.parse().unwrap()).collect();
     assert_eq!(bytes.len(), count, "truncated descriptor vector");
     bytes
+}
+
+// Regroup one recorded eight-descriptor IN URB; only the lengths are from
+// hardware. Give every synthetic frame a distinct value and poison the padding.
+fn replay_capture(requested: &[u32], actual: &[u32]) {
+    let width = u16::try_from(requested[0]).unwrap();
+    assert!(requested.iter().all(|&bytes| bytes == u32::from(width)));
+    assert_eq!(actual.len(), 8);
+    for packing in [UrbPacking::One, UrbPacking::Two, UrbPacking::Four] {
+        let n = usize::from(packing.microframes());
+        let len = n * usize::from(width);
+        let layout = SoloCaptureLayout::prepare(packing, width, 200, len).unwrap();
+        let (mut h, mut t) = (AtomicU32::new(0), AtomicU32::new(0));
+        let mut slots = [const { AtomicU64::new(0) }; 100];
+        let mut fifo = FrameEnds::start(&mut h, &mut t, &mut slots, u32::MAX).unwrap();
+        let mut sequence = 0u64;
+        for group in actual.chunks_exact(n) {
+            let mut transfer = vec![0xff; len];
+            let mut expected = Vec::new();
+            let mut replies = Vec::new();
+            for (slot, &bytes) in transfer.chunks_exact_mut(usize::from(width)).zip(group) {
+                let (frames, remainder) = slot[..bytes as usize].as_chunks_mut::<8>();
+                assert_eq!(remainder, []);
+                for frame in frames {
+                    *frame = sequence.to_le_bytes();
+                    expected.push(*frame);
+                    sequence += 1;
+                }
+                replies.push(CaptureCompletion {
+                    status: 0,
+                    actual_length: bytes,
+                });
+            }
+            assert_eq!(
+                layout.publish(&replies, &transfer, &mut fifo.producer),
+                Some(CaptureResult {
+                    copied_bytes: expected.len() * 8,
+                    dropped_packets: 0
+                })
+            );
+            let mut delivered = vec![[0xff; 8]; expected.len()];
+            assert!(fifo.consumer.try_read(&mut delivered));
+            assert_eq!(delivered, expected);
+        }
+    }
 }
 
 fn replay(rate: u32, mode: &str, playback_phase: u64, capture_phase: u64) {
@@ -62,6 +116,9 @@ fn replay(rate: u32, mode: &str, playback_phase: u64, capture_phase: u64) {
         assert!(window.packets < SAMPLE, "unexpected trailing URB");
         let requested = lengths(requested, count as usize);
         let actual = lengths(actual, count as usize);
+        if ep == "81" {
+            replay_capture(&requested, &actual);
+        }
         for (request, received) in requested.into_iter().zip(actual) {
             assert!(received.is_multiple_of(8) && received <= request && request <= 200);
             let frames = received / 8;
