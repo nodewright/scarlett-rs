@@ -356,7 +356,13 @@ The [host codec](../../crates/audio-proto/src/device_info.rs) produces a 64-byte
 
 The [golden byte and old-reader fixture](../../crates/audio-proto/tests/device_info.rs) failed on `ebedbb5` and passed unchanged on the implementation. [Boundary cases](../../crates/audio-proto/tests/device_info_boundaries.rs) include wrong magic/major, truncated replies, oversized claims and stale USB bits on a non-USB transport. On x86-64, Kani 0.68.0 checked every encoder input against independently specified bytes at all 64 offsets (0/153 failed; both covers reached). On an arbitrary 65-byte buffer at every prefix length 0..65, it checked exact header admission and the decoded fields (0/329 failed; all four covers reached). In isolated copies, poisoning the final reserved word failed the golden test and encoder proof; accepting a 65-byte defined prefix failed the extent test and reader proof.
 
-This checks the host wire boundary. Truthful discovery of capabilities and active settings, actual ioctl request numbers and safe copies to userspace belong to the driver. Control/tuning objects, telemetry publication and mapped disconnect have separate checks.
+This checks the host wire boundary. Truthful discovery of capabilities and active settings, actual ioctl request numbers and safe copies to userspace belong to the driver.
+
+### v1.0 setter inputs — ABI-01/03
+
+The [setter codecs](../../crates/audio-proto/src/setter.rs) produce and check the fixed 16-byte little-endian `ControlCmd` and `StreamTuning` inputs. Both reserved control words and the tuning flags/reserved word must be zero. The [control and tuning fixtures](../../crates/audio-proto/tests/setter_inputs.rs) failed at `044870d` and passed unchanged on the implementation. [Boundary tests](../../crates/audio-proto/tests/setter_boundaries.rs) cover the six ordinary switch operations, all nine tuning pairs together with the fixtures, wrong extents, high-bit aliases and a nonzero byte at each reserved offset.
+
+Kani 0.68.0 on x86-64 checked all producer inputs and arbitrary 20-byte input buffers at every prefix length 0..20. The control proof checked all 16 encoded bytes, exact acceptance and the returned switch/value (0/283 failed; 3/3 covers). The tuning proof checked exact pair admission, all encoded bytes and the decoded pair (0/173 failed; 3/3 covers). In isolated copies, decoding ID 4 as Direct Monitor failed the control test and proof; checking only the low depth byte admitted 260 as a depth and failed the tuning test and proof. This does not establish support on an attachment, authorize a persistent change, apply tuning to a live stream or map errors to Linux ioctl results.
 
 ### ABI-02 — Assigned capability bits
 

@@ -1,4 +1,4 @@
-//! Transport-independent capability vocabulary shared by drivers and clients.
+//! Wire formats and capability vocabulary shared by drivers and clients.
 #![no_std]
 #![forbid(unsafe_code)]
 

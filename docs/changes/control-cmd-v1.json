@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "044870d989a5c72922eee039d5f3b14c9d546fb4",
+  "paths": ["crates/audio-proto/src/lib.rs", "crates/audio-proto/src/setter.rs"],
+  "package": "audio-proto",
+  "suite": "setter_inputs",
+  "test": "ordinary_control_input_has_no_msd_operation",
+  "failure": "decode v1 direct monitor independently of capability bit positions",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Produce and validate the 16-byte command for Air, Inst or Direct Monitor. Only 0/1 values and zero reserved words are legal. No ordinary command denotes an MSD operation.",
+  "proofs": ["setter::proofs::control_wire_admits_only_three_boolean_operations"],
+  "empirical": "The caller supplies stable bytes. Actual capabilities, request dispatch, serialized transfer, readback and attached-device qualification are separate."
+}
