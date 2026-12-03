@@ -1,5 +1,5 @@
 {
   "crates/audio-core/src/proofs.rs": "Kani-only harness module, gated by cfg(kani) in lib.rs.",
   "crates/audio-core/src/configuration/proofs.rs": "Kani-only harness module, gated by cfg(kani) in configuration.rs.",
-  "proofs/creusot/lib.rs": "Only declares paths to the two production modules checked by the separate Creusot crate. Both module bodies are measured under crates/audio-core/src."
+  "proofs/creusot/lib.rs": "Verification crate for the production control and packet modules. Its exact-fill proof calls the production capture copy; the implementation is measured under crates/audio-core/src."
 }

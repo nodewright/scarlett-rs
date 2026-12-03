@@ -229,9 +229,7 @@ mod proofs {
                 first_len + second_len - copied,
             ) {
                 let next = copied + packet.actual_length as usize;
-                if let Some(i) = logical
-                    && (copied..next).contains(&i)
-                {
+                if let Some(i) = logical.filter(|i| (copied..next).contains(i)) {
                     expected = dma[packet.offset + (i - copied)];
                 }
                 copied = next;

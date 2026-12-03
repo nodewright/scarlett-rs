@@ -14,7 +14,7 @@ use creusot_std::prelude::*;
     (^first)@ == payload@[..n].concat((^result.0)@) &&
     (^second)@ == payload@[n..].concat((^result.1)@)
 }))]
-pub fn copy_payload<'a>(
+pub(super) fn copy_payload<'a>(
     payload: &[u8],
     first: &'a mut [u8],
     second: &'a mut [u8],
