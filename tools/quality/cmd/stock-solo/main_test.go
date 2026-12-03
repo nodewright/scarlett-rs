@@ -29,6 +29,10 @@ func link(t *testing.T, target, path string) {
 
 const port = "7-4.1"
 
+func checkStock(sys, asound, port string) (*stockObservation, error) {
+	return observeStock(sys, asound, port, "")
+}
+
 func stockTree(t *testing.T) (sys, asound, device string) {
 	t.Helper()
 	root := t.TempDir()
