@@ -3,8 +3,7 @@
   "red": "69ed77df42aaa23468197d7b035818ad86f218c3",
   "paths": [
     "crates/audio-core/src/capture.rs",
-    "crates/audio-core/src/capture/layout.rs",
-    "crates/audio-core/src/capture/layout/proofs.rs"
+    "crates/audio-core/src/capture/layout.rs"
   ],
   "package": "audio-core",
   "suite": "packed_capture",
