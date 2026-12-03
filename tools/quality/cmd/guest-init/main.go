@@ -84,6 +84,27 @@ func requireNoModules(driver string) error {
 	return nil
 }
 
+func requireEmptyUSB(sys string) error {
+	controllers, err := filepath.Glob(filepath.Join(sys, "bus/pci/drivers/xhci_hcd/0000:*"))
+	if err != nil || len(controllers) != 1 {
+		return fmt.Errorf("expected one bound virtual xHCI controller: %v", controllers)
+	}
+	ports := filepath.Join(sys, "kernel/debug/usb/xhci", filepath.Base(controllers[0]), "ports")
+	if err := requireEmptyPorts(ports); err != nil {
+		return err
+	}
+	hubs, err := filepath.Glob(filepath.Join(sys, "bus/usb/devices/*/idVendor"))
+	if err != nil || len(hubs) != 2 {
+		return fmt.Errorf("expected only the two virtual root hubs, got %d devices", len(hubs))
+	}
+	for _, id := range hubs {
+		if !strings.HasPrefix(filepath.Base(filepath.Dir(id)), "usb") {
+			return fmt.Errorf("unexpected non-root USB device")
+		}
+	}
+	return nil
+}
+
 func checkGuest() error {
 	for _, fs := range []struct{ kind, path string }{
 		{"proc", "/proc"}, {"sysfs", "/sys"}, {"debugfs", "/sys/kernel/debug"},
@@ -119,21 +140,14 @@ func checkGuest() error {
 	if _, err := os.Stat("/sys/kernel/debug/kmemleak"); err != nil {
 		return fmt.Errorf("kmemleak interface: %w", err)
 	}
-	controllers, err := filepath.Glob("/sys/bus/pci/drivers/xhci_hcd/0000:*")
-	if err != nil || len(controllers) != 1 {
-		return fmt.Errorf("expected one bound virtual xHCI controller: %v", controllers)
-	}
-	hubs, err := filepath.Glob("/sys/bus/usb/devices/*/idVendor")
-	if err != nil || len(hubs) != 2 {
-		return fmt.Errorf("expected only the two virtual root hubs, got %d devices", len(hubs))
-	}
-	for _, id := range hubs {
-		if !strings.HasPrefix(filepath.Base(filepath.Dir(id)), "usb") {
-			return fmt.Errorf("unexpected non-root USB device")
-		}
+	if err := requireEmptyUSB("/sys"); err != nil {
+		return err
 	}
 	if err := stockModuleRoundTrip(); err != nil {
 		return err
+	}
+	if err := requireEmptyUSB("/sys"); err != nil {
+		return fmt.Errorf("after stock unload: %w", err)
 	}
 	taint, err := os.ReadFile("/proc/sys/kernel/tainted")
 	if err != nil || strings.TrimSpace(string(taint)) != "0" {
@@ -153,8 +167,9 @@ func main() {
 	}
 	if err := checkGuest(); err != nil {
 		fmt.Fprintln(os.Stderr, "guest check:", err)
-		os.Exit(1)
 	}
+	// PID 1 must power down even on rejection. The launcher checks the
+	// specific serial outcome; a clean shutdown alone never qualifies a boot.
 	if err := syscall.Reboot(syscall.LINUX_REBOOT_CMD_POWER_OFF); err != nil {
 		panic(err)
 	}
