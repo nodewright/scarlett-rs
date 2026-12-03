@@ -122,6 +122,28 @@ func checkPCMs(card string) error {
 	return nil
 }
 
+func checkStockInterfaces(device, port string, stock os.FileInfo) error {
+	for _, attr := range []struct{ name, want string }{
+		{"idVendor", "1235"}, {"idProduct", "8211"}, {"speed", "480"}, {"bConfigurationValue", "1"},
+	} {
+		if err := requireValue(filepath.Join(device, attr.name), attr.want); err != nil {
+			return err
+		}
+	}
+	for _, index := range []string{"0", "1", "2"} {
+		intf := filepath.Join(device, port+":1."+index)
+		if err := requireSame(filepath.Join(intf, "driver"), stock); err != nil {
+			return err
+		}
+		if index != "0" {
+			if err := requireValue(filepath.Join(intf, "bAlternateSetting"), "0"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 type stockObservation struct {
 	card, address string
 }
@@ -137,27 +159,18 @@ func checkStock(sys, asound, port string) (*stockObservation, error) {
 	}
 	defer attached.Close()
 	device := fdPath(attached)
-	for _, attr := range []struct{ name, want string }{
-		{"idVendor", "1235"}, {"idProduct", "8211"}, {"speed", "480"}, {"bConfigurationValue", "1"},
-	} {
-		if err := requireValue(filepath.Join(device, attr.name), attr.want); err != nil {
-			return nil, err
-		}
-	}
-	stock, err := os.Stat(filepath.Join(sys, "bus/usb/drivers/snd-usb-audio"))
+	driverPath := filepath.Join(sys, "bus/usb/drivers/snd-usb-audio")
+	driver, err := os.Open(driverPath)
 	if err != nil {
 		return nil, err
 	}
-	for _, index := range []string{"0", "1", "2"} {
-		intf := filepath.Join(device, port+":1."+index)
-		if err := requireSame(filepath.Join(intf, "driver"), stock); err != nil {
-			return nil, err
-		}
-		if index != "0" {
-			if err := requireValue(filepath.Join(intf, "bAlternateSetting"), "0"); err != nil {
-				return nil, err
-			}
-		}
+	defer driver.Close()
+	stock, err := driver.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if err := checkStockInterfaces(device, port, stock); err != nil {
+		return nil, err
 	}
 	sound := filepath.Join(device, port+":1.0", "sound")
 	card, err := soundCard(sound)
@@ -187,10 +200,23 @@ func checkStock(sys, asound, port string) (*stockObservation, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkStockInterfaces(device, port, stock); err != nil {
+		return nil, err
+	}
+	currentCard, err := soundCard(sound)
+	if err != nil {
+		return nil, err
+	}
+	if currentCard != card {
+		return nil, fmt.Errorf("control interface card changed from %s to %s", card, currentCard)
+	}
 	for _, binding := range []struct {
 		path string
 		dir  *os.File
-	}{{portPath, attached}, {class, cardDir}, {procPath, procCard}} {
+	}{
+		{driverPath, driver}, {filepath.Join(sound, card), cardDir},
+		{class, cardDir}, {procPath, procCard}, {portPath, attached},
+	} {
 		opened, err := binding.dir.Stat()
 		if err != nil {
 			return nil, err
