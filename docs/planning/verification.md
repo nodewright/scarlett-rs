@@ -580,6 +580,14 @@ The [gate](../../Taskfile.yml) requires Cargo to succeed and the [report checker
 
 Only provisioning runs `cargo miri setup`. The [version check](../../tools/quality/versions.sh) executes a small program using the installed sysroot and required flags before accepting the image. [ADR-012](../adrs/ADR-012-ci-toolchain-image.md) governs publication and rollback: revert the gate and provisioning change together to return to the previously published toolchain. The hosted rollout is established by the trusted publisher and the first verifier to consume its digest.
 
+### RX completion jitter histogram — ABI-04
+
+The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the interval. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
+
+The [grouped completion regression](../../crates/audio-core/tests/rx_jitter.rs) failed at `0848a77` and passes unchanged: a 505 µs observation against a 500 µs schedule counts once in bin 1. The [edge suite](../../crates/audio-core/tests/rx_jitter_edges.rs) tests below, at and above each nonzero edge for early and late completions, plus missing schedules, regression and extreme durations. On x86-64, Kani 0.68.0 checked arbitrary `u64` timestamps, optional positive scheduled durations and all sixteen arbitrary `u64` counters against an independent range table and widened counter oracle (0/257 failed; 4/4 covers). It separately checked break/reset and the next observation (0/211 failed; 2/2 covers). Making lower edges exclusive failed the regression and first proof; making a full counter wrap failed the counter assertion.
+
+The caller establishes continuity, the expected duration of the entire group and the stream/epoch boundaries. Counts alone do not establish wire validity. No individual on-wire packet times, kernel callback performance or live telemetry mapping are inferred.
+
 ### Telemetry publication and disconnect — ABI-04
 
 `task telemetry-publication` checks the [Quint reference protocol](../../specs/quint/telemetry_publication.qnt) for [ADR-013](../adrs/ADR-013-telemetry-publication.md). A single publisher samples RX and TX separately, overwrites page fields while its generation is odd, then commits an even generation. A reader samples the generation, copies RX, TX and lifecycle status in separate steps, then validates the generation. Updates, reset and unplug may interleave with those steps. The model remembers the publisher's committed page independently of the reader's copy.
