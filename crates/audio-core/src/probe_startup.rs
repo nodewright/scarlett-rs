@@ -13,6 +13,66 @@ pub struct InitializedSolo<C> {
     pub firmware: u32,
 }
 
+/// A private card and the live attachment that owns it. The caller owns later
+/// registration or teardown; allocation alone creates no PCM or userspace entry.
+/// The returned stage does not offer card allocation a second time.
+///
+/// ```compile_fail,E0599
+/// use audio_core::probe_claims::ProbeInterfaces;
+/// use audio_core::probe_startup::SoloWithPrivateCard;
+/// use audio_core::vendor_exchange::ProbeTransport;
+///
+/// fn retry<B: ProbeInterfaces + ProbeTransport>(
+///     ready: SoloWithPrivateCard<B::Claim, u32>, bus: &mut B,
+/// ) {
+///     let _ = ready.allocate_private_card(bus, |_| Ok::<_, i32>(2));
+/// }
+/// ```
+#[derive(Debug)]
+#[must_use]
+pub struct SoloWithPrivateCard<C, Card> {
+    /// Validated targets and all three receipts held for this card.
+    pub interfaces: SoloInterfaceClaims<C>,
+    /// Firmware value observed before allocating the card.
+    pub firmware: u32,
+    /// Unpublished card returned by the allocator.
+    pub card: Card,
+}
+
+impl<C> InitializedSolo<C> {
+    /// Attempt private card allocation on this same powered, serialized attachment.
+    /// The allocator must neither publish the card nor start other I/O. On failure
+    /// it must leave no card or partial resource for the caller to free.
+    /// Success hands the private card, three receipts and observed firmware to
+    /// the caller together. Use this stage before any other I/O or client exists,
+    /// apart from the receiver started by [`claim_and_initialize_solo`].
+    ///
+    /// # Errors
+    /// On allocation failure return the original error after joining the receiver
+    /// and releasing the siblings. Hold no locks needed by either operation.
+    pub fn allocate_private_card<B, Card, E>(
+        self,
+        backend: &mut B,
+        allocate: impl FnOnce(&mut B) -> Result<Card, E>,
+    ) -> Result<SoloWithPrivateCard<C, Card>, E>
+    where
+        B: ProbeInterfaces<Claim = C> + ProbeTransport,
+    {
+        match allocate(backend) {
+            Ok(card) => Ok(SoloWithPrivateCard {
+                interfaces: self.interfaces,
+                firmware: self.firmware,
+                card,
+            }),
+            Err(error) => {
+                backend.stop_ack_and_join();
+                release_quiescent_siblings(self.interfaces, backend);
+                Err(error)
+            }
+        }
+    }
+}
+
 /// Acquire the sibling interfaces and initialize ACK-only polling on the
 /// discovered vendor interface. The backend represents one fresh attachment
 /// with stable configuration, notifications disabled and power held.
@@ -49,10 +109,17 @@ where
         }));
     }
     // Vendor startup has already joined any attempted receiver on this path.
+    release_quiescent_siblings(interfaces, backend);
+    result.map(|_| None)
+}
+
+fn release_quiescent_siblings<B: ProbeInterfaces>(
+    interfaces: SoloInterfaceClaims<B::Claim>,
+    backend: &mut B,
+) {
     backend.release(interfaces.vendor);
     backend.release(interfaces.capture);
     backend.release(interfaces.playback);
-    result.map(|_| None)
 }
 
 #[cfg(kani)]
@@ -166,6 +233,87 @@ mod proofs {
                 self.reply.as_slice()
             })
         }
+    }
+
+    #[kani::proof]
+    fn private_card_allocation_preserves_handoff_or_joins_and_releases() {
+        // Start at the successful firmware handoff checked by the startup proof.
+        // Receipt identity includes an opaque backend cookie, not just a role.
+        let cookies: [u32; 3] = kani::any();
+        let targets: [u8; 7] = kani::any();
+        let configuration = crate::SoloProbeConfiguration {
+            playback_clock: crate::SoloStreamClock {
+                control_interface: targets[0],
+                source_id: targets[1],
+                source_controls: targets[2],
+            },
+            capture_clock: crate::SoloStreamClock {
+                control_interface: targets[3],
+                source_id: targets[4],
+                source_controls: targets[5],
+            },
+            vendor_interface: targets[6],
+        };
+        let receipts = [(1, cookies[0]), (2, cookies[1]), (3, cookies[2])];
+        let firmware = kani::any();
+        let state = InitializedSolo {
+            interfaces: SoloInterfaceClaims {
+                configuration,
+                playback: receipts[0],
+                capture: receipts[1],
+                vendor: receipts[2],
+            },
+            firmware,
+        };
+        let mut bus = Bus {
+            fault: u8::MAX,
+            error: 0,
+            malformed: false,
+            cookies,
+            reply: [0; 100],
+            acquisitions: 3,
+            operations: 11,
+            live: true,
+            joined: false,
+        };
+        let allocation: Result<u64, i32> = kani::any();
+        let mut called = false;
+        let result = state.allocate_private_card(&mut bus, |bus| {
+            called = true;
+            kani::assert(
+                bus.live && !bus.joined && bus.acquisitions == 3,
+                "allocate with the receiver and all claims still live",
+            );
+            allocation
+        });
+        kani::assert(
+            called && bus.operations == 11,
+            "attempt the allocator without issuing USB commands",
+        );
+        let success = allocation.is_ok();
+        if let Ok(state) = result {
+            let c = state.interfaces;
+            kani::assert(
+                allocation == Ok(state.card)
+                    && state.firmware == firmware
+                    && c.configuration == configuration
+                    && [c.playback, c.capture, c.vendor] == receipts,
+                "hand off the allocated card and unchanged initialized attachment",
+            );
+        } else {
+            kani::assert(
+                result.err() == allocation.err(),
+                "preserve the allocator error",
+            );
+        }
+        kani::assert(
+            bus.live == success
+                && bus.joined != success
+                && bus.acquisitions == if success { 3 } else { 0 },
+            "only a successful card allocation retains the receiver and claims",
+        );
+        kani::cover!(success && firmware == 0 && targets[6] == 4);
+        kani::cover!(allocation == Err(-16) && bus.joined && bus.acquisitions == 0);
     }
 
     #[kani::proof]
