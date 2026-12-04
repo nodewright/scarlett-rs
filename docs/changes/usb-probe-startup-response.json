@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "572e2abce0b6e4e27d686bb34b5359641ad74e4f",
+  "paths": ["crates/audio-core/src/probe_startup.rs"],
+  "package": "audio-core",
+  "suite": "probe_startup",
+  "test": "invalid_startup_response_releases_all_claims_without_publishing",
+  "failure": "invalid response must return all claims",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "A transport can complete without an error and still supply an invalid initialization result. Only validated firmware permits handoff of the active receiver and the three sibling claims; a firmware value of zero is valid.",
+  "proofs": ["probe_startup::proofs::unsuccessful_startup_joins_before_releasing_every_claim", "vendor_exchange::proofs::vendor_startup_precedes_both_firmware_commands"],
+  "empirical": "The backend supplies actual transfer lengths and bytes, latches the correct command ACK on this attachment, and closes receiver admission before joining it. Firmware alone does not establish ALSA or control-device readiness."
+}
