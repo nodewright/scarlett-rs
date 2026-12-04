@@ -378,6 +378,12 @@ The [two probe regressions](../../crates/audio-core/tests/vendor_initialization.
 
 The [guest comparison](https://github.com/nodewright/Scarlett-RS/pull/126#issuecomment-7409595818) exercised one real USB sibling and one joined Linux worker using synthetic Solo admission, capture/vendor receipts and transfer outcomes. The backend must keep the same powered attachment live, exclude stale ACKs, quiesce callbacks on join, and release without recursive teardown. This startup stage does not publish an ALSA card.
 
+### Private ALSA card allocation after firmware discovery — USB-04
+
+[`InitializedSolo::allocate_private_card`](../../crates/audio-core/src/probe_startup.rs) consumes the firmware handoff and attempts an unpublished card allocation. Success returns the same attachment and card; refusal preserves the allocator error after joining the receiver and releasing the vendor, capture and playback receipts. The [regression](../../crates/audio-core/tests/private_card.rs) executed red at `3e66f7c`: the caller got the error but the receiver and claims stayed live. Both tests run the actual startup coordinator first, including verified zero firmware.
+
+On x86-64, Kani 0.68.0 / CBMC 6.11.0 checked `private_card_allocation_preserves_handoff_or_joins_and_releases` from the successful startup postcondition. Firmware, all configuration target bytes, three receipt cookies and a successful `u64` card token or `i32` error are symbolic. The proof checks allocator entry while ownership is live, both return values, exact reverse release after join, and no new USB operations. No stubs; 0/348 checks failed and both covers were reached. Skipping the join on refusal or moving it ahead of allocation each failed the corresponding regression and proof assertion. The allocator is synchronous, does not publish or start streams, and leaves no new resource on error. Later registration and cleanup of a successfully handed-off card are separate responsibilities.
+
 ### v1.0 ControlState — ABI-01/03/05
 
 The [host codec](../../crates/audio-proto/src/control_state.rs) writes a fixed 32-byte `GET_CONTROLS` reply, with 24 defined bytes and zero tail. Each of the four readbacks is independently unavailable, verified off or verified on. The fourth bit means MSD **disabled**. The reader ignores values without matching verification, unknown bits and appended minor fields. Its [header check](../../crates/audio-proto/src/output_header.rs) is shared with `DeviceInfo`; each reader enforces its own minimum and copy extent.

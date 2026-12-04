@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "3e66f7cb3bb10b0b12db45fa07fb8e237bf8ff4b",
+  "paths": ["crates/audio-core/src/probe_startup.rs"],
+  "package": "audio-core",
+  "suite": "private_card",
+  "test": "allocation_refusal_preserves_error_and_quiesces_before_returning_claims",
+  "failure": "failed card allocation must join and return every receipt",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Private ALSA card allocation can fail after firmware discovery leaves an ACK receiver live and all three interfaces claimed. Preserve the allocation error and quiesce the receiver before returning any receipt. On success retain the same firmware, configuration and receipts alongside the new private card.",
+  "proofs": ["probe_startup::proofs::private_card_allocation_preserves_handoff_or_joins_and_releases", "probe_startup::proofs::unsuccessful_startup_joins_before_releasing_every_claim"],
+  "empirical": "The caller holds the same powered attachment as the initialized state with no other I/O or clients. The allocator must return a private card or release all partial resources. Actual ALSA slot ownership, Linux callback retirement and synchronous interface release require guest checks."
+}
