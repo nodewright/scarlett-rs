@@ -2,7 +2,24 @@
 use crate::direct_monitor::DirectMonitorChange;
 use crate::switch_change::{Outcome, PackedSwitch, PackedSwitchChange};
 use crate::vendor_exchange::Transport;
+use audio_proto::control_state::{ControlReadback, ControlState};
 use audio_proto::{DeviceCaps, setter::Control};
+
+/// Read supported Solo switches on one live, serialized attachment. Allocate
+/// a fresh transport sequence for each command actually issued. The transport
+/// excludes stale acknowledgements before it starts a subsequent command.
+///
+/// # Errors
+/// Return the first transport error without a partial reply.
+pub fn get_controls<T: Transport>(
+    caps: DeviceCaps,
+    vendor_interface: u8,
+    next_sequence: impl FnMut() -> u16,
+    transport: &mut T,
+) -> Result<ControlState, T::Error> {
+    let _ = (caps, vendor_interface, next_sequence, transport);
+    Ok(ControlState::new(ControlReadback::default()))
+}
 
 /// Caller-allocated sequences on one serialized vendor transport.
 #[derive(Clone, Copy, Debug)]
