@@ -1,9 +1,11 @@
-//! Host dispatch for Solo switch readback and decoded ordinary setters.
+//! Host-side device information and control operations for the Solo.
 use crate::direct_monitor::DirectMonitorChange;
 use crate::switch_change::{Outcome, PackedSwitch, PackedSwitchChange};
 use crate::vendor_exchange::Transport;
 use audio_proto::{DeviceCaps, setter::Control};
 
+mod info;
+pub use info::{GetInfoError, SoloInfoSource, get_info};
 mod query;
 pub use query::get_controls;
 

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "d0245e930e002b423aa9c09824f64972e0392c8d",
+  "paths": ["crates/audio-core/src/control_dispatch/info.rs"],
+  "package": "audio-core",
+  "suite": "get_info",
+  "test": "get_info_reads_the_active_source_and_reports_established_fields",
+  "failure": "GET_INFO must report the active source frequency readback",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-02",
+  "rationale": "Report actual matched USB IDs, the unchanged established capability mask, and the supported rate read from the resolved active source rather than a requested profile rate.",
+  "proofs": ["control_dispatch::info::proofs::info_query_admits_only_the_matched_attachment_and_actual_active_fields", "clock_exchange::proofs::current_rate_requires_one_matching_frequency_read", "device_info::proofs::encoder_initializes_every_wire_byte"],
+  "empirical": "The caller identifies the active source for the attachment and ensures safe runtime-power access. Clock-frequency readback does not establish clock validity, measured rate or active streaming."
+}
