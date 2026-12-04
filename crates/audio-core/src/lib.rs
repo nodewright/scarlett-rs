@@ -8,6 +8,7 @@ pub mod capture;
 pub mod clock_exchange;
 pub mod clock_source;
 mod configuration;
+pub mod control_dispatch;
 pub use configuration::{
     ConfigurationError, SoloStreamClock, solo_configuration_clock, solo_vendor_interface,
     validate_solo_streaming_endpoints,
