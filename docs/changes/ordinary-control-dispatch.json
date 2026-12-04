@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "d1b33aa2d8f1092fab93994caf40bb17f33faa3e",
+  "red": "9c50b11884eb8c542ab28caf4f25419a81540468",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/control_dispatch.rs", "crates/audio-core/src/switch_change.rs", "crates/audio-core/src/direct_monitor.rs", "crates/audio-proto/src/setter.rs"],
   "package": "audio-core",
   "suite": "control_dispatch",
