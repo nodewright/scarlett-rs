@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "e6e1d57ad061137577615b2235907e46ad678970",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/configuration.rs", "crates/audio-core/src/configuration/probe.rs"],
+  "package": "audio-core",
+  "suite": "probe_configuration",
+  "test": "only_the_matched_high_speed_audio_control_callback_gets_probe_targets",
+  "failure": "probe targets require the matched Solo AudioControl callback",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Return playback and capture clock targets and the notification interface together, only for the matched high-speed Solo's AudioControl interface at alt 0.",
+  "proofs": ["configuration::probe::proofs::probe_targets_require_identity_both_defaults_and_both_clocks", "configuration::clock::proofs::configuration_resolves_only_its_own_stream_clock", "configuration::vendor::proofs::complete_solo_vendor_lookup_requires_its_interface_and_endpoint"],
+  "empirical": "The caller supplies actual identity, speed, callback and current configuration from the same live attachment. Clock selection, readback and interface ownership need separate checks."
+}
