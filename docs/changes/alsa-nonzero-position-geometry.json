@@ -1,0 +1,14 @@
+{
+  "kind": "characterization",
+  "red": "9b0d71b43aa0fa5679fb44f6d058e93528f15416",
+  "paths": ["crates/audio-core/src/pcm_position.rs"],
+  "package": "audio-core",
+  "suite": "pcm_position",
+  "test": "geometry_and_full_width_batches",
+  "adr": "docs/adrs/ADR-007-alsa-pipewire.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Represent the two negotiated lengths as nonzero inside the position owner so a kernel build need not emit a remainder-by-zero panic path. The constructor admits exactly the same u32 geometries, including max-width lengths; the public pointer and notification contract is unchanged.",
+  "proofs": ["pcm_position::proofs::completed_frames_advance_buffer_and_period_independently"],
+  "empirical": "Build the private capture module on the pinned instrumented kernel and check objtool diagnostics and symbol references. Verify position and readback after actual virtual USB giveback; the types alone do not establish DMA retirement or callback timing."
+}

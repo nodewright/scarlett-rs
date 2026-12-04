@@ -1,13 +1,14 @@
 //! Completed-frame accounting for one ALSA substream.
 
+use core::num::NonZeroU32;
 #[cfg(creusot)]
 use creusot_std::prelude::*;
 
 /// Serialized position since prepare. Use a separate owner per direction.
 #[derive(Debug)]
 pub struct PcmPosition {
-    buffer_frames: u32,
-    period_frames: u32,
+    buffer_frames: NonZeroU32,
+    period_frames: NonZeroU32,
     position: u32,
     period_offset: u32,
 }
@@ -18,11 +19,13 @@ impl PcmPosition {
     #[cfg_attr(creusot, ensures(match result {
         None => period_frames@ == 0 || period_frames@ > buffer_frames@,
         Some(p) => 0 < period_frames@ && period_frames@ <= buffer_frames@ &&
-            p.buffer_frames == buffer_frames && p.period_frames == period_frames &&
+            p.buffer_frames@ == buffer_frames@ && p.period_frames@ == period_frames@ &&
             p.position@ == 0 && p.period_offset@ == 0,
     }))]
     pub fn new(buffer_frames: u32, period_frames: u32) -> Option<Self> {
-        if period_frames == 0 || period_frames > buffer_frames {
+        let buffer_frames = NonZeroU32::new(buffer_frames)?;
+        let period_frames = NonZeroU32::new(period_frames)?;
+        if period_frames.get() > buffer_frames.get() {
             return None;
         }
         Some(Self {
@@ -65,9 +68,9 @@ impl PcmPosition {
 #[cfg_attr(creusot, requires((*offset)@ < length@))]
 #[cfg_attr(creusot, ensures((^offset)@ == ((*offset)@ + frames@) % length@ &&
     (^offset)@ < length@ && result == ((*offset)@ + frames@ >= length@)))]
-fn advance(offset: &mut u32, length: u32, frames: u32) -> bool {
+fn advance(offset: &mut u32, length: NonZeroU32, frames: u32) -> bool {
     let end = u64::from(*offset) + u64::from(frames);
-    let length = u64::from(length);
+    let length = u64::from(length.get());
     let crossed = end >= length;
     let next = if crossed { end % length } else { end };
     #[expect(
@@ -111,7 +114,7 @@ mod proofs {
             "one notification decision exactly when a period boundary was reached",
         );
         assert_eq!(
-            (progress.buffer_frames, progress.period_frames),
+            (progress.buffer_frames.get(), progress.period_frames.get()),
             (buffer, period)
         );
         if batch == 0 {
