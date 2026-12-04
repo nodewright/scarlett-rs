@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "e82c70157409578c0804f5a8920dec29cd036e9e",
+  "red": "62b7a9eeb7c2e1170dae7cf6c09f02a623abe308",
   "paths": ["crates/audio-core/src/probe_startup.rs"],
   "package": "audio-core",
   "suite": "private_card",
