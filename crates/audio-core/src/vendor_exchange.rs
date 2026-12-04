@@ -69,7 +69,7 @@ pub fn probe_vendor_interface<T: ProbeTransport>(
     vendor_interface: u8,
     transport: &mut T,
 ) -> Result<Option<u32>, T::Error> {
-    initialize_vendor_interface(vendor_interface, transport)
+    initialize_with_cleanup(vendor_interface, transport, T::stop_ack_and_join)
 }
 
 /// Initialize a freshly probed vendor interface and read its firmware version.
@@ -86,11 +86,24 @@ pub fn initialize_vendor_interface<T: InitializationTransport>(
     vendor_interface: u8,
     transport: &mut T,
 ) -> Result<Option<u32>, T::Error> {
+    initialize_with_cleanup(vendor_interface, transport, |_| {})
+}
+
+fn initialize_with_cleanup<T: InitializationTransport>(
+    vendor_interface: u8,
+    transport: &mut T,
+    on_receiver_failure: impl FnOnce(&mut T),
+) -> Result<Option<u32>, T::Error> {
     if transport.read_initial(initial_read_setup(vendor_interface))? > 24 {
         return Ok(None);
     }
-    transport.start_ack_only(vendor_interface)?;
-    read_firmware_version(vendor_interface, transport)
+    let result = transport
+        .start_ack_only(vendor_interface)
+        .and_then(|()| read_firmware_version(vendor_interface, transport));
+    if !matches!(result, Ok(Some(_))) {
+        on_receiver_failure(transport);
+    }
+    result
 }
 
 pub(crate) fn exchange<const N: usize, T: Transport<N>>(
@@ -165,6 +178,7 @@ mod proofs {
         ready: Result<(), u8>,
         calls: usize,
         commands: [Completion<'a>; 2],
+        stopped_after: Option<usize>,
     }
 
     impl Recorder<'_> {
@@ -176,6 +190,7 @@ mod proofs {
                 ready: kani::any(),
                 calls: 0,
                 commands: [Completion::symbolic(), Completion::symbolic()],
+                stopped_after: None,
             }
         }
     }
@@ -202,6 +217,13 @@ mod proofs {
             );
             self.startup_calls += 1;
             self.ready
+        }
+    }
+
+    impl ProbeTransport for Recorder<'_> {
+        fn stop_ack_and_join(&mut self) {
+            assert_eq!(self.startup_calls, 2);
+            assert!(self.stopped_after.replace(self.calls).is_none());
         }
     }
 
@@ -288,12 +310,8 @@ mod proofs {
         kani::cover!(actual == Ok(Some(u32::MAX)));
     }
 
-    #[kani::proof]
-    #[kani::unwind(17)]
-    fn vendor_startup_precedes_both_firmware_commands() {
-        let mut io = Recorder::symbolic();
-        let actual = initialize_vendor_interface(io.interface, &mut io);
-        let expected = match (io.initial, io.ready) {
+    fn expected_startup(io: &Recorder<'_>) -> (u8, usize, Result<Option<u32>, u8>) {
+        match (io.initial, io.ready) {
             (Err(error), _) => (1, 0, Err(error)),
             (Ok(length), _) if length > 24 => (1, 0, Ok(None)),
             (Ok(_), Err(error)) => (2, 0, Err(error)),
@@ -301,7 +319,15 @@ mod proofs {
                 let (calls, result) = expected_firmware(io.commands);
                 (2, calls, result)
             }
-        };
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(17)]
+    fn vendor_startup_precedes_both_firmware_commands() {
+        let mut io = Recorder::symbolic();
+        let actual = initialize_vendor_interface(io.interface, &mut io);
+        let expected = expected_startup(&io);
         kani::assert(
             (io.startup_calls, io.calls, actual) == expected,
             "only successful startup admits framed commands and their firmware result",
@@ -311,5 +337,25 @@ mod proofs {
         kani::cover!(io.initial == Ok(0) && actual == Ok(Some(0)));
         kani::cover!(io.initial == Ok(23) && actual == Ok(Some(u32::MAX)));
         kani::cover!(io.calls == 6 && actual.is_err());
+    }
+
+    #[kani::proof]
+    #[kani::unwind(17)]
+    fn unsuccessful_probe_joins_exactly_the_attempted_receiver() {
+        let mut io = Recorder::symbolic();
+        let (startup, framed, expected) = expected_startup(&io);
+        let result = probe_vendor_interface(io.interface, &mut io);
+        assert_eq!(
+            (io.startup_calls, io.calls, result),
+            (startup, framed, expected)
+        );
+        let attempted = matches!(io.initial, Ok(0..=24));
+        let must_join = attempted && !matches!(expected, Ok(Some(_)));
+        assert_eq!(io.stopped_after, must_join.then_some(framed));
+        kani::cover!(!attempted && result == Ok(None) && io.stopped_after.is_none());
+        kani::cover!(io.ready.is_err() && io.stopped_after == Some(0));
+        kani::cover!(result.is_err() && io.stopped_after == Some(6));
+        kani::cover!(result == Ok(None) && io.stopped_after == Some(6));
+        kani::cover!(result == Ok(Some(0)) && io.stopped_after.is_none());
     }
 }

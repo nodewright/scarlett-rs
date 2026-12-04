@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "595c2d0a5c568f6356197601e726f9a0af966aac",
+  "paths": ["crates/audio-core/src/vendor_exchange.rs"],
+  "package": "audio-core",
+  "suite": "vendor_initialization",
+  "test": "probe_joins_partial_receiver_startup_but_not_an_unattempted_start",
+  "failure": "a partial ACK startup must be joined before probe returns",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "An attempted ACK startup can leave callbacks outstanding even when it reports failure. Invoke the synchronous stop/join operation once on that path without disturbing an unattempted receiver.",
+  "proofs": ["vendor_exchange::proofs::unsuccessful_probe_joins_exactly_the_attempted_receiver"],
+  "empirical": "The caller holds the fresh attachment and power across probe. The backend must close admission and join any receiver work, including partially started work, without needing a lock held by the caller."
+}

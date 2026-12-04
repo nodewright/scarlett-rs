@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "595c2d0a5c568f6356197601e726f9a0af966aac",
+  "paths": ["crates/audio-core/src/vendor_exchange.rs"],
+  "package": "audio-core",
+  "suite": "vendor_initialization",
+  "test": "probe_joins_failed_firmware_exchange_and_keeps_verified_zero_live",
+  "failure": "a failed firmware exchange must end with receiver cleanup",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-05",
+  "rationale": "After ACK startup, return an unavailable firmware result or the first transport error only after cleanup. A verified firmware value, including zero, leaves ACK-only polling running for the caller.",
+  "proofs": ["vendor_exchange::proofs::unsuccessful_probe_joins_exactly_the_attempted_receiver", "vendor_exchange::proofs::firmware_requires_both_ordered_framed_exchanges"],
+  "empirical": "The backend supplies actual transfer results and associates ACKs with this attachment. Later probe failures and normal disconnect still require teardown by the caller."
+}
