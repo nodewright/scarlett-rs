@@ -1,4 +1,4 @@
-use audio_core::clock_exchange::ClockReader;
+use audio_core::clock_exchange::{ClockReader, SoloPcmRates};
 use audio_core::probe_claims::SoloInterfaceClaims;
 use audio_core::probe_startup::SoloWithDuplexPcm;
 use audio_core::{SoloEndpoint, SoloProbeConfiguration, SoloStreamClock, solo_configuration_clock};
@@ -92,7 +92,7 @@ fn private_pcm_reads_one_complete_range_from_its_own_clock() {
         let mut io = Recorder::new(&[3, 0], &table);
         let result = pcm.read_pcm_rates(direction, &mut io).unwrap();
         assert_eq!(
-            result.as_ref().map(|list| list.as_slice()),
+            result.as_ref().map(SoloPcmRates::as_slice),
             Some(expected.as_slice()),
             "private PCM rates must equal this clock's complete Solo intersection"
         );
@@ -113,7 +113,7 @@ fn a_valid_empty_pcm_rate_list_differs_from_an_unavailable_observation() {
     let mut io = Recorder::new(&[1, 0], &table);
     let direction = SoloEndpoint::Capture;
     let empty = pcm.read_pcm_rates(direction, &mut io).unwrap().unwrap();
-    assert!(empty.as_slice().is_empty());
+    assert_eq!(empty.as_slice(), []);
     let mut bad = discrete_table(&[48_000, 64_000]);
     bad[22] = 1;
     for (count, bytes, calls) in [
@@ -137,7 +137,7 @@ fn a_valid_empty_pcm_rate_list_differs_from_an_unavailable_observation() {
     pcm.interfaces.configuration.capture_clock.source_controls = 4;
     let mut io = Recorder::new(&[1, 0], &table);
     assert_eq!(pcm.read_pcm_rates(direction, &mut io), Ok(None));
-    assert!(io.setups.is_empty());
+    assert_eq!(io.setups.len(), 0);
 }
 
 #[test]
