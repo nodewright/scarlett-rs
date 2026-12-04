@@ -6,21 +6,22 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 )
 
 const powerDown = "reboot: Power down"
 
+var kernelDiagnostic = regexp.MustCompile(`\b(?:BUG:|WARNING:|Kernel panic)`)
+
 func checkBoot(serial io.Reader, outcomes []string) error {
 	expected := append(slices.Clone(outcomes), powerDown)
 	log := bufio.NewScanner(serial)
 	for log.Scan() {
 		line := strings.TrimSuffix(log.Text(), "\r")
-		for _, diagnostic := range []string{"WARNING:", "BUG:", "Kernel panic"} {
-			if strings.Contains(line, diagnostic) {
-				return fmt.Errorf("kernel diagnostic in guest log: %s", diagnostic)
-			}
+		if diagnostic := kernelDiagnostic.FindString(line); diagnostic != "" {
+			return fmt.Errorf("kernel diagnostic in guest log: %s", diagnostic)
 		}
 		if !strings.Contains(line, "SCARLETT_") && !strings.Contains(line, "guest check:") &&
 			!strings.Contains(line, powerDown) {
