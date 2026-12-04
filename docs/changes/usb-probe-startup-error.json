@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "9cdc5d757fb713d54e357f4ab49ddd78016cbbb9",
+  "red": "572e2abce0b6e4e27d686bb34b5359641ad74e4f",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/probe_startup.rs"],
   "package": "audio-core",
   "suite": "probe_startup",
