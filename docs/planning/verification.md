@@ -618,6 +618,8 @@ The [reader](../../crates/audio-proto/src/telemetry_read.rs) keeps the RX and TX
 
 On x86-64, Kani 0.68.0 checked all nine results against little-endian bytes of an arbitrary 4096-byte page accepted by `from_copy` (0/292 failed, 4/4 covers). Returning the epoch value for lifetime capture xruns, or testing the nominal-valid bit for measured feedback, each failed its regression and the proof. The result establishes decoding only; it does not establish that the producer measured a rate or collected counters across reset correctly.
 
+Both regressions failed again on the producer baseline at `5d51f2a`. A [round-trip fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) checks all nine accessors against two publications in the same buffer: epoch counts can become measured zeros, a lifetime total remains at `u64::MAX`, and measured feedback becomes available independently of nominal feedback.
+
 ### RX completion jitter histogram — ABI-04
 
 The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the interval. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
