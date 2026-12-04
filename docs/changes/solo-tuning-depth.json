@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "34af4c6d1db8a4efd68a1290e84cb8b8ed99f1db",
+  "paths": ["crates/audio-core/src/requests.rs", "crates/audio-core/src/requests/tuning.rs"],
+  "package": "audio-core",
+  "suite": "solo_stream_tuning",
+  "test": "each_direction_enforces_its_selected_depth_even_with_free_physical_slots",
+  "failure": "a worker-held capture still counts toward the selected depth",
+  "adr": "docs/adrs/ADR-006-usb-packing-and-pacing.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Enforce each direction's selected depth before a reservation consumes a slot or serial. Deferred CPU work retains its reservation. An untuned pool retains its existing slot and lifecycle count limits.",
+  "proofs": ["requests::proofs::six_slot_reservation_counts_deferred_work_against_the_direction_limit", "requests::proofs::ids_preserve_live_slots_and_lifecycle_count", "requests::proofs::callback_successor_requires_matched_giveback_and_open_admission"],
+  "empirical": "The caller serializes access and joins submitters and callbacks before teardown. A reservation is not kernel acceptance, timing or xrun evidence."
+}
