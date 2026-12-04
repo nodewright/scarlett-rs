@@ -616,7 +616,15 @@ This checks data already copied and the supplied generation values. The mapping 
 
 The [private-copy reader](../../crates/audio-proto/src/telemetry_read.rs) decodes last/min/max/mean completion intervals in ns as a single optional group (valid bit 4). It returns the window's two Q31 peak magnitudes independently (bits 9 and 10). A negative peak encoding produces no magnitude for that input; measured zero is preserved.
 
-The [byte fixtures](../../crates/audio-proto/tests/telemetry_intervals_peaks.rs) failed at `73c98e7` and passed unchanged on the implementation. A [producer/reader fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) checks valid all-zero intervals, a saturated peak, and page reuse with a silent second input and unavailable intervals. Kani 0.68.0 on x86-64 checked all six fields against an arbitrary 4096-byte copy conditional on admission (0/313 failures, 4/4 covers). Qualifying intervals with jitter validity or accepting negative peaks each failed both an independent fixture and the proof. Neither accessor calculates statistics, establishes continuity, nor collects peak samples.
+The [byte fixtures](../../crates/audio-proto/tests/telemetry_intervals_peaks.rs) failed at `73c98e7` and again at `42b0281` on the counter/clock baseline, then passed unchanged. A [producer/reader fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) checks valid all-zero intervals, a saturated peak, and page reuse with a silent second input and unavailable intervals. Kani 0.68.0 on x86-64 checked all six fields against an arbitrary 4096-byte copy conditional on admission (0/305 failures, 4/4 covers). Qualifying intervals with jitter validity or accepting negative peaks each failed both an independent fixture and the proof. Neither accessor calculates statistics, establishes continuity, nor collects peak samples.
+
+### Directional counters and clock readings — ABI-04
+
+The [reader](../../crates/audio-proto/src/telemetry_read.rs) keeps the RX and TX completion counts, epoch xruns and attachment-lifetime xruns separate. It returns signed drift in milli-ppm and unsigned nominal and measured feedback in Q16.16. Each of the nine observations has its own validity bit. [Both regressions](../../crates/audio-proto/tests/telemetry_scalars.rs) failed at `616d528` and passed unchanged on the implementation.
+
+On x86-64, Kani 0.68.0 checked all nine results against little-endian bytes of an arbitrary 4096-byte page accepted by `from_copy` (0/292 failed, 4/4 covers). Returning the epoch value for lifetime capture xruns, or testing the nominal-valid bit for measured feedback, each failed its regression and the proof. The result establishes decoding only; it does not establish that the producer measured a rate or collected counters across reset correctly.
+
+Both regressions failed again on the producer baseline at `5d51f2a`. A [round-trip fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) checks all nine accessors against two publications in the same buffer: epoch counts can become measured zeros, a lifetime total remains at `u64::MAX`, and measured feedback becomes available independently of nominal feedback.
 
 ### RX completion jitter histogram — ABI-04
 

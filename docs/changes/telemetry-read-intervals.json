@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "73c98e7ce4900740303311e1a1e519ad71fa06b0",
+  "red": "42b028110c86dd68576864b46e8e183c9adc8b4e",
   "paths": ["crates/audio-proto/src/telemetry_page.rs", "crates/audio-proto/src/telemetry_read.rs"],
   "package": "audio-proto",
   "suite": "telemetry_intervals_peaks",

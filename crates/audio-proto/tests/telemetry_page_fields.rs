@@ -1,5 +1,5 @@
 use audio_proto::telemetry_page::{DriverState, RxIntervals, TelemetryMetrics, TelemetryPage};
-use audio_proto::telemetry_read::StableTelemetry;
+use audio_proto::telemetry_read::{ClockReadings, StableTelemetry, StreamCounts};
 
 #[test]
 fn v1_reader_recovers_the_published_epoch_state_and_available_histogram() {
@@ -23,6 +23,56 @@ fn v1_reader_recovers_the_published_epoch_state_and_available_histogram() {
         assert_eq!(view.driver_state_code(), code);
         assert_eq!(view.rx_jitter_counts(), jitter);
         assert!(StableTelemetry::from_copy(generation - 2, &page.bytes, generation - 2).is_none());
+    }
+}
+
+#[test]
+fn counters_and_clock_round_trip_across_page_reuse() {
+    let mut page = TelemetryPage { bytes: [0; 4096] };
+    let running = TelemetryMetrics {
+        rx_urbs: Some(1 << 40),
+        capture_xruns: Some(7),
+        lifetime_capture_xruns: Some(19),
+        lifetime_playback_xruns: Some(u64::MAX),
+        drift_millippm: Some(-1001),
+        nominal_q16_16: Some(0x0006_0000),
+        ..Default::default()
+    };
+    let after_reset = TelemetryMetrics {
+        tx_urbs: Some(0),
+        playback_xruns: Some(0),
+        lifetime_playback_xruns: Some(u64::MAX),
+        measured_q16_16: Some(0x0005_ffff),
+        ..Default::default()
+    };
+    for (generation, epoch, metrics) in [(2, 0, running), (4, 1, after_reset)] {
+        assert!(page.encode(generation, epoch, DriverState::Running, &metrics));
+        let view = StableTelemetry::from_copy(generation, &page.bytes, generation).unwrap();
+        assert_eq!(view.reset_epoch(), epoch);
+        assert_eq!(
+            view.capture_counts(),
+            StreamCounts {
+                completed_urbs: metrics.rx_urbs,
+                epoch_xruns: metrics.capture_xruns,
+                lifetime_xruns: metrics.lifetime_capture_xruns,
+            }
+        );
+        assert_eq!(
+            view.playback_counts(),
+            StreamCounts {
+                completed_urbs: metrics.tx_urbs,
+                epoch_xruns: metrics.playback_xruns,
+                lifetime_xruns: metrics.lifetime_playback_xruns,
+            }
+        );
+        assert_eq!(
+            view.clock_readings(),
+            ClockReadings {
+                drift_millippm: metrics.drift_millippm,
+                nominal_q16_16: metrics.nominal_q16_16,
+                measured_q16_16: metrics.measured_q16_16,
+            }
+        );
     }
 }
 

@@ -9,6 +9,37 @@ fn v1() -> [u8; 4097] {
 }
 
 #[test]
+fn counters_retain_both_words_in_each_direction() {
+    let mut b = v1();
+    b[36..40].copy_from_slice(&0x180f_u32.to_le_bytes());
+    let counts = [
+        0x1122_3344_5566_7788_u64,
+        0xff00_ff00_f0f0_f0f0,
+        1 << 32,
+        u64::MAX - 1,
+        1 << 63,
+        0x8000_0000_0000_0001,
+    ];
+    for (at, count) in [40, 48, 56, 64, 256, 264].into_iter().zip(counts) {
+        b[at..at + 8].copy_from_slice(&count.to_le_bytes());
+    }
+    let view = StableTelemetry::from_copy(0, &b, 0).unwrap();
+    let capture = view.capture_counts();
+    let playback = view.playback_counts();
+    assert_eq!(
+        [
+            capture.completed_urbs,
+            playback.completed_urbs,
+            capture.epoch_xruns,
+            playback.epoch_xruns,
+            capture.lifetime_xruns,
+            playback.lifetime_xruns,
+        ],
+        counts.map(Some)
+    );
+}
+
+#[test]
 fn v1_extent_header_and_generation_are_independent_requirements() {
     let mut b = v1();
     for len in [0, 271, 272, 4095, 4096, 4097] {
