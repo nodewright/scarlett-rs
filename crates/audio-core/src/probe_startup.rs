@@ -13,11 +13,39 @@ pub struct InitializedSolo<C> {
     pub firmware: u32,
 }
 
+/// A private card and the live attachment that owns it. The caller owns later
+/// registration or teardown; allocation alone creates no PCM or userspace entry.
+/// The returned stage does not offer card allocation a second time.
+///
+/// ```compile_fail,E0599
+/// use audio_core::probe_claims::ProbeInterfaces;
+/// use audio_core::probe_startup::SoloWithPrivateCard;
+/// use audio_core::vendor_exchange::ProbeTransport;
+///
+/// fn retry<B: ProbeInterfaces + ProbeTransport>(
+///     ready: SoloWithPrivateCard<B::Claim, u32>, bus: &mut B,
+/// ) {
+///     let _ = ready.allocate_private_card(bus, |_| Ok::<_, i32>(2));
+/// }
+/// ```
+#[derive(Debug)]
+#[must_use]
+pub struct SoloWithPrivateCard<C, Card> {
+    /// Validated targets and all three receipts held for this card.
+    pub interfaces: SoloInterfaceClaims<C>,
+    /// Firmware value observed before allocating the card.
+    pub firmware: u32,
+    /// Unpublished card returned by the allocator.
+    pub card: Card,
+}
+
 impl<C> InitializedSolo<C> {
     /// Attempt private card allocation on this same powered, serialized attachment.
     /// The allocator must neither publish the card nor start other I/O. On failure
     /// it must leave no card or partial resource for the caller to free.
-    /// Success hands back the initialized attachment and the private card.
+    /// Success hands the private card, three receipts and observed firmware to
+    /// the caller together. Use this stage before any other I/O or client exists,
+    /// apart from the receiver started by [`claim_and_initialize_solo`].
     ///
     /// # Errors
     /// On allocation failure return the original error after joining the receiver
@@ -26,12 +54,16 @@ impl<C> InitializedSolo<C> {
         self,
         backend: &mut B,
         allocate: impl FnOnce(&mut B) -> Result<Card, E>,
-    ) -> Result<(Self, Card), E>
+    ) -> Result<SoloWithPrivateCard<C, Card>, E>
     where
         B: ProbeInterfaces<Claim = C> + ProbeTransport,
     {
         match allocate(backend) {
-            Ok(card) => Ok((self, card)),
+            Ok(card) => Ok(SoloWithPrivateCard {
+                interfaces: self.interfaces,
+                firmware: self.firmware,
+                card,
+            }),
             Err(error) => {
                 backend.stop_ack_and_join();
                 release_quiescent_siblings(self.interfaces, backend);
@@ -259,10 +291,10 @@ mod proofs {
             "attempt the allocator without issuing USB commands",
         );
         let success = allocation.is_ok();
-        if let Ok((state, card)) = result {
+        if let Ok(state) = result {
             let c = state.interfaces;
             kani::assert(
-                allocation == Ok(card)
+                allocation == Ok(state.card)
                     && state.firmware == firmware
                     && c.configuration == configuration
                     && [c.playback, c.capture, c.vendor] == receipts,
