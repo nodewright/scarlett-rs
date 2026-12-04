@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "5d30b55b55bd7f929fcbd537940ab453ab79ed92",
+  "red": "3e4b68cdfbf01a9d587e2c8f939ba3c5ac224170",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/pcm_position.rs"],
   "package": "audio-core",
   "suite": "pcm_position",
