@@ -1,5 +1,8 @@
 //! Read-only UAC2 clock queries for a resolved Solo stream.
 
+mod counted;
+pub use counted::{ClockReadError, CountedClockReader};
+
 use crate::SoloStreamClock;
 use crate::solo_control::{
     ClockRangeRead, clock_frequency_request, clock_validity_request, decode_clock_validity,
