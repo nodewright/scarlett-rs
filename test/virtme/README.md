@@ -36,6 +36,10 @@ Run `task test-stock-audio-vm` with the same prerequisites. This is the stock co
 
 `virtual-stock.log` must contain both load attempts and their results, in order, followed by `SCARLETT_VIRTUAL_STOCK_AUDIO_OK`. A second boot adds a hub on connector 2. `extra-port.log` must report `port06: connected xHCI port` without entering the first load attempt. Both guests must power down. This comparison checks driver binding on virtual interfaces; it opens no PCM, captures no audio and uses no physical USB device.
 
+### Hotplug the virtual stock device
+
+For the virtual *hotplug* control, run `task test-stock-hotplug-vm`. Stock is already registered on an empty guest when the host adds the silent device on connector 1 through QMP. The guest observes both interfaces bound at alt 0 before the host requests removal. A passing run requires the deletion event for that device, an empty guest, stock unload, the leak and lock checks, zero taint and power-down. The second boot adds the same virtual device on connector 2 and must reject it without a binding or success marker. See `hotplug-1.log` and `hotplug-2.log` in the run directory. Neither boot opens a host USB or ALSA device.
+
 ### Observe stock state on the host
 
 Run `SOLO_PORT=7-4 task check-stock-solo` with the Solo's actual physical port (a port behind a hub can look like `7-4.1`). The check reads only the named port and its associated ALSA card. It requires `1235:8211` at 480 Mbit/s, configuration 1, all three audio interfaces bound to `snd-usb-audio`, streaming interfaces 1 and 2 at alt 0, and every capture and playback substream closed. An open PCM can keep alt 0 until streaming starts. The output names the port and card, not PCM clients.
