@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "ce37b3b21c139f93f38c2b2421a71f974c6d2b38",
+  "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/counted.rs"],
+  "package": "audio-core",
+  "suite": "counted_clock_read",
+  "test": "reject_wrong_setup_or_insufficient_capacity_before_calling_backend",
+  "failure": "invalid clock read must be rejected before I/O",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Only forward a nonempty class-interface IN request on the held interface. Bound the data stage to wLength, decoded little-endian, before calling the backend.",
+  "proofs": ["clock_exchange::counted::proofs::clock_read_exposes_only_the_completed_data_stage"],
+  "empirical": "Static framing does not resolve an entity or authorize a particular request. The caller resolves the clock and holds the powered attachment and configuration for the transfer."
+}

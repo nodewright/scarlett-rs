@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "ce37b3b21c139f93f38c2b2421a71f974c6d2b38",
+  "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/counted.rs"],
+  "package": "audio-core",
+  "suite": "counted_clock_read",
+  "test": "short_frequency_reply_cannot_reuse_a_previous_rate_in_get_info",
+  "failure": "only the completed bytes can establish the rate",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-02",
+  "rationale": "Present only the completed prefix to the clock decoder, even when scratch still contains an earlier supported rate. Reject excess counts and return backend errors unchanged.",
+  "proofs": ["clock_exchange::counted::proofs::clock_read_exposes_only_the_completed_data_stage", "clock_exchange::proofs::current_rate_requires_one_matching_frequency_read"],
+  "empirical": "The synchronous backend must report the actual byte count, copy those bytes to the supplied prefix and retire DMA before returning. Physical device and ioctl lifetime checks remain separate."
+}
