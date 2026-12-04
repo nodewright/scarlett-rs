@@ -6,6 +6,8 @@
 use crate::lifecycle::{Event, Lifecycle, Phase};
 use core::{num::NonZeroU64, ptr};
 
+pub mod tuning;
+
 /// A separate identity for each stream owner. Its byte gives it a distinct
 /// address even on two otherwise identical attachments. The byte's value is
 /// immaterial; the exclusive initial borrow keeps its address live and unique.
@@ -59,6 +61,9 @@ impl Drop for RetireOnReturn<'_> {
 pub struct RequestOwner<'a, const N: usize> {
     identity: &'a u8,
     life: Lifecycle,
+    // Per-direction admission ceiling. Until tuned, only the slots and the
+    // lifecycle's representable count bound a reservation.
+    queue_depth: u32,
     live: [Option<Reservation>; N],
     next: Option<NonZeroU64>,
 }
@@ -80,6 +85,7 @@ impl StreamIdentity {
         RequestOwner {
             identity: &self.0,
             life: Lifecycle::default(),
+            queue_depth: u32::from(u16::MAX),
             live: [None; N],
             next: Some(NonZeroU64::MIN),
         }
@@ -102,12 +108,15 @@ impl<'a, const N: usize> RequestOwner<'a, N> {
     /// Reserve a slot before handing its transfer to USB.
     /// Save this exact ID with the callback context before submitting. Return
     /// `None` without progress on an occupied/invalid slot, closed admission,
-    /// count overflow, or exhaustion of this owner's non-repeating serials.
+    /// a full per-direction queue, count overflow, or exhausted serials.
     #[must_use]
     pub fn reserve(&mut self, slot: usize) -> Option<RequestId<'a>> {
         let entry = self.live.get_mut(slot)?;
         let serial = self.next?;
-        if entry.is_some() || !self.life.apply(Event::Submit) {
+        if entry.is_some()
+            || u32::from(self.life.inflight()) >= self.queue_depth
+            || !self.life.apply(Event::Submit)
+        {
             return None;
         }
         *entry = Some(Reservation::Reserved(serial));
@@ -266,6 +275,51 @@ mod proofs {
         kani::assume(owner.life.inflight() == count);
         owner.live = before;
         owner.next = issued_next;
+    }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn six_slot_reservation_counts_deferred_work_against_the_direction_limit() {
+        let mut identity = StreamIdentity::default();
+        let mut owner = identity.requests::<6>();
+        let before = core::array::from_fn(|_| arbitrary_slot());
+        let count = before.iter().flatten().count();
+        owner.live = before;
+        owner.life = kani::any();
+        kani::assume(usize::from(owner.life.inflight()) == count);
+        owner.queue_depth = kani::any();
+        let next = NonZeroU64::new(kani::any());
+        owner.next = next;
+        let slot: usize = kani::any();
+        let can_reserve = before.get(slot) == Some(&None)
+            && owner.life.phase() == Phase::Running
+            && next.is_some()
+            && count < owner.queue_depth as usize;
+        let result = owner.reserve(slot);
+        assert_eq!(result.is_some(), can_reserve);
+        let mut expected = before;
+        if let Some(id) = result {
+            assert_eq!(id.slot, slot);
+            assert_eq!(Some(id.serial), next);
+            expected[slot] = Some(Reservation::Reserved(id.serial));
+            assert_eq!(owner.next, id.serial.checked_add(1));
+            assert_eq!(usize::from(owner.life.inflight()), count + 1);
+            assert!(u32::from(owner.life.inflight()) <= owner.queue_depth);
+            kani::cover!(slot == 5 && owner.queue_depth == 4 && count == 3);
+        } else {
+            assert_eq!(owner.next, next);
+            assert_eq!(usize::from(owner.life.inflight()), count);
+            kani::cover!(
+                count == 4
+                    && owner.queue_depth == 4
+                    && slot == 0
+                    && before[0].is_none()
+                    && matches!(before[5], Some(Reservation::Deferred(_)))
+                    && owner.life.phase() == Phase::Running
+                    && next.is_some()
+            );
+        }
+        assert!(owner.live == expected);
     }
 
     #[kani::proof]
