@@ -134,5 +134,5 @@ fn a_wrong_callback_or_incomplete_configuration_does_not_attempt_a_claim() {
                 .is_none()
         );
     }
-    assert!(bus.calls.is_empty());
+    assert_eq!(bus.calls, [] as [Call; 0]);
 }
