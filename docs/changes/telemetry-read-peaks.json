@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "73c98e7ce4900740303311e1a1e519ad71fa06b0",
+  "paths": ["crates/audio-proto/src/telemetry_read.rs"],
+  "package": "audio-proto",
+  "suite": "telemetry_intervals_peaks",
+  "test": "q31_peaks_preserve_valid_silence_and_ignore_invalid_siblings",
+  "failure": "input 2 can report silence without a valid input 1 peak",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Use each input's own validity bit and admit only signed nonnegative Q31 magnitudes. An unavailable or malformed peak cannot invalidate the other input or appear as measured silence.",
+  "proofs": ["telemetry_read::proofs::interval_group_and_input_peaks_match_the_v1_bytes"],
+  "empirical": "Reads a private copy only. An actual publication must collect peaks for the right input, epoch and sampling window."
+}

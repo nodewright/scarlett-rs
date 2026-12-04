@@ -85,6 +85,38 @@ fn all_metrics_use_their_own_offsets_and_are_cleared_on_reuse() {
 }
 
 #[test]
+fn interval_and_peak_readings_follow_the_encoded_publication_window() {
+    let mut page = TelemetryPage {
+        bytes: [0xa5; 4096],
+    };
+    let zero = RxIntervals {
+        last: 0,
+        min: 0,
+        max: 0,
+        mean: 0,
+    };
+    for (generation, intervals, peaks, expected_peaks) in [
+        (
+            2,
+            Some(zero),
+            [Some(u32::MAX), None],
+            [Some(i32::MAX as u32), None],
+        ),
+        (4, None, [None, Some(0)], [None, Some(0)]),
+    ] {
+        let metrics = TelemetryMetrics {
+            intervals,
+            peaks,
+            ..Default::default()
+        };
+        assert!(page.encode(generation, 1, DriverState::Running, &metrics));
+        let view = StableTelemetry::from_copy(generation, &page.bytes, generation).unwrap();
+        assert_eq!(view.rx_intervals(), intervals);
+        assert_eq!(view.input_peaks_q31(), expected_peaks);
+    }
+}
+
+#[test]
 fn lifecycle_codes_match_the_published_table() {
     use DriverState::{
         Detached, Disconnecting, Faulted, Idle, Prepared, Probing, Recovering, Running, Stopping,

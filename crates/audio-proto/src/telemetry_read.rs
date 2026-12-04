@@ -69,14 +69,24 @@ impl<'a> StableTelemetry<'a> {
     /// The publisher marks the four observations available together.
     #[must_use]
     pub fn rx_intervals(&self) -> Option<RxIntervals> {
-        None
+        (self.word(36) & (1 << 4) != 0).then(|| RxIntervals {
+            last: self.wide(72),
+            min: self.wide(80),
+            max: self.wide(88),
+            mean: self.wide(96),
+        })
     }
 
     /// Input 1 and input 2 peak magnitudes in Q31 for the publication window.
     /// Each input returns `None` for a clear validity bit or a negative wire value.
     #[must_use]
     pub fn input_peaks_q31(&self) -> [Option<u32>; 2] {
-        [None, None]
+        let valid = self.word(36);
+        let peak = |offset, mask: u32| {
+            let value = self.word(offset);
+            (valid & mask != 0 && value.cast_signed() >= 0).then_some(value)
+        };
+        [peak(244, 1 << 9), peak(248, 1 << 10)]
     }
 }
 
@@ -123,5 +133,47 @@ mod proofs {
         kani::cover!(fits && before == after && before == wide(16) && before % 2 == 1);
         kani::cover!(fits && before == after && before % 2 == 0 && before != wide(16));
         kani::cover!(fits && before == wide(16) && before % 2 == 0 && after != before);
+    }
+
+    #[kani::proof]
+    fn interval_group_and_input_peaks_match_the_v1_bytes() {
+        let b: [u8; 4096] = kani::any();
+        let wide = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
+        let generation = wide(16);
+        if let Some(view) = StableTelemetry::from_copy(generation, &b, generation) {
+            let intervals = view.rx_intervals();
+            assert_eq!(intervals.is_some(), b[36] & 16 != 0);
+            if let Some(ns) = intervals {
+                assert_eq!(ns.last, wide(72));
+                assert_eq!(ns.min, wide(80));
+                assert_eq!(ns.max, wide(88));
+                assert_eq!(ns.mean, wide(96));
+            }
+            let first = i32::from_le_bytes(b[244..248].try_into().unwrap());
+            let second = i32::from_le_bytes(b[248..252].try_into().unwrap());
+            let [left, right] = view.input_peaks_q31();
+            assert_eq!(
+                left,
+                if b[37] & 2 == 0 {
+                    None
+                } else {
+                    u32::try_from(first).ok()
+                }
+            );
+            assert_eq!(
+                right,
+                if b[37] & 4 == 0 {
+                    None
+                } else {
+                    u32::try_from(second).ok()
+                }
+            );
+            kani::cover!(intervals.is_some() && wide(96) == u64::MAX && b[36] & 32 == 0);
+            kani::cover!(
+                intervals.is_none() && wide(72) != 0 && right == Some(0) && left.is_none()
+            );
+            kani::cover!(b[37] & 6 == 6 && first == i32::MIN && right == Some(i32::MAX as u32));
+            kani::cover!(left == Some(0) && right.is_none() && second == -1);
+        }
     }
 }
