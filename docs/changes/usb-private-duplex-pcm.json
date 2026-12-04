@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "749fd28988f67a321659b5688611eb08af6f738d",
+  "paths": ["crates/audio-core/src/probe_startup.rs", "crates/audio-core/src/probe_startup/pcm.rs", "crates/audio-core/src/probe_startup/pcm/proofs.rs"],
+  "package": "audio-core",
+  "suite": "private_card",
+  "test": "private_pcm_failure_frees_the_card_between_join_and_reverse_release",
+  "failure": "failed PCM preparation must retire the receiver, card and every receipt in order",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Prepare one playback and one capture substream on private PCM 0. A setup error after card allocation must retire the receiver and destroy the card, including a child attached before the error, before any interface is released.",
+  "proofs": ["probe_startup::pcm::proofs::private_duplex_pcm_preserves_handoff_or_frees_before_release"],
+  "empirical": "Requires the same powered attachment and unpublished card; any partial PCM belongs to that card. Linux must synchronously join the receiver and free the card and its children. The virtual PCM construction comparison does not qualify streaming."
+}

@@ -398,6 +398,14 @@ On x86-64, Kani 0.68.0 / CBMC 6.11.0 checked `private_card_allocation_preserves_
 
 The [guest comparison](https://github.com/nodewright/Scarlett-RS/pull/128#issuecomment-7412270883) used Linux `snd_card_new` with a free slot and with the same slot already privately reserved. A successful allocation held the slot without registering a card; refusal preserved `-EBUSY` and the other reservation. One real Linux worker retired before release of the real virtual playback sibling on the failure path. The other receipts, Solo metadata and firmware replies were synthetic.
 
+### Private duplex PCM construction — USB-04
+
+[`SoloWithPrivateCard::prepare_duplex_pcm`](../../crates/audio-core/src/probe_startup/pcm.rs) asks for device 0 with one playback and one capture substream on the same unpublished card. Only successful setup hands back the private PCM and live attachment. On error, join the receiver, free the card and its children once, then release the vendor, capture and playback receipts. The [unchanged refusal test](../../crates/audio-core/tests/private_card.rs) failed at `749fd28`: it saw the PCM error but no cleanup. It checks refusal both before and after the backend attaches a child. The success test starts with firmware discovery and checks the requested topology, card identity, firmware and all three receipts.
+
+On x86-64, Kani 0.68.0 checked the [production operation](../../crates/audio-core/src/probe_startup/pcm/proofs.rs) from the private-card handoff, with arbitrary card and receipt cookies, firmware, configuration targets, backend result and partial-child flag. It checks the complete backend call order, exact values and returned state; other USB operations are unreachable. All 318 checks passed or were unreachable; covers reached success with zero firmware and refusal with and without a child. This assumes synchronous backend operations on one serialized, powered attachment, no clients or streaming, and all partial resources freed or owned by the private card.
+
+The [Linux construction comparison](https://github.com/nodewright/Scarlett-RS/issues/75#issuecomment-7414610911) observed both private substreams on the actual card handed off by `565c89a`. Freeing the card invoked its PCM child's free callback exactly once. PCM service callbacks, registration and actual Solo capture/playback remain separate.
+
 ### v1.0 ControlState — ABI-01/03/05
 
 The [host codec](../../crates/audio-proto/src/control_state.rs) writes a fixed 32-byte `GET_CONTROLS` reply, with 24 defined bytes and zero tail. Each of the four readbacks is independently unavailable, verified off or verified on. The fourth bit means MSD **disabled**. The reader ignores values without matching verification, unknown bits and appended minor fields. Its [header check](../../crates/audio-proto/src/output_header.rs) is shared with `DeviceInfo`; each reader enforces its own minimum and copy extent.

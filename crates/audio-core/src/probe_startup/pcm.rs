@@ -1,4 +1,7 @@
-use super::{ProbeInterfaces, ProbeTransport, SoloInterfaceClaims, SoloWithPrivateCard};
+use super::{
+    ProbeInterfaces, ProbeTransport, SoloInterfaceClaims, SoloWithPrivateCard,
+    release_quiescent_siblings,
+};
 
 /// Sleepable ALSA operations on a private card. Its PCM children belong to
 /// the card; there is no independently owned PCM handle to release.
@@ -55,7 +58,12 @@ impl<C, Card> SoloWithPrivateCard<C, Card> {
     where
         B: ProbeInterfaces<Claim = C> + ProbeTransport + PrivatePcmBackend<Card = Card>,
     {
-        backend.new_pcm(&mut self.card, 0, 1, 1)?;
+        if let Err(error) = backend.new_pcm(&mut self.card, 0, 1, 1) {
+            backend.stop_ack_and_join();
+            backend.free_card(self.card);
+            release_quiescent_siblings(self.interfaces, backend);
+            return Err(error);
+        }
         Ok(SoloWithDuplexPcm {
             interfaces: self.interfaces,
             firmware: self.firmware,
@@ -63,3 +71,6 @@ impl<C, Card> SoloWithPrivateCard<C, Card> {
         })
     }
 }
+
+#[cfg(kani)]
+mod proofs;
