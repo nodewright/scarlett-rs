@@ -3,6 +3,8 @@ use ConfigurationError::{Malformed, UnsupportedStreams};
 
 mod clock;
 pub use clock::{SoloStreamClock, solo_configuration_clock};
+mod probe;
+pub use probe::{SoloProbeConfiguration, solo_probe_configuration};
 mod vendor;
 pub use vendor::solo_vendor_interface;
 

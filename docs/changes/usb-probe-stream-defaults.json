@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "e6e1d57ad061137577615b2235907e46ad678970",
+  "paths": ["crates/audio-core/src/configuration/probe.rs"],
+  "package": "audio-core",
+  "suite": "probe_configuration",
+  "test": "both_idle_settings_must_be_endpoint_free_uac2_streams",
+  "failure": "both idle interfaces must declare zero endpoints and UAC2 streaming",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Probe requires one endpoint-free UAC2 AudioStreaming alt 0 on each Solo streaming interface. Neither an incompatible default nor an endpoint in its scope is admissible.",
+  "proofs": ["configuration::probe::proofs::probe_targets_require_identity_both_defaults_and_both_clocks", "configuration::vendor::proofs::vendor_descriptor_changes_only_its_own_scope"],
+  "empirical": "Static descriptor admission does not establish that either default is currently selected, that a stream is idle, or that hardware can enter an alternate setting."
+}

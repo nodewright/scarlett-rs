@@ -10,8 +10,8 @@ pub mod clock_source;
 mod configuration;
 pub mod control_dispatch;
 pub use configuration::{
-    ConfigurationError, SoloStreamClock, solo_configuration_clock, solo_vendor_interface,
-    validate_solo_streaming_endpoints,
+    ConfigurationError, SoloProbeConfiguration, SoloStreamClock, solo_configuration_clock,
+    solo_probe_configuration, solo_vendor_interface, validate_solo_streaming_endpoints,
 };
 pub mod direct_monitor;
 pub mod easy_start;
