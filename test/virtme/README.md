@@ -30,6 +30,12 @@ Before stock load and again after the leak scans, PID 1 reads `/proc/sys/kernel/
 
 This boot validates the kernel/tools and virtual controller. It neither loads a Scarlett-RS module nor exercises a physical URB, VMA, suspend or detach. Solo-only passthrough and subsequent stock reclaim remain part of [#70](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/70). The hardware runner is separate from ordinary hosted verification; the guest's Go tests and launcher lint run in `task verify`.
 
+### Stock comparison on virtual audio
+
+Run `task test-stock-audio-vm` with the same prerequisites. This is the stock control for investigating candidate probe and teardown in the guest. The silent QEMU audio device (`46f4:0002`, full speed, configuration 1) has one AudioControl and one AudioStreaming interface. PID 1 checks that only this device and the two root hubs have enumerated and that only port 5 of the virtual xHCI controller reports a connection. With both interfaces idle at alt 0, it observes each interface unbound, bound to `snd-usb-audio` after load, then unbound again after unload. It repeats that cycle before the final leak, lockdep and taint checks.
+
+`virtual-stock.log` must contain one result for each cycle and `SCARLETT_VIRTUAL_STOCK_AUDIO_OK`. A second boot adds a hub on connector 2. `extra-port.log` must report `port06: connected xHCI port` before any successful cycle. Both guests must power down. This comparison checks driver binding on virtual interfaces; it opens no PCM, captures no audio and uses no physical USB device.
+
 ### Observe stock state on the host
 
 Run `SOLO_PORT=7-4 task check-stock-solo` with the Solo's actual physical port (a port behind a hub can look like `7-4.1`). The check reads only the named port and its associated ALSA card. It requires `1235:8211` at 480 Mbit/s, configuration 1, all three audio interfaces bound to `snd-usb-audio`, streaming interfaces 1 and 2 at alt 0, and every capture and playback substream closed. An open PCM can keep alt 0 until streaming starts. The output names the port and card, not PCM clients.

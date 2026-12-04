@@ -22,6 +22,12 @@ tasks:
       - mkdir -p target/guest
       - flock target/guest/build.lock bash test/virtme/test-vm.sh
 
+  test-stock-audio-vm:
+    desc: Check two stock bind/unload cycles with one silent virtual audio device
+    cmds:
+      - mkdir -p target/guest
+      - flock target/guest/build.lock bash test/virtme/test-vm.sh stock-audio
+
   verify:
     desc: Run the same engineering acceptance gate used by CI
     cmds:

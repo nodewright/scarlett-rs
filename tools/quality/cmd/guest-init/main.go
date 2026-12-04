@@ -4,6 +4,7 @@ package main
 import (
 	"compress/gzip"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -36,8 +37,8 @@ func verifyConfig(data []byte, digest string) error {
 	return nil
 }
 
-// Exercise the in-tree module on the empty virtual bus before any passthrough.
-func stockModuleRoundTrip() error {
+// Exercise the in-tree module; verify the bus while the driver is registered.
+func stockModuleRoundTrip(checkBus func(bound bool) error) error {
 	const driver = "/sys/bus/usb/drivers/snd-usb-audio"
 	if err := requireNoModules(driver); err != nil {
 		return fmt.Errorf("before stock load: %w", err)
@@ -48,17 +49,18 @@ func stockModuleRoundTrip() error {
 	if err := busybox("modprobe", "snd-usb-audio"); err != nil {
 		return err
 	}
-	owner, err := filepath.EvalSymlinks(driver + "/module")
-	if err != nil {
-		return fmt.Errorf("resolve stock USB driver owner: %w", err)
+	owner, checkErr := filepath.EvalSymlinks(driver + "/module")
+	if checkErr == nil {
+		if owner != "/sys/module/snd_usb_audio" {
+			checkErr = fmt.Errorf("unexpected stock USB driver owner %q", owner)
+		} else {
+			checkErr = checkBus(true)
+		}
 	}
-	if owner != "/sys/module/snd_usb_audio" {
-		return fmt.Errorf("unexpected stock USB driver owner %q", owner)
-	}
-	if err := busybox("modprobe", "-r", "snd-usb-audio"); err != nil {
-		return err
-	}
-	return requireNoModules(driver)
+	// Attempt unload even if the driver registered but failed to claim both
+	// expected interfaces. Never turn a failed observation into success.
+	unloadErr := busybox("modprobe", "-r", "snd-usb-audio")
+	return errors.Join(checkErr, unloadErr, requireNoModules(driver))
 }
 
 func busybox(args ...string) error {
@@ -85,12 +87,7 @@ func requireNoModules(driver string) error {
 }
 
 func requireEmptyUSB(sys string) error {
-	controllers, err := filepath.Glob(filepath.Join(sys, "bus/pci/drivers/xhci_hcd/0000:*"))
-	if err != nil || len(controllers) != 1 {
-		return fmt.Errorf("expected one bound virtual xHCI controller: %v", controllers)
-	}
-	ports := filepath.Join(sys, "kernel/debug/usb/xhci", filepath.Base(controllers[0]), "ports")
-	if err := requireEmptyPorts(ports); err != nil {
+	if err := requirePorts(sys, ""); err != nil {
 		return err
 	}
 	hubs, err := filepath.Glob(filepath.Join(sys, "bus/usb/devices/*/idVendor"))
@@ -105,7 +102,11 @@ func requireEmptyUSB(sys string) error {
 	return nil
 }
 
-func checkGuest() error {
+func checkGuest(args []string) error {
+	virtualAudio := len(args) == 1 && args[0] == "stock-audio"
+	if len(args) != 0 && !virtualAudio {
+		return fmt.Errorf("unknown guest comparison")
+	}
 	for _, fs := range []struct{ kind, path string }{
 		{"proc", "/proc"}, {"sysfs", "/sys"}, {"debugfs", "/sys/kernel/debug"},
 	} {
@@ -140,17 +141,31 @@ func checkGuest() error {
 	if _, err := os.Stat(kmemleakPath); err != nil {
 		return fmt.Errorf("kmemleak interface: %w", err)
 	}
-	if err := requireEmptyUSB("/sys"); err != nil {
-		return err
+	cycles := 1
+	checkBus := func(bool) error { return requireEmptyUSB("/sys") }
+	if virtualAudio {
+		if err := waitForVirtualAudio(); err != nil {
+			return err
+		}
+		checkBus = func(bound bool) error { return requireVirtualAudio("/sys", bound) }
+		cycles = 2
 	}
-	if err := requireLockdep("/proc"); err != nil {
-		return fmt.Errorf("before stock load: %w", err)
-	}
-	if err := stockModuleRoundTrip(); err != nil {
-		return err
-	}
-	if err := requireEmptyUSB("/sys"); err != nil {
-		return fmt.Errorf("after stock unload: %w", err)
+	for cycle := 1; cycle <= cycles; cycle++ {
+		if err := checkBus(false); err != nil {
+			return err
+		}
+		if err := requireLockdep("/proc"); err != nil {
+			return fmt.Errorf("before stock load: %w", err)
+		}
+		if err := stockModuleRoundTrip(checkBus); err != nil {
+			return err
+		}
+		if err := checkBus(false); err != nil {
+			return fmt.Errorf("after stock unload: %w", err)
+		}
+		if virtualAudio {
+			fmt.Printf("SCARLETT_STOCK_CYCLE cycle=%d bound=2 released=2 modules=0\n", cycle)
+		}
 	}
 	if err := scanAfterStockUnload(); err != nil {
 		return err
@@ -164,8 +179,12 @@ func checkGuest() error {
 	}
 	fmt.Printf("guest kernel %s config %s\n", expectedRelease, expectedConfig)
 	fmt.Println(strings.Join(required, " "))
-	fmt.Println("SCARLETT_STOCK_MODULE_ROUNDTRIP_OK")
-	fmt.Println("SCARLETT_NO_DEVICE_BOOT_OK")
+	if virtualAudio {
+		fmt.Println("SCARLETT_VIRTUAL_STOCK_AUDIO_OK")
+	} else {
+		fmt.Println("SCARLETT_STOCK_MODULE_ROUNDTRIP_OK")
+		fmt.Println("SCARLETT_NO_DEVICE_BOOT_OK")
+	}
 	return nil
 }
 
@@ -174,7 +193,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "expected the pinned guest init as PID 1")
 		os.Exit(1)
 	}
-	if err := checkGuest(); err != nil {
+	if err := checkGuest(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "guest check:", err)
 	}
 	// PID 1 must power down even on rejection. The launcher checks the

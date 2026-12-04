@@ -3,6 +3,11 @@ set -euo pipefail
 umask 077
 source test/virtme/profile.env
 
+if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != stock-audio ]]; }; then
+    echo "usage: test-vm.sh [stock-audio]" >&2
+    exit 2
+fi
+
 root=$PWD
 out=$root/target/guest
 build=$out/build
@@ -55,6 +60,28 @@ boot() {
         -kernel "$build/arch/x86/boot/bzImage" -initrd "$PWD/initramfs.cpio.gz" \
         -append "console=ttyS0,115200 rdinit=/init panic_on_warn=1 oops=panic panic=1 loglevel=7${extra_cmdline:+ $extra_cmdline}" "$@"
 }
+if [[ ${1:-} == stock-audio ]]; then
+    audio=(-audiodev 'none,id=silent' -device 'usb-audio,bus=xhci.0,port=1,multi=off,audiodev=silent')
+    boot '-- stock-audio' "${audio[@]}" >virtual-stock.log 2>&1
+    for cycle in 1 2; do
+        tr -d '\r' <virtual-stock.log | grep -Fx "SCARLETT_STOCK_CYCLE cycle=$cycle bound=2 released=2 modules=0"
+    done
+    tr -d '\r' <virtual-stock.log | grep -Fx 'SCARLETT_VIRTUAL_STOCK_AUDIO_OK'
+    if grep -Eq '^guest check:|SCARLETT_(NO_DEVICE_BOOT_OK|STOCK_MODULE_ROUNDTRIP_OK)|Kernel panic|BUG:|WARNING:' virtual-stock.log; then
+        echo "unexpected guest outcome in virtual-stock.log" >&2
+        exit 1
+    fi
+    grep -F 'reboot: Power down' virtual-stock.log
+
+    boot '-- stock-audio' "${audio[@]}" -device usb-hub,bus=xhci.0,port=2 >extra-port.log 2>&1
+    tr -d '\r' <extra-port.log | grep -Fx 'guest check: port06: connected xHCI port'
+    if grep -Eq 'SCARLETT_|Kernel panic|BUG:|WARNING:' extra-port.log; then
+        echo "unexpected guest outcome in extra-port.log" >&2
+        exit 1
+    fi
+    grep -F 'reboot: Power down' extra-port.log
+    exit 0
+fi
 boot '' >serial.log 2>&1
 if ! tr -d '\r' <serial.log | grep -Fx 'SCARLETT_STOCK_MODULE_ROUNDTRIP_OK'; then
     echo "guest did not demonstrate stock USB audio registration and removal" >&2
