@@ -222,6 +222,11 @@ tasks:
         test -s "$clock/plan_packet.coma"
         test -s verif/solo_control_proof_rlib/playback/fill_solo_playback_packet.coma
         test -s verif/solo_control_proof_rlib/capture_grant/copy_payload.coma
+        position=verif/solo_control_proof_rlib/pcm_position
+        test -s "$position/advance.coma"
+        test -s "$position/impl_PcmPosition/new.coma"
+        test -s "$position/impl_PcmPosition/position.coma"
+        test -s "$position/impl_PcmPosition/complete.coma"
         test -s verif/solo_control_proof_rlib/exact_capture_fill.coma
         test -s "$root/clock_range/solo_clock_range_supports.coma"
         test -s "$root/clock_range/complete_table.coma"
