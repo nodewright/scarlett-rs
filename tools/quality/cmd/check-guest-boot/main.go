@@ -6,31 +6,36 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
 const powerDown = "reboot: Power down"
 
 func checkBoot(serial io.Reader, outcomes []string) error {
-	found := make(map[string]bool)
+	expected := append(slices.Clone(outcomes), powerDown)
 	log := bufio.NewScanner(serial)
 	for log.Scan() {
-		found[strings.TrimSuffix(log.Text(), "\r")] = true
+		line := strings.TrimSuffix(log.Text(), "\r")
+		for _, diagnostic := range []string{"WARNING:", "BUG:", "Kernel panic"} {
+			if strings.Contains(line, diagnostic) {
+				return fmt.Errorf("kernel diagnostic in guest log: %s", diagnostic)
+			}
+		}
+		if !strings.Contains(line, "SCARLETT_") && !strings.Contains(line, "guest check:") &&
+			!strings.Contains(line, powerDown) {
+			continue
+		}
+		if len(expected) == 0 || line != expected[0] {
+			return fmt.Errorf("unexpected guest outcome: %s", line)
+		}
+		expected = expected[1:]
 	}
 	if err := log.Err(); err != nil {
 		return err
 	}
-	for _, line := range outcomes {
-		if !found[line] {
-			return fmt.Errorf("missing guest outcome: %s", line)
-		}
-	}
-	if !found[powerDown] {
-		return fmt.Errorf("missing %s", powerDown)
-	}
-	if strings.HasPrefix(outcomes[0], "guest check:") &&
-		(found["SCARLETT_NO_DEVICE_BOOT_OK"] || found["SCARLETT_STOCK_MODULE_ROUNDTRIP_OK"]) {
-		return fmt.Errorf("guest accepted the negative control")
+	if len(expected) != 0 {
+		return fmt.Errorf("missing guest outcome: %s", expected[0])
 	}
 	return nil
 }
