@@ -13,6 +13,44 @@ pub struct InitializedSolo<C> {
     pub firmware: u32,
 }
 
+/// A private card and the live attachment that owns it. The caller owns later
+/// registration or teardown; allocation alone creates no PCM or userspace entry.
+#[derive(Debug)]
+#[must_use]
+pub struct SoloWithPrivateCard<C, Card> {
+    /// Validated targets and all three receipts held for this card.
+    pub interfaces: SoloInterfaceClaims<C>,
+    /// Firmware value observed before allocating the card.
+    pub firmware: u32,
+    /// Unpublished card returned by the allocator.
+    pub card: Card,
+}
+
+impl<C> InitializedSolo<C> {
+    /// Attempt private card allocation on this same powered, serialized attachment.
+    /// The allocator must neither publish the card nor start other I/O. On failure
+    /// it must leave no card or partial resource for the caller to free.
+    /// Success hands back the initialized attachment and the private card.
+    ///
+    /// # Errors
+    /// On allocation failure return the original error after joining the receiver
+    /// and releasing the siblings. Hold no locks needed by either operation.
+    pub fn allocate_private_card<B, Card, E>(
+        self,
+        backend: &mut B,
+        allocate: impl FnOnce(&mut B) -> Result<Card, E>,
+    ) -> Result<SoloWithPrivateCard<C, Card>, E>
+    where
+        B: ProbeInterfaces<Claim = C> + ProbeTransport,
+    {
+        allocate(backend).map(|card| SoloWithPrivateCard {
+            interfaces: self.interfaces,
+            firmware: self.firmware,
+            card,
+        })
+    }
+}
+
 /// Acquire the sibling interfaces and initialize ACK-only polling on the
 /// discovered vendor interface. The backend represents one fresh attachment
 /// with stable configuration, notifications disabled and power held.
