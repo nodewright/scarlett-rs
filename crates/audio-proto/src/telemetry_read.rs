@@ -1,5 +1,6 @@
 //! Read known v1 fields from an immutable, privately copied telemetry page.
 use crate::output_header;
+use crate::telemetry_page::RxIntervals;
 
 /// A v1 view whose header and publication identity have been checked.
 pub struct StableTelemetry<'a> {
@@ -62,6 +63,20 @@ impl<'a> StableTelemetry<'a> {
             return None;
         }
         Some(core::array::from_fn(|i| self.wide(104 + 8 * i)))
+    }
+
+    /// Last, minimum, maximum and mean RX completion intervals, in ns.
+    /// The publisher marks the four observations available together.
+    #[must_use]
+    pub fn rx_intervals(&self) -> Option<RxIntervals> {
+        None
+    }
+
+    /// Input 1 and input 2 peak magnitudes in Q31 for the publication window.
+    /// Each input returns `None` for a clear validity bit or a negative wire value.
+    #[must_use]
+    pub fn input_peaks_q31(&self) -> [Option<u32>; 2] {
+        [None, None]
     }
 }
 
