@@ -34,7 +34,7 @@ This boot validates the kernel/tools and virtual controller. It neither loads a 
 
 Run `task test-stock-audio-vm` with the same prerequisites. This is the stock control for investigating candidate probe and teardown in the guest. The silent QEMU audio device (`46f4:0002`, full speed, configuration 1) has one AudioControl and one AudioStreaming interface. PID 1 checks that only this device and the two root hubs have enumerated and that only port 5 of the virtual xHCI controller reports a connection. With both interfaces idle at alt 0, it observes each interface unbound, bound to `snd-usb-audio` after load, then unbound again after unload. It repeats that cycle before the final leak, lockdep and taint checks.
 
-`virtual-stock.log` must contain one result for each cycle and `SCARLETT_VIRTUAL_STOCK_AUDIO_OK`. A second boot adds a hub on connector 2. `extra-port.log` must report `port06: connected xHCI port` before any successful cycle. Both guests must power down. This comparison checks driver binding on virtual interfaces; it opens no PCM, captures no audio and uses no physical USB device.
+`virtual-stock.log` must contain both load attempts and their results, in order, followed by `SCARLETT_VIRTUAL_STOCK_AUDIO_OK`. A second boot adds a hub on connector 2. `extra-port.log` must report `port06: connected xHCI port` without entering the first load attempt. Both guests must power down. This comparison checks driver binding on virtual interfaces; it opens no PCM, captures no audio and uses no physical USB device.
 
 ### Observe stock state on the host
 

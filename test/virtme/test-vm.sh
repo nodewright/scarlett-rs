@@ -63,11 +63,16 @@ boot() {
 if [[ ${1:-} == stock-audio ]]; then
     audio=(-audiodev 'none,id=silent' -device 'usb-audio,bus=xhci.0,port=1,multi=off,audiodev=silent')
     boot '-- stock-audio' "${audio[@]}" >virtual-stock.log 2>&1
-    for cycle in 1 2; do
-        tr -d '\r' <virtual-stock.log | grep -Fx "SCARLETT_STOCK_CYCLE cycle=$cycle bound=2 released=2 modules=0"
-    done
-    tr -d '\r' <virtual-stock.log | grep -Fx 'SCARLETT_VIRTUAL_STOCK_AUDIO_OK'
-    if grep -Eq '^guest check:|SCARLETT_(NO_DEVICE_BOOT_OK|STOCK_MODULE_ROUNDTRIP_OK)|Kernel panic|BUG:|WARNING:' virtual-stock.log; then
+    tr -d '\r' <virtual-stock.log | grep '^SCARLETT_' >virtual-stock.markers
+    diff -u - virtual-stock.markers <<'EOF'
+SCARLETT_STOCK_LOAD cycle=1
+SCARLETT_STOCK_CYCLE cycle=1 bound=2 released=2 modules=0
+SCARLETT_STOCK_LOAD cycle=2
+SCARLETT_STOCK_CYCLE cycle=2 bound=2 released=2 modules=0
+SCARLETT_VIRTUAL_STOCK_AUDIO_OK
+EOF
+    cat virtual-stock.markers
+    if grep -Eq '^guest check:|Kernel panic|BUG:|WARNING:' virtual-stock.log; then
         echo "unexpected guest outcome in virtual-stock.log" >&2
         exit 1
     fi

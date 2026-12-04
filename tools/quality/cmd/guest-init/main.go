@@ -157,6 +157,9 @@ func checkGuest(args []string) error {
 		if err := requireLockdep("/proc"); err != nil {
 			return fmt.Errorf("before stock load: %w", err)
 		}
+		if virtualAudio {
+			fmt.Printf("SCARLETT_STOCK_LOAD cycle=%d\n", cycle)
+		}
 		if err := stockModuleRoundTrip(checkBus); err != nil {
 			return err
 		}
