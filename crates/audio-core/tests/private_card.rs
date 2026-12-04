@@ -1,5 +1,5 @@
 use audio_core::probe_claims::ProbeInterfaces;
-use audio_core::probe_startup::{InitializedSolo, claim_and_initialize_solo};
+use audio_core::probe_startup::{InitializedSolo, PrivatePcmBackend, claim_and_initialize_solo};
 use audio_core::vendor_exchange::{InitializationTransport, ProbeTransport, Transport};
 
 const SOLO: &[u8; 271] = include_bytes!("fixtures/solo-0645-config.bin");
@@ -10,6 +10,8 @@ struct Receipt(u16);
 #[derive(Debug, Eq, PartialEq)]
 enum Event {
     Allocate,
+    NewPcm(u8, u8, u8),
+    FreeCard(u32, bool),
     Join,
     Release(Receipt),
 }
@@ -17,6 +19,7 @@ enum Event {
 #[derive(Default)]
 struct Bus {
     live: bool,
+    fail_pcm: Option<(String, bool)>,
     events: Vec<Event>,
 }
 
@@ -87,6 +90,107 @@ impl Bus {
             .unwrap()
             .unwrap()
     }
+}
+
+struct Card {
+    cookie: Box<u32>,
+    child: bool,
+}
+
+impl PrivatePcmBackend for Bus {
+    type Card = Card;
+    type PcmError = String;
+
+    fn new_pcm(
+        &mut self,
+        card: &mut Card,
+        device: u8,
+        playback: u8,
+        capture: u8,
+    ) -> Result<(), String> {
+        assert!(self.live && !card.child);
+        self.events.push(Event::NewPcm(device, playback, capture));
+        if let Some((error, child)) = self.fail_pcm.take() {
+            card.child = child;
+            return Err(error);
+        }
+        card.child = true;
+        Ok(())
+    }
+
+    fn free_card(&mut self, card: Card) {
+        assert!(
+            !self.live,
+            "free private PCM resources only after receiver join"
+        );
+        self.events.push(Event::FreeCard(*card.cookie, card.child));
+    }
+}
+
+#[test]
+fn private_pcm_failure_frees_the_card_between_join_and_reverse_release() {
+    for attached_child in [false, true] {
+        let mut bus = Bus::default();
+        let state = bus
+            .initialize()
+            .allocate_private_card(&mut bus, |_| {
+                Ok::<_, i32>(Card {
+                    cookie: Box::new(73),
+                    child: false,
+                })
+            })
+            .unwrap();
+        bus.fail_pcm = Some((String::from("PCM preparation refused"), attached_child));
+        assert_eq!(
+            state.prepare_duplex_pcm(&mut bus).err().unwrap(),
+            "PCM preparation refused"
+        );
+        assert_eq!(
+            bus.events,
+            [
+                Event::NewPcm(0, 1, 1),
+                Event::Join,
+                Event::FreeCard(73, attached_child),
+                Event::Release(Receipt(903)),
+                Event::Release(Receipt(902)),
+                Event::Release(Receipt(901)),
+            ],
+            "failed PCM preparation must retire the receiver, card and every receipt in order"
+        );
+        assert!(!bus.live);
+    }
+}
+
+#[test]
+fn private_pcm_success_preserves_the_card_and_both_stream_receipts() {
+    let mut bus = Bus::default();
+    let cookie = Box::new(75);
+    let address = std::ptr::from_ref(cookie.as_ref());
+    let initialized = bus.initialize();
+    let config = initialized.interfaces.configuration;
+    let ready = initialized
+        .allocate_private_card(&mut bus, |_| {
+            Ok::<_, i32>(Card {
+                cookie,
+                child: false,
+            })
+        })
+        .unwrap()
+        .prepare_duplex_pcm(&mut bus)
+        .unwrap();
+    assert_eq!(bus.events, [Event::NewPcm(0, 1, 1)]);
+    assert!(bus.live && ready.card.child);
+    assert!(std::ptr::eq(ready.card.cookie.as_ref(), address));
+    assert_eq!(ready.firmware, 0);
+    assert_eq!(ready.interfaces.configuration, config);
+    assert_eq!(
+        [
+            ready.interfaces.playback,
+            ready.interfaces.capture,
+            ready.interfaces.vendor
+        ],
+        [Receipt(901), Receipt(902), Receipt(903)]
+    );
 }
 
 #[test]

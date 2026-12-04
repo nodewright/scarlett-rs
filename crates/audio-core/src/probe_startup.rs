@@ -3,6 +3,9 @@
 use crate::probe_claims::{ProbeInterfaces, SoloInterfaceClaims, claim_solo_probe_interfaces};
 use crate::vendor_exchange::{ProbeTransport, Transport, probe_vendor_interface};
 
+mod pcm;
+pub use pcm::{PrivatePcmBackend, SoloWithDuplexPcm};
+
 /// Successful firmware discovery with the receiver live and all siblings owned.
 #[derive(Debug)]
 #[must_use]
