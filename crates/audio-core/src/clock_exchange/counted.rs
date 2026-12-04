@@ -14,6 +14,10 @@ pub enum ClockReadError<E> {
 }
 
 /// Adapt a synchronous EP0 backend's actual byte count to a borrowed clock reply.
+///
+/// The clock query supplies the request, selector and entity for the resolved
+/// source. This adapter checks transfer framing; it does not authorize arbitrary
+/// class requests from userspace.
 pub struct CountedClockReader<'a, F> {
     interface: u8,
     scratch: &'a mut [u8],
@@ -25,8 +29,9 @@ where
     F: FnMut([u8; 8], &mut [u8]) -> Result<usize, E>,
 {
     /// The caller holds one live, powered attachment and its stable interface.
-    /// `read_into` must return only after it has finished accessing the buffer;
-    /// on success it must have written the first `count` bytes of the reply.
+    /// `read_into` must return only after it has finished accessing the buffer.
+    /// On success it writes the received bytes at the start of that buffer and
+    /// returns their actual count (which may be zero).
     pub fn new(interface: u8, scratch: &'a mut [u8], read_into: F) -> Self {
         Self {
             interface,
