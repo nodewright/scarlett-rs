@@ -44,7 +44,7 @@ func simulate(conn net.Conn, script []exchange) error {
 func TestMonitorAndGuestMustAgreeOnRemoval(t *testing.T) {
 	const ready = "SCARLETT_HOTPLUG_READY\n"
 	const success = "SCARLETT_HOTPLUG_BOUND\nSCARLETT_VIRTUAL_HOTPLUG_OK\nreboot: Power down\n"
-	const refusal = "guest check: port05: expected connected virtual audio device\nreboot: Power down\n"
+	const refusal = "guest check: port06: connected xHCI port\nreboot: Power down\n"
 	const deleted = `{"event":"DEVICE_DELETED","data":{"device":"stock-audio"}}`
 	const other = `{"event":"DEVICE_DELETED","data":{"device":"other"}}`
 	const ack = `{"id":"device_del","return":{}}`
@@ -60,6 +60,7 @@ func TestMonitorAndGuestMustAgreeOnRemoval(t *testing.T) {
 		{"missing shutdown", "1", strings.TrimSuffix(success, "reboot: Power down\n"), deleted + "\n" + ack, false},
 		{"kernel warning", "1", success + "WARNING: unexpected\n", deleted + "\n" + ack, false},
 		{"wrong connector", "2", refusal, "", true},
+		{"empty after add", "2", "guest check: port05: expected connected virtual audio device\nreboot: Power down\n", "", false},
 		{"wrong connector bound", "2", success, "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

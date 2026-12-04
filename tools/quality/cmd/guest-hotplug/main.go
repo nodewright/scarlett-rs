@@ -20,7 +20,7 @@ func compare(serial io.Reader, port string, connect func() (net.Conn, error)) er
 	switch port {
 	case "1":
 	case "2":
-		expected = []string{ready, "guest check: port05: expected connected virtual audio device", shutdown}
+		expected = []string{ready, "guest check: port06: connected xHCI port", shutdown}
 	default:
 		return errors.New("expected virtual connector 1 or 2")
 	}
