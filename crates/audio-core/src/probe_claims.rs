@@ -16,13 +16,15 @@ pub trait ProbeInterfaces {
     fn claim(&mut self, number: u8) -> Result<Self::Claim, Self::Error>;
 
     /// Release this exact acquisition. The caller must not hold locks needed
-    /// by a synchronous sibling disconnect. The backend must distinguish
-    /// partial probe cleanup from teardown of a published device.
+    /// by a synchronous sibling disconnect. That callback must neither
+    /// release the same claim again nor destroy the in-progress probe.
     fn release(&mut self, claimed: Self::Claim);
 }
 
 /// Successful sibling acquisitions, before vendor initialization or ALSA
-/// publication. The caller owns later unwind and disconnect coordination.
+/// publication. A claim alone does not establish an active alternate setting
+/// or a runtime-power reference. The caller owns later unwind and disconnect
+/// coordination, including quiescing any I/O before releasing its interfaces.
 #[derive(Debug)]
 #[must_use]
 pub struct SoloInterfaceClaims<C> {
@@ -39,11 +41,12 @@ pub struct SoloInterfaceClaims<C> {
 /// Claim siblings for a fresh, serialized probe. All inputs and the backend
 /// must refer to the same live device and stable configuration. An unmatched
 /// callback or incompatible configuration yields `Ok(None)` before any
-/// claim. The callback's own interface is never claimed or released here.
+/// claim. `Ok(Some(claims))` hands all three receipts to the caller. The
+/// callback's own interface is never claimed or released here.
 ///
 /// # Errors
 /// Return the first claim error after releasing earlier acquisitions in
-/// reverse order. A successful return hands all three receipts to the caller.
+/// reverse order.
 pub fn claim_solo_probe_interfaces<B: ProbeInterfaces>(
     usb_ids: (u16, u16),
     high_speed: bool,
@@ -126,7 +129,7 @@ mod proofs {
     fn sibling_claims_hand_off_or_release_only_the_acquired_receipts() {
         let stock = include_bytes!("../tests/fixtures/solo-0645-config.bin");
         // Drop two opaque CS_ENDPOINT descriptors and insert an unrelated
-        // interface to exercise either physical ordering of interfaces 3/4.
+        // interface. Either interface number 3 or 4 can identify the vendor.
         let mut bytes = [0; 264];
         bytes[..192].copy_from_slice(&stock[..192]);
         bytes[192..239].copy_from_slice(&stock[200..247]);
