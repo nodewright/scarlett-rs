@@ -58,8 +58,10 @@ pub trait ProbeTransport: InitializationTransport {
 }
 
 /// Initialize the resolved vendor interface for one fresh Solo attachment.
-/// On a firmware observation the caller owns the running ACK-only receiver.
-/// Otherwise, if startup was attempted, stop and join it before returning.
+/// `Ok(Some(firmware))` leaves ACK-only polling running. The caller must
+/// quiesce it on any later probe failure or disconnect. `Ok(None)` or `Err`
+/// after a startup attempt calls [`ProbeTransport::stop_ack_and_join`]
+/// before returning. Receiver cleanup does not undo commands on the device.
 /// The caller excludes competing startup, holds the attachment and its power
 /// reference, and must not hold any lock needed by the join.
 ///
@@ -79,6 +81,7 @@ pub fn probe_vendor_interface<T: ProbeTransport>(
 /// The caller starts with notifications disabled and owns probe unwind,
 /// including cleanup of partially started polling. Success leaves the
 /// receiver in ACK-only mode until the caller has created the controls.
+/// Use [`probe_vendor_interface`] for automatic receiver cleanup on failure.
 ///
 /// # Errors
 /// Returns the first backend error without retry.
