@@ -1,6 +1,7 @@
 use audio_core::solo_vendor_interface;
 use audio_core::vendor_exchange::{
-    InitializationTransport, Transport, initialize_vendor_interface,
+    InitializationTransport, ProbeTransport, Transport, initialize_vendor_interface,
+    probe_vendor_interface,
 };
 
 #[derive(Debug, Eq, PartialEq)]
@@ -10,6 +11,7 @@ enum Call {
     Send(u8),
     Wait,
     Receive(u8),
+    StopAndJoin,
 }
 
 struct Recorder {
@@ -18,6 +20,7 @@ struct Recorder {
     ready: Result<(), u8>,
     firmware: [u8; 100],
     in_error: Option<u8>,
+    receiver_live: bool,
 }
 
 impl Recorder {
@@ -31,6 +34,7 @@ impl Recorder {
             ready: Ok(()),
             firmware,
             in_error: None,
+            receiver_live: false,
         }
     }
 }
@@ -42,8 +46,17 @@ impl InitializationTransport for Recorder {
     }
 
     fn start_ack_only(&mut self, interface: u8) -> Result<(), u8> {
+        assert!(!self.receiver_live);
+        self.receiver_live = true; // Work can be queued even when startup fails.
         self.calls.push(Call::AckOnly(interface));
         self.ready
+    }
+}
+
+impl ProbeTransport for Recorder {
+    fn stop_ack_and_join(&mut self) {
+        self.calls.push(Call::StopAndJoin);
+        self.receiver_live = false;
     }
 }
 
@@ -140,4 +153,64 @@ fn successful_startup_still_requires_matching_framed_replies() {
     io.firmware[6] = 2;
     assert_eq!(initialize_vendor_interface(3, &mut io), Ok(None));
     assert_eq!(io.calls.len(), 8);
+}
+
+#[test]
+fn probe_joins_partial_receiver_startup_but_not_an_unattempted_start() {
+    for (initial, expected) in [(Err(19), Err(19)), (Ok(25), Ok(None))] {
+        let mut io = Recorder {
+            initial,
+            ..Recorder::new()
+        };
+        assert_eq!(probe_vendor_interface(4, &mut io), expected);
+        assert_eq!(io.calls, [Call::Initial([0xa1, 0, 0, 0, 4, 0, 24, 0])]);
+        assert!(!io.receiver_live);
+    }
+    let mut io = Recorder {
+        ready: Err(23),
+        ..Recorder::new()
+    };
+    assert_eq!(probe_vendor_interface(4, &mut io), Err(23));
+    assert_eq!(
+        io.calls,
+        [
+            Call::Initial([0xa1, 0, 0, 0, 4, 0, 24, 0]),
+            Call::AckOnly(4),
+            Call::StopAndJoin,
+        ],
+        "a partial ACK startup must be joined before probe returns"
+    );
+    assert!(!io.receiver_live);
+}
+
+#[test]
+fn probe_joins_failed_firmware_exchange_and_keeps_verified_zero_live() {
+    let mut io = Recorder {
+        in_error: Some(31),
+        ..Recorder::new()
+    };
+    assert_eq!(probe_vendor_interface(3, &mut io), Err(31));
+    assert_eq!(
+        io.calls.last(),
+        Some(&Call::StopAndJoin),
+        "a failed firmware exchange must end with receiver cleanup"
+    );
+    assert_eq!(io.calls.len(), 6);
+    assert!(!io.receiver_live);
+
+    io.calls.clear();
+    io.in_error = None;
+    io.firmware[6] = 2;
+    assert_eq!(probe_vendor_interface(3, &mut io), Ok(None));
+    assert_eq!(io.calls.len(), 9);
+    assert_eq!(io.calls[8], Call::StopAndJoin);
+    assert!(!io.receiver_live);
+
+    io.calls.clear();
+    io.firmware[6] = 1;
+    io.firmware[24..28].fill(0);
+    assert_eq!(probe_vendor_interface(3, &mut io), Ok(Some(0)));
+    assert_eq!(io.calls.len(), 8);
+    assert_eq!(io.calls[7], Call::Receive(100));
+    assert!(io.receiver_live);
 }

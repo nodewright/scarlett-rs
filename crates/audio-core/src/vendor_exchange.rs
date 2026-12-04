@@ -49,6 +49,29 @@ pub trait InitializationTransport: Transport<16> {
     fn start_ack_only(&mut self, vendor_interface: u8) -> Result<(), Self::Error>;
 }
 
+/// A probe backend that can quiesce even a partially started ACK receiver.
+pub trait ProbeTransport: InitializationTransport {
+    /// Close receiver admission and wait for its outstanding callbacks and
+    /// work before returning. Valid after any attempt to start ACK polling,
+    /// even one that failed before queuing anything.
+    fn stop_ack_and_join(&mut self);
+}
+
+/// Initialize the resolved vendor interface for one fresh Solo attachment.
+/// On a firmware observation the caller owns the running ACK-only receiver.
+/// Otherwise, if startup was attempted, stop and join it before returning.
+/// The caller excludes competing startup, holds the attachment and its power
+/// reference, and must not hold any lock needed by the join.
+///
+/// # Errors
+/// Return the original backend error after any required receiver cleanup.
+pub fn probe_vendor_interface<T: ProbeTransport>(
+    vendor_interface: u8,
+    transport: &mut T,
+) -> Result<Option<u32>, T::Error> {
+    initialize_vendor_interface(vendor_interface, transport)
+}
+
 /// Initialize a freshly probed vendor interface and read its firmware version.
 /// The first IN requests 24 opaque bytes. A successful short read, including
 /// zero bytes, permits ACK-only startup; a reported length above 24 gives
