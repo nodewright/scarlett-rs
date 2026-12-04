@@ -116,9 +116,11 @@ On x86-64 Linux, Kani 0.68.0 / CBMC 6.11.0 checked each production entry point w
 
 [`CountedClockReader`](../../crates/audio-core/src/clock_exchange/counted.rs) connects a synchronous EP0 backend to the clock queries above. It admits class/interface IN requests on its bound interface with a nonzero `wLength` that fits scratch. It forwards the setup unchanged, offers exactly the requested prefix, and returns only the bytes the backend says it received. An excess count is invalid; a transport error is preserved. Clock selection, attachment identity and the underlying transfer's lifetime remain caller/backend responsibilities.
 
-The [ordinary tests](../../crates/audio-core/tests/counted_clock_read.rs) executed red at `ce37b3b` and green unchanged, including two `get_info` calls on the same scratch: a complete 96 kHz reply followed by a one-byte reply. The latter must report an unknown rate even though the old bytes are still present.
+The [ordinary tests](../../crates/audio-core/tests/counted_clock_read.rs) executed red at `ce37b3b`, then again at `b933943` on the merged probe-startup base, and passed unchanged on the counted reader. Two `get_info` calls reuse the same scratch: a complete 96 kHz reply followed by a one-byte reply. The latter must report an unknown rate even though the old bytes are still present.
 
 Kani 0.68.0 / CBMC 6.11.0 on x86-64 checked the production reader with arbitrary setup bytes, interface, scratch slice, `usize` completion count or `i32` error, and an arbitrary byte position. In `clock_read_exposes_only_the_completed_data_stage`, 0/353 checks failed and all seven covers were reached, including an empty reply, short reply and full 65,535-byte reply. Returning the requested extent after checking the count failed both the prefix assertion and the `get_info` regression. Calling the backend before rejecting a wrong interface, even when returning the correct error, failed the admission assertion and the zero-call regression.
+
+In the [guest comparison](https://github.com/nodewright/Scarlett-RS/pull/127#issuecomment-7410912995), QEMU's UAC1 volume minimum returned two bytes to a four-byte request through Linux `usb_control_msg`. The failing revision returned four bytes to Rust; the candidate returned two. Wrong-interface and oversized reads issued no transfer. An unsupported mute minimum returned `-EPIPE`, and the next valid read succeeded. This qualifies the adapter with a real guest transport; the Solo UAC2 query and physical attachment are separate checks.
 
 ### Clock-frequency write encoding — USB-01
 

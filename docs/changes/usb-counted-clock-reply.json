@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "ce37b3b21c139f93f38c2b2421a71f974c6d2b38",
+  "red": "b933943e388576835efd835404a51fe319cf8473",
   "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/counted.rs"],
   "package": "audio-core",
   "suite": "counted_clock_read",
