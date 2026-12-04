@@ -97,29 +97,15 @@ EOF
     grep -F 'reboot: Power down' extra-port.log
     exit 0
 fi
+go -C "$root/tools/quality" build -trimpath -buildvcs=false -o "$run/check-guest-boot" ./cmd/check-guest-boot
 boot '' >serial.log 2>&1
-if ! tr -d '\r' <serial.log | grep -Fx 'SCARLETT_STOCK_MODULE_ROUNDTRIP_OK'; then
-    echo "guest did not demonstrate stock USB audio registration and removal" >&2
-    exit 1
-fi
-tr -d '\r' <serial.log | grep -Fx 'SCARLETT_NO_DEVICE_BOOT_OK'
-grep -F 'reboot: Power down' serial.log
+./check-guest-boot 'SCARLETT_STOCK_MODULE_ROUNDTRIP_OK' 'SCARLETT_NO_DEVICE_BOOT_OK' <serial.log
 
 # Same guest, no physical USB. The full-speed hub on connector 1 is on the
 # first USB 2 port (PORTSC 5), after four USB 3 ports on this virtual xHCI.
 boot '' -device usb-hub,bus=xhci.0,port=1 >connected-hub.log 2>&1
-tr -d '\r' <connected-hub.log | grep -Fx 'guest check: port05: connected xHCI port'
-if grep -Eq 'SCARLETT_(NO_DEVICE_BOOT_OK|STOCK_MODULE_ROUNDTRIP_OK)' connected-hub.log; then
-    echo "guest accepted a bus with an attached hub" >&2
-    exit 1
-fi
-grep -F 'reboot: Power down' connected-hub.log
+./check-guest-boot 'guest check: port05: connected xHCI port' <connected-hub.log
 
 # Exercise the PID 1 precondition with the same config and an empty bus.
 boot 'lockdep.prove_locking=0' >lockdep-disabled.log 2>&1
-tr -d '\r' <lockdep-disabled.log | grep -Fx 'guest check: before stock load: expected prove_locking to be 1'
-if grep -Eq 'SCARLETT_(NO_DEVICE_BOOT_OK|STOCK_MODULE_ROUNDTRIP_OK)' lockdep-disabled.log; then
-    echo "guest accepted disabled dependency checking" >&2
-    exit 1
-fi
-grep -F 'reboot: Power down' lockdep-disabled.log
+./check-guest-boot 'guest check: before stock load: expected prove_locking to be 1' <lockdep-disabled.log
