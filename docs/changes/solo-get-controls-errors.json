@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "f29309fb351b58fc2baccc52d1d2eabda5ed1661",
+  "red": "830face6469c29d61d5f5425a8d125fadc8e3306",
   "paths": ["crates/audio-core/src/control_dispatch/query.rs"],
   "package": "audio-core",
   "suite": "get_controls",

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "2a4a0429f04e950f1516aeb764478e9b2eb29327",
+  "paths": ["crates/audio-core/src/requests/tuning.rs"],
+  "package": "audio-core",
+  "suite": "solo_stream_tuning",
+  "test": "playback_prepare_blocks_the_entire_duplex_tuning_change",
+  "failure": "preparing either direction must close duplex tuning",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Apply the whole decoded pair to the Solo grouping and both six-slot owners only if both phases are Idle, preserving all three previous settings on refusal.",
+  "proofs": ["requests::tuning::proofs::tuning_updates_both_limits_and_packing_only_on_idle_duplex", "setter::proofs::tuning_wire_admits_exact_packing_and_depth_pairs", "packing::proofs::retuning_preserves_packing_unless_idle_and_supported"],
+  "empirical": "The caller supplies the same recognized attachment's configuration and both serialized owners. Kernel copy, disconnect exclusion, Linux error mapping and actual URB programming require integration evidence."
+}
