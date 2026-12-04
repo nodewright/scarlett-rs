@@ -662,6 +662,14 @@ The pinned Kbuild uses Rust 2021 and denies `unreachable_pub`. It compiles the f
 
 The backend must report acceptance truthfully in service order. Matching a real request and DMA buffer to completion or cancellation, and quiescing across xrun/disconnect, remain [#68](https://github.com/EpicBlackWolfZ/Scarlett-RS/issues/68) and guest integration obligations.
 
+### Completed-frame position for ALSA — USB-04
+
+[`PcmPosition`](../../crates/audio-core/src/pcm_position.rs) starts one direction at frame zero on prepare. It advances the hardware pointer modulo the negotiated buffer size and maintains a separate period remainder. The caller publishes `position()` before notifying ALSA once for a batch crossing any number of periods. The [wrap regression](../../crates/audio-core/tests/pcm_position.rs) failed at `5d30b55` and again on the integrated base at `3e4b68c`: it reached the right physical offset but missed a notification after wrapping a buffer that was not an integer multiple of the period.
+
+The [Creusot proof crate](../../proofs/creusot/lib.rs) imports the production module. Its contracts specify the exact new offsets as mathematical `(old + completed) % length`, preserve geometry and require notification precisely when the old period remainder plus the batch reaches the period. Construction establishes the in-range preconditions; the wrap helper's postcondition establishes the bound before narrowing to `u32`. Kani independently checks constructor admission, zero-batch identity, unchanged geometry and the notification decision against the remaining distance to a period. Both check arbitrary `u32` lengths and batch sizes from in-range offsets. Neither assumes an integral period count or a batch smaller than the buffer.
+
+The [private capture comparison](https://github.com/nodewright/Scarlett-RS/pull/131#issuecomment-7418324251) drove the real ALSA `.pointer` callback and observed the kernel's cumulative `hw_ptr` using synthetic batches. The backend must supply newly completed frames exactly once and in service order, exclude earlier prepare epochs and avoid intervals in which ALSA cannot distinguish buffer laps. Queued or cancelled data alone does not establish progress.
+
 ### Miri on mock transport exchanges — VER-02
 
 `task miri` runs the `audio-core` integration suites for clock-range reads, current clock reads, vendor startup, framed initialization, configuration reads, Direct Monitor changes and packed switch changes. On x86-64 Linux, Miri `0.1.0 (739adecd44 2026-11-24)` from `nightly-2026-11-25` executed all 23 tests with `-Zmiri-strict-provenance -Zmiri-tree-borrows`. These exercise production exchanges against recording transports, including short transfers, errors, byte-slice decoding and readback. They do not execute kernel FFI or prove soundness on untested paths.

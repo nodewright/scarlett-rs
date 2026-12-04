@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "3e4b68cdfbf01a9d587e2c8f939ba3c5ac224170",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/pcm_position.rs", "proofs/creusot/lib.rs"],
+  "package": "audio-core",
+  "suite": "pcm_position",
+  "test": "period_phase_is_independent_of_physical_buffer_wrap",
+  "failure": "completed periods must survive a nonintegral buffer wrap",
+  "adr": "docs/adrs/ADR-007-alsa-pipewire.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "ALSA reads the completed offset within the buffer, but period crossings follow the cumulative completed-frame count even across a nonintegral buffer wrap. A single batch can cross more than one period and still needs only one notification.",
+  "proofs": ["pcm_position::proofs::completed_frames_advance_buffer_and_period_independently"],
+  "empirical": "Caller serializes a prepare epoch per direction, accounts only newly completed whole frames, and publishes before calling ALSA without a lock needed by reentrant callbacks. The observation cadence must let ALSA distinguish buffer laps. USB retirement, physical timing, stream start/stop and actual audio remain guest and hardware obligations."
+}

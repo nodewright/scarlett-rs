@@ -17,6 +17,7 @@ pub mod direct_monitor;
 pub mod easy_start;
 pub mod lifecycle;
 pub mod packing;
+pub mod pcm_position;
 pub mod playback;
 pub mod playback_submission;
 pub mod probe_claims;

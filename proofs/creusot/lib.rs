@@ -2,6 +2,8 @@
 
 #[path = "../../crates/audio-core/src/capture/grant.rs"]
 pub mod capture_grant;
+#[path = "../../crates/audio-core/src/pcm_position.rs"]
+pub mod pcm_position;
 #[path = "../../crates/audio-core/src/playback.rs"]
 pub mod playback;
 #[path = "../../crates/audio-core/src/solo_control.rs"]
