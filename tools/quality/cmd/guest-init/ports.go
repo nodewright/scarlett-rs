@@ -10,7 +10,12 @@ import (
 
 // The pinned QEMU controller has four USB 2 and four USB 3 ports. Linux's
 // xhci-debugfs reads each live PORTSC register independently of enumeration.
-func requireEmptyPorts(dir string) error {
+func requirePorts(sys, connectedPort string) error {
+	controllers, err := filepath.Glob(filepath.Join(sys, "bus/pci/drivers/xhci_hcd/0000:*"))
+	if err != nil || len(controllers) != 1 {
+		return fmt.Errorf("expected one bound virtual xHCI controller: %v", controllers)
+	}
+	dir := filepath.Join(sys, "kernel/debug/usb/xhci", filepath.Base(controllers[0]), "ports")
 	ports, err := os.ReadDir(dir)
 	if err != nil {
 		return err
@@ -37,8 +42,11 @@ func requireEmptyPorts(dir string) error {
 			return fmt.Errorf("%s: invalid PORTSC", name)
 		}
 		const connected, powered = 1 << 0, 1 << 9
-		if status&connected != 0 {
+		if status&connected != 0 && name != connectedPort {
 			return fmt.Errorf("%s: connected xHCI port", name)
+		}
+		if status&connected == 0 && name == connectedPort {
+			return fmt.Errorf("%s: expected connected virtual audio device", name)
 		}
 		if status&powered == 0 {
 			return fmt.Errorf("%s: unpowered xHCI port", name)
