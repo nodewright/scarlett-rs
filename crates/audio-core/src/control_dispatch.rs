@@ -1,4 +1,4 @@
-//! Host dispatch of decoded ordinary Solo switch requests.
+//! Host-side device information and control operations for the Solo.
 use crate::direct_monitor::DirectMonitorChange;
 use crate::switch_change::{Outcome, PackedSwitch, PackedSwitchChange};
 use crate::vendor_exchange::Transport;

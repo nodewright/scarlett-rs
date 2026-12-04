@@ -16,7 +16,8 @@ pub struct SoloInfoSource<'a, T> {
     pub high_speed: bool,
     /// Operations established on this attachment.
     pub caps: DeviceCaps,
-    /// Resolved source for the active rate, if established.
+    /// Resolved source for the active rate, if established. The frequency read
+    /// reports the source setting, not a measured sample rate or clock lock.
     pub active_clock: Option<SoloStreamClock>,
     /// Applied, active grouping, independent of clock readback.
     pub active_packing: Option<UrbPacking>,
