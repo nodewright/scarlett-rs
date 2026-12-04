@@ -54,7 +54,7 @@ fn ordinary_control_requires_its_own_capability_before_any_transfer() {
             Ok(Outcome::Unsupported),
             "an ordinary setter must refuse without the selected switch capability"
         );
-        assert!(io.commands.is_empty());
+        assert_eq!(io.commands.as_slice(), &[]);
         assert_eq!(
             apply_control(request, DeviceCaps(cap), 4, SEQUENCES, &mut io),
             Err(91)
