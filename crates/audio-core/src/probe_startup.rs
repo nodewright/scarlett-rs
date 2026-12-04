@@ -21,7 +21,8 @@ pub struct InitializedSolo<C> {
 /// attempted receiver startup is joined before releasing the vendor, capture
 /// and playback receipts. The caller must not hold locks needed by a join
 /// or by a synchronous sibling disconnect. On success the caller owns later
-/// teardown, including quiescing I/O before releasing any interface.
+/// teardown, including quiescing I/O before releasing any interface. Firmware
+/// discovery does not select a streaming alternate setting or establish a rate.
 ///
 /// # Errors
 /// Return the original claim or transport error.
@@ -99,13 +100,13 @@ mod proofs {
         }
 
         fn release(&mut self, receipt: Self::Claim) {
-            assert!(
-                !self.live,
-                "no interface release while the receiver is live"
-            );
+            kani::assert(!self.live, "release requires a quiescent receiver");
             self.acquisitions -= 1;
             let index = self.acquisitions;
-            assert_eq!(receipt, ([1, 2, 3][index], self.cookies[index]));
+            kani::assert(
+                receipt == ([1, 2, 3][index], self.cookies[index]),
+                "release consumes the most recent remaining receipt",
+            );
         }
     }
 
