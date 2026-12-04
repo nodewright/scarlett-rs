@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+export LC_ALL=C
 source test/virtme/profile.env
 
 repo=$PWD
@@ -27,8 +28,16 @@ for dir in "$run/first" "$run/second"; do
     for crate in audio_proto audio_core; do
         test -s "$dir/$crate.o"
         test -s "$dir/lib$crate.rmeta"
+        llvm-nm --extern-only --defined-only --just-symbol-name "$dir/$crate.o" >"$dir/$crate.symbols"
+        test -s "$dir/$crate.symbols"
     done
-    test -s "$dir/scarlett_policy.o"
+    sort -u "$dir/audio_proto.symbols" "$dir/audio_core.symbols" >"$dir/expected.symbols"
+    llvm-nm --extern-only --defined-only --just-symbol-name "$dir/scarlett_policy.o" | sort -u >"$dir/linked.symbols"
+    comm -23 "$dir/expected.symbols" "$dir/linked.symbols" >"$dir/missing.symbols"
+    if [[ -s "$dir/missing.symbols" ]]; then
+        echo "Kernel policy link lost crate definitions: $dir/missing.symbols" >&2
+        exit 1
+    fi
 done
 cmp "$run/first/scarlett_policy.o" "$run/second/scarlett_policy.o"
 
