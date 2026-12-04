@@ -41,6 +41,19 @@ pub enum Control {
     DirectMonitor,
 }
 
+impl Control {
+    /// Does this attachment's established capability mask support this setter?
+    #[must_use]
+    pub const fn supported_by(self, caps: crate::DeviceCaps) -> bool {
+        let capability = match self {
+            Self::Air => crate::Capability::MicAir,
+            Self::Inst => crate::Capability::InstHiZ,
+            Self::DirectMonitor => crate::Capability::DirectMonitor,
+        };
+        caps.supports(capability)
+    }
+}
+
 /// A v1 `IOC_SET_CONTROL` payload.
 #[repr(C)]
 pub struct ControlCmd(Input);

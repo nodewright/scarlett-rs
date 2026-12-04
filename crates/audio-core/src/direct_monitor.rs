@@ -4,7 +4,7 @@ use crate::solo_control::{ConfigItem, ConfigRead, encode_direct_monitor_write};
 pub use crate::switch_change::Outcome;
 use crate::switch_change::upload_activate_readback;
 use crate::vendor_exchange::Transport;
-use audio_proto::{Capability, DeviceCaps};
+use audio_proto::{DeviceCaps, setter::Control};
 
 /// Desired state and the sequences allocated by the transport for this change.
 #[derive(Clone, Copy, Debug)]
@@ -37,7 +37,7 @@ impl DirectMonitorChange {
     where
         T: Transport<25, Error = E> + Transport<20, Error = E> + Transport<24, Error = E>,
     {
-        if !caps.supports(Capability::DirectMonitor) {
+        if !Control::DirectMonitor.supported_by(caps) {
             return Ok(Outcome::Unsupported);
         }
         let upload = encode_direct_monitor_write(self.upload_sequence, self.enabled);

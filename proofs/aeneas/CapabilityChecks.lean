@@ -49,6 +49,17 @@ theorem published_exact (c : Capability) :
     published c = .ok ⟨BitVec.twoPow 64 (bit c)⟩ := by
   cases c <;> simp only [published, global_simps, mask_eq]
 
+/-- The production ordinary-setter gate sees exactly the selected capability
+    in the established mask. In particular no future bit can enable a switch. -/
+theorem ordinary_switch_exact (raw : U64) (control : setter.Control) :
+    control.supported_by raw = .ok (raw.bv.getLsbD (match control with
+      | .Air => 0 | .Inst => 1 | .DirectMonitor => 2)) := by
+  cases control <;> simp [setter.Control.supported_by, supports_exact, bit]
+
+/-- info: 'CapabilityChecks.ordinary_switch_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ordinary_switch_exact
+
 /-- info: 'CapabilityChecks.supports_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms supports_exact
