@@ -5,6 +5,20 @@ import (
 	"testing"
 )
 
+func TestBootDiagnosticHasATokenBoundary(t *testing.T) {
+	const ready = "SCARLETT_NO_DEVICE_BOOT_OK"
+	for _, line := range []string{"DEBUG: virtual fixture", "DEBUG: previous DEBUG: setup"} {
+		if err := checkBoot(strings.NewReader(line+"\n"+ready+"\n"+powerDown+"\n"), []string{ready}); err != nil {
+			t.Fatalf("ordinary DEBUG line refused: %v", err)
+		}
+	}
+	for _, line := range []string{"[1.23] BUG: synthetic", "DEBUG: prelude; BUG: synthetic"} {
+		if err := checkBoot(strings.NewReader(line+"\n"+ready+"\n"+powerDown+"\n"), []string{ready}); err == nil {
+			t.Fatalf("missed separate diagnostic in %q", line)
+		}
+	}
+}
+
 func TestNoDeviceBootChecksTheWholeTranscript(t *testing.T) {
 	for _, boot := range []struct {
 		name     string
