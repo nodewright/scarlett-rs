@@ -1,7 +1,7 @@
 {
   "kind": "behavior",
   "red": "749fd28988f67a321659b5688611eb08af6f738d",
-  "paths": ["crates/audio-core/src/probe_startup.rs", "crates/audio-core/src/probe_startup/pcm.rs", "crates/audio-core/src/probe_startup/pcm/proofs.rs"],
+  "paths": ["crates/audio-core/src/probe_startup.rs", "crates/audio-core/src/probe_startup/pcm.rs"],
   "package": "audio-core",
   "suite": "private_card",
   "test": "private_pcm_failure_frees_the_card_between_join_and_reverse_release",
