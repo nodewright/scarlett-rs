@@ -4,6 +4,9 @@ use crate::switch_change::{Outcome, PackedSwitch, PackedSwitchChange};
 use crate::vendor_exchange::Transport;
 use audio_proto::{DeviceCaps, setter::Control};
 
+mod info;
+pub use info::{GetInfoError, SoloInfoSource, get_info};
+
 /// Caller-allocated sequences on one serialized vendor transport.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
