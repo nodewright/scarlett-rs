@@ -26,40 +26,38 @@ func virtualAudioBus(t *testing.T) (sys, ports string) {
 
 func TestVirtualStockRequiresBothBindingsAndBothReleases(t *testing.T) {
 	sys, _ := virtualAudioBus(t)
-	stock := filepath.Join(sys, "bus/usb/drivers/snd-usb-audio")
-	if err := os.MkdirAll(stock, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := requireVirtualAudio(sys, false); err != nil {
-		t.Fatal(err)
-	}
-	control := filepath.Join(sys, "bus/usb/devices/1-1:1.0/driver")
-	stream := filepath.Join(sys, "bus/usb/devices/1-1:1.1/driver")
-	for _, path := range []string{control, stream} {
-		if err := os.Symlink(stock, path); err != nil {
+	drivers := filepath.Join(sys, "bus/usb/drivers")
+	for _, owner := range []string{"snd-usb-audio", "other"} {
+		if err := os.MkdirAll(filepath.Join(drivers, owner), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := requireVirtualAudio(sys, false); err == nil {
-			t.Fatal("a remaining binding must not count as release")
+	}
+	owners := []string{"unbound", "snd-usb-audio", "other", "dangling"}
+	for _, control := range owners {
+		for _, stream := range owners {
+			t.Run(control+"_"+stream, func(t *testing.T) {
+				for intf, owner := range map[string]string{"1-1:1.0": control, "1-1:1.1": stream} {
+					if owner == "unbound" {
+						continue
+					}
+					link := filepath.Join(sys, "bus/usb/devices", intf, "driver")
+					if err := os.Symlink(filepath.Join(drivers, owner), link); err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() {
+						if err := os.Remove(link); err != nil {
+							t.Error(err)
+						}
+					})
+				}
+				if got := requireVirtualAudio(sys, false) == nil; got != (control == "unbound" && stream == "unbound") {
+					t.Error("release requires both driver links to be absent")
+				}
+				if got := requireVirtualAudio(sys, true) == nil; got != (control == "snd-usb-audio" && stream == "snd-usb-audio") {
+					t.Error("binding requires both interfaces to resolve to the stock driver")
+				}
+			})
 		}
-		if path == control && requireVirtualAudio(sys, true) == nil {
-			t.Fatal("stock registration and control binding do not prove stream binding")
-		}
-	}
-	if err := requireVirtualAudio(sys, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(control); err != nil {
-		t.Fatal(err)
-	}
-	if err := requireVirtualAudio(sys, true); err == nil {
-		t.Fatal("a streaming binding alone does not qualify")
-	}
-	if err := os.Symlink(t.TempDir(), control); err != nil {
-		t.Fatal(err)
-	}
-	if err := requireVirtualAudio(sys, true); err == nil {
-		t.Fatal("accepted a different driver on AudioControl")
 	}
 }
 
