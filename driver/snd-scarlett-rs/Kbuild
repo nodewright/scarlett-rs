@@ -3,9 +3,10 @@
 obj-m := scarlett_policy.o
 scarlett_policy-y := audio_core.o audio_proto.o
 
-RUSTFLAGS_REMOVE_audio_core.o := --edition=2021
-RUSTFLAGS_REMOVE_audio_proto.o := --edition=2021
-policy_flags := --edition=2024 --remap-path-prefix=$(SCARLETT_REPO)=scarlett-rs
+RUSTFLAGS_REMOVE_audio_core.o := --edition=2021 --remap-path-scope=macro
+RUSTFLAGS_REMOVE_audio_proto.o := --edition=2021 --remap-path-scope=macro
+policy_flags := --edition=2024 --remap-path-scope=all \
+	--remap-path-prefix=$(SCARLETT_REPO)=scarlett-rs --remap-path-prefix=$(CURDIR)=scarlett-build
 RUSTFLAGS_audio_proto.o := $(policy_flags) --crate-name audio_proto --emit=metadata=$(obj)/libaudio_proto.rmeta
 RUSTFLAGS_audio_core.o := $(policy_flags) --crate-name audio_core --emit=metadata=$(obj)/libaudio_core.rmeta --extern audio_proto=$(obj)/libaudio_proto.rmeta
 
@@ -21,7 +22,7 @@ define rule_scarlett_lib
 endef
 
 $(obj)/audio_proto.o: $(SCARLETT_REPO)/crates/audio-proto/src/lib.rs FORCE
-	+$(call if_changed_rule,scarlett_lib)
+	+$(if $(wildcard $(obj)/libaudio_proto.rmeta),$(call if_changed_rule,scarlett_lib),$(rule_scarlett_lib))
 
 $(obj)/audio_core.o: $(SCARLETT_REPO)/crates/audio-core/src/lib.rs $(obj)/audio_proto.o FORCE
-	+$(call if_changed_rule,scarlett_lib)
+	+$(if $(wildcard $(obj)/libaudio_core.rmeta),$(call if_changed_rule,scarlett_lib),$(rule_scarlett_lib))

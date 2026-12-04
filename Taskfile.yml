@@ -6,6 +6,12 @@ env:
   GOTOOLCHAIN: local
 
 tasks:
+  test-policy-kbuild:
+    desc: Link the production Rust crates for the prepared guest and check incremental metadata recovery
+    cmds:
+      - mkdir -p target/guest
+      - flock target/guest/build.lock bash test/virtme/test-policy-kbuild.sh
+
   check-stock-solo:
     desc: Check stock binding and closed PCMs on the host port named by SOLO_PORT
     cmds:
@@ -87,7 +93,7 @@ tasks:
       - '"${QUALITY_BIN:-target/quality-tools/bin}/actionlint"'
       - task: lint-container
       - shellcheck ci/toolchain/*.sh ci/*.sh tools/quality/versions.sh
-      - shellcheck -x test/virtme/test-vm.sh
+      - shellcheck -x test/virtme/test-vm.sh test/virtme/test-policy-kbuild.sh
 
   lint-container:
     desc: Check the pinned toolchain recipe before publication and during verification
