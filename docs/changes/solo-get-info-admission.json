@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "5a24bad04762ed7cfbbde33926d89076068c3b21",
+  "red": "d0245e930e002b423aa9c09824f64972e0392c8d",
   "paths": ["crates/audio-core/src/control_dispatch.rs", "crates/audio-core/src/control_dispatch/info.rs"],
   "package": "audio-core",
   "suite": "get_info",

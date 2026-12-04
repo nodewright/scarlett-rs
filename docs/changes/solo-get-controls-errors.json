@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "830face6469c29d61d5f5425a8d125fadc8e3306",
+  "paths": ["crates/audio-core/src/control_dispatch/query.rs"],
+  "package": "audio-core",
+  "suite": "get_controls",
+  "test": "the_first_transport_error_aborts_the_whole_get_without_another_command",
+  "failure": "GET_CONTROLS must return the actual transport error",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Return the first send, ACK or receive error without allocating another sequence, issuing another read or returning a partially verified reply.",
+  "proofs": ["control_dispatch::query::proofs::control_query_issues_only_supported_reads_and_reports_observed_polarities", "switch_read::proofs::switch_read_stops_at_the_first_incomplete_stage"],
+  "empirical": "The transport excludes stale ACKs before accepting a subsequent command; inability to continue safely must be reported as a transport error. Kernel disconnect exclusion and errno mapping are separate."
+}
