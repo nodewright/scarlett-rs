@@ -140,6 +140,37 @@ fn preserves_neighbors_and_reports_only_the_final_read() {
 }
 
 #[test]
+fn v1_packed_setters_modify_only_bit_zero_and_report_readback() {
+    use audio_core::control_dispatch::{SwitchSequences, apply_control};
+    use audio_proto::setter::ControlCmd;
+
+    let sequences = SwitchSequences {
+        prior: 0xfffe,
+        upload: 0xffff,
+        activation: 0,
+        readback: 1,
+    };
+    for (id, cap, register, code, value) in [(1, CAP_MIC_AIR, 9, 8, 1), (2, CAP_INST_HIZ, 8, 7, 0)]
+    {
+        let mut bytes = [0; 16];
+        bytes[0] = id;
+        bytes[4] = value;
+        let request = ControlCmd::decode(&bytes).unwrap();
+        let mut io = Recorder::new(0xea, 1 - value);
+        assert_eq!(
+            apply_control(request, DeviceCaps(cap), 4, sequences, &mut io),
+            Ok(Outcome::Observed(value == 0))
+        );
+        assert_eq!(io.calls, 12);
+        assert_eq!(
+            io.frames.iter().map(|frame| frame[16]).collect::<Vec<_>>(),
+            [register, register, code, register]
+        );
+        assert_eq!(io.frames[1][24], 0xea | value);
+    }
+}
+
+#[test]
 fn unsupported_switch_never_reads_or_writes() {
     for (switch, cap) in [
         (PackedSwitch::Air, CAP_MIC_AIR),
