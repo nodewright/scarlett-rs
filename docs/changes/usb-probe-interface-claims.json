@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "4bc37cf821447527d90bb784cb8b4978d85c296b",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/probe_claims.rs"],
+  "package": "audio-core",
+  "suite": "probe_claims",
+  "test": "each_refusal_restores_earlier_claims_without_touching_a_foreign_owner",
+  "failure": "rollback must release exactly the accepted receipts in reverse order",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "A serialized AudioControl probe can acquire the playback sibling before capture or the vendor interface refuses a claim. Return the backend error after releasing earlier receipts in reverse order. A successful probe stage hands off all three receipts; an unsupported configuration attempts no claim.",
+  "proofs": ["probe_claims::proofs::sibling_claims_hand_off_or_release_only_the_acquired_receipts", "configuration::probe::proofs::probe_targets_require_identity_both_defaults_and_both_clocks"],
+  "empirical": "The backend resolves numbers on the same live device under the probe and configuration guards, retains each actual interface, leaves no claim on refusal, and can release synchronously without deadlocking or re-entering published teardown. The caller must coordinate later receiver, stream and interface teardown."
+}
