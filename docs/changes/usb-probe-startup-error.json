@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "9cdc5d757fb713d54e357f4ab49ddd78016cbbb9",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/probe_startup.rs"],
+  "package": "audio-core",
+  "suite": "probe_startup",
+  "test": "each_backend_error_unwinds_only_acquired_resources_in_order",
+  "failure": "claim and initialization rollback at stage 3",
+  "adr": "docs/adrs/ADR-002-kernel-ffi.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "A vendor error can occur after all sibling claims have succeeded. Join any attempted receiver before releasing the exact acquired receipts in reverse order, then return the original failure.",
+  "proofs": ["probe_startup::proofs::unsuccessful_startup_joins_before_releasing_every_claim", "probe_claims::proofs::sibling_claims_hand_off_or_release_only_the_acquired_receipts", "vendor_exchange::proofs::unsuccessful_probe_joins_exactly_the_attempted_receiver"],
+  "empirical": "The caller holds the same live device, stable configuration and power under serialized probe. Real transfer errors, synchronous joins and reentrant sibling release require kernel qualification."
+}

@@ -17,7 +17,11 @@ pub struct InitializedSolo<C> {
 /// discovered vendor interface. The backend represents one fresh attachment
 /// with stable configuration, notifications disabled and power held.
 /// `Ok(None)` indicates an unsupported probe input or invalid initialization
-/// response. On success the caller owns later teardown and publication.
+/// response. On any unsuccessful return the probe owns no new claims. Any
+/// attempted receiver startup is joined before releasing the vendor, capture
+/// and playback receipts. The caller must not hold locks needed by a join
+/// or by a synchronous sibling disconnect. On success the caller owns later
+/// teardown, including quiescing I/O before releasing any interface.
 ///
 /// # Errors
 /// Return the original claim or transport error.
@@ -36,9 +40,203 @@ where
     else {
         return Ok(None);
     };
-    let firmware = probe_vendor_interface(interfaces.configuration.vendor_interface, backend)?;
-    Ok(firmware.map(|firmware| InitializedSolo {
-        interfaces,
-        firmware,
-    }))
+    let result = probe_vendor_interface(interfaces.configuration.vendor_interface, backend);
+    if let Ok(Some(firmware)) = result {
+        return Ok(Some(InitializedSolo {
+            interfaces,
+            firmware,
+        }));
+    }
+    // Vendor startup has already joined any attempted receiver on this path.
+    backend.release(interfaces.vendor);
+    backend.release(interfaces.capture);
+    backend.release(interfaces.playback);
+    result.map(|_| None)
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+    use crate::vendor_exchange::InitializationTransport;
+
+    struct Bus {
+        fault: u8,
+        error: i32,
+        malformed: bool,
+        cookies: [u32; 3],
+        reply: [u8; 100],
+        acquisitions: usize,
+        operations: u8,
+        live: bool,
+        joined: bool,
+    }
+
+    impl Bus {
+        // true = successful operation, false = malformed transfer outcome.
+        fn attempt(&mut self, index: u8, can_be_malformed: bool) -> Result<bool, i32> {
+            assert_eq!(self.operations, index);
+            self.operations += 1;
+            if self.fault != index {
+                Ok(true)
+            } else if can_be_malformed && self.malformed {
+                Ok(false)
+            } else {
+                Err(self.error)
+            }
+        }
+    }
+
+    impl ProbeInterfaces for Bus {
+        type Claim = (u8, u32);
+        type Error = i32;
+
+        fn claim(&mut self, number: u8) -> Result<Self::Claim, i32> {
+            let index = self.acquisitions;
+            assert_eq!(number, [1, 2, 3][index]);
+            self.attempt(number - 1, false)?;
+            self.acquisitions += 1;
+            Ok((number, self.cookies[index]))
+        }
+
+        fn release(&mut self, receipt: Self::Claim) {
+            assert!(
+                !self.live,
+                "no interface release while the receiver is live"
+            );
+            self.acquisitions -= 1;
+            let index = self.acquisitions;
+            assert_eq!(receipt, ([1, 2, 3][index], self.cookies[index]));
+        }
+    }
+
+    impl InitializationTransport for Bus {
+        fn read_initial(&mut self, setup: [u8; 8]) -> Result<usize, i32> {
+            assert_eq!(self.acquisitions, 3);
+            assert_eq!(setup[4], 3);
+            Ok(if self.attempt(3, true)? { 24 } else { 25 })
+        }
+
+        fn start_ack_only(&mut self, number: u8) -> Result<(), i32> {
+            assert_eq!(number, 3);
+            self.live = true; // An error may leave partial startup to be joined.
+            self.attempt(4, false).map(|_| ())
+        }
+    }
+
+    impl ProbeTransport for Bus {
+        fn stop_ack_and_join(&mut self) {
+            assert!(self.live && !self.joined && self.acquisitions == 3);
+            self.joined = true;
+            self.live = false;
+        }
+    }
+
+    impl Transport<16> for Bus {
+        type Error = i32;
+
+        fn send(&mut self, setup: [u8; 8], frame: &[u8; 16]) -> Result<usize, i32> {
+            assert!(self.live && setup[4] == 3);
+            let index = match frame[0] {
+                0 => 5,
+                2 => 8,
+                _ => panic!("unexpected initialization command"),
+            };
+            Ok(if self.attempt(index, true)? { 16 } else { 15 })
+        }
+
+        fn wait_for_ack(&mut self) -> Result<(), i32> {
+            assert!(self.live && matches!(self.operations, 6 | 9));
+            self.attempt(self.operations, false).map(|_| ())
+        }
+
+        fn receive(&mut self, setup: [u8; 8]) -> Result<&[u8], i32> {
+            assert!(self.live && setup[4] == 3);
+            let index = match setup[6] {
+                16 => 7,
+                100 => 10,
+                _ => panic!("unexpected initialization reply length"),
+            };
+            if !self.attempt(index, true)? {
+                return Ok(&[]);
+            }
+            Ok(if index == 7 {
+                &[0; 16]
+            } else {
+                self.reply.as_slice()
+            })
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(26)]
+    fn unsuccessful_startup_joins_before_releasing_every_claim() {
+        let fault = kani::any();
+        let malformed = kani::any();
+        let high = kani::any();
+        let cookies = kani::any();
+        let error = kani::any();
+        let firmware: u32 = kani::any();
+        let mut reply = [0; 100];
+        reply[..8].copy_from_slice(&[2, 0, 0, 0, 84, 0, 1, 0]);
+        reply[24..28].copy_from_slice(&firmware.to_le_bytes());
+        let mut bus = Bus {
+            fault,
+            error,
+            malformed,
+            cookies,
+            reply,
+            acquisitions: 0,
+            operations: 0,
+            live: false,
+            joined: false,
+        };
+        let bytes = include_bytes!("../tests/fixtures/solo-0645-config.bin");
+        let result = claim_and_initialize_solo((0x1235, 0x8211), high, (0, 0), bytes, &mut bus);
+        let observed = result.map(|state| {
+            state.map(|s| {
+                let c = s.interfaces;
+                (
+                    s.firmware,
+                    c.configuration.vendor_interface,
+                    [c.playback, c.capture, c.vendor],
+                )
+            })
+        });
+        let invalid = malformed && matches!(fault, 3 | 5 | 7 | 8 | 10);
+        let success = high && fault >= 11;
+        let expected = if !high {
+            Ok(None)
+        } else if success {
+            Ok(Some((
+                firmware,
+                3,
+                [(1, cookies[0]), (2, cookies[1]), (3, cookies[2])],
+            )))
+        } else if invalid {
+            Ok(None)
+        } else {
+            Err(error)
+        };
+        let calls = if !high {
+            0
+        } else if success {
+            11
+        } else {
+            fault + 1
+        };
+        kani::assert(
+            observed == expected
+                && bus.live == success
+                && bus.joined == (high && (4..11).contains(&fault))
+                && bus.operations == calls
+                && bus.acquisitions == if success { 3 } else { 0 },
+            "exact startup result and ownership after ordered rollback or handoff",
+        );
+        kani::cover!(!high && bus.operations == 0);
+        kani::cover!(high && fault == 2 && observed.is_err());
+        kani::cover!(high && fault == 3 && invalid && !bus.joined);
+        kani::cover!(high && fault == 4 && bus.joined);
+        kani::cover!(high && fault == 10 && invalid && bus.joined);
+        kani::cover!(success && firmware == 0);
+    }
 }
