@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "34af4c6d1db8a4efd68a1290e84cb8b8ed99f1db",
+  "red": "2a4a0429f04e950f1516aeb764478e9b2eb29327",
   "paths": ["crates/audio-core/src/requests/tuning.rs"],
   "package": "audio-core",
   "suite": "solo_stream_tuning",

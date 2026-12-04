@@ -5,7 +5,7 @@ use crate::solo_control::vendor_ep0::{
 };
 use crate::solo_control::{ConfigItem, ConfigRead, valid_switch_activation_reply};
 use crate::vendor_exchange::{Transport, exchange};
-use audio_proto::{Capability, DeviceCaps};
+use audio_proto::{DeviceCaps, setter::Control};
 
 /// What a reversible switch change established.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,11 +63,11 @@ impl PackedSwitchChange {
     where
         T: Transport<24, Error = E> + Transport<25, Error = E> + Transport<20, Error = E>,
     {
-        let (item, capability) = match self.switch {
-            PackedSwitch::Air => (ConfigItem::Air, Capability::MicAir),
-            PackedSwitch::InputLevel => (ConfigItem::InputLevel, Capability::InstHiZ),
+        let (item, control) = match self.switch {
+            PackedSwitch::Air => (ConfigItem::Air, Control::Air),
+            PackedSwitch::InputLevel => (ConfigItem::InputLevel, Control::Inst),
         };
-        if !caps.supports(capability) {
+        if !control.supported_by(caps) {
             return Ok(Outcome::Unsupported);
         }
         let prior = ConfigRead {

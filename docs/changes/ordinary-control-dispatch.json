@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "9c50b11884eb8c542ab28caf4f25419a81540468",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/control_dispatch.rs", "crates/audio-core/src/switch_change.rs", "crates/audio-core/src/direct_monitor.rs", "crates/audio-proto/src/setter.rs"],
+  "package": "audio-core",
+  "suite": "control_dispatch",
+  "test": "ordinary_control_requires_its_own_capability_before_any_transfer",
+  "failure": "an ordinary setter must refuse without the selected switch capability",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Route the three decoded ordinary operations through the same extracted capability gate used by their existing Solo transports. Refuse before any backend call, preserve caller-allocated sequences and the requested boolean, and return the actual observation or backend error. There is no persistent MSD route.",
+  "proofs": ["control_dispatch::proofs::ordinary_dispatch_checks_the_selected_capability_and_routes_its_exchange", "direct_monitor::proofs::direct_monitor_requires_capability_and_independent_readback", "switch_change::proofs::packed_switch_uses_its_own_capability_register_and_readback"],
+  "empirical": "The caller holds a live serialized attachment, established caps and a resolved vendor interface, and reserves sequences and excludes stale ACKs. Host checks do not prove kernel file lifetime or errno mapping, actual USB transfers, or physical readback."
+}

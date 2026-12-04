@@ -122,6 +122,28 @@ fn observe_direct_monitor_only_after_upload_activation_and_readback() {
 }
 
 #[test]
+fn v1_direct_monitor_setter_returns_the_independent_observation() {
+    use audio_core::control_dispatch::{SwitchSequences, apply_control};
+    use audio_proto::setter::ControlCmd;
+
+    let request = ControlCmd::decode(&[3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap();
+    let sequences = SwitchSequences {
+        prior: 77,
+        upload: 0xfffe,
+        activation: 0xffff,
+        readback: 0,
+    };
+    for (observed, expected) in [(0, Outcome::Observed(false)), (2, Outcome::Unknown)] {
+        let mut io = Recorder::new(true, observed);
+        assert_eq!(
+            apply_control(request, CAPS, 4, sequences, &mut io),
+            Ok(expected)
+        );
+        assert_eq!(io.calls, 9);
+    }
+}
+
+#[test]
 fn unsupported_mask_causes_no_transfer() {
     let mut io = Recorder::new(true, 1);
     assert_eq!(
