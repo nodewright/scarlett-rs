@@ -23,6 +23,7 @@ func requirePorts(sys, connectedPort string) error {
 	if len(ports) != 8 {
 		return fmt.Errorf("expected eight virtual xHCI ports, found %d", len(ports))
 	}
+	foundConnection := false
 	for i, port := range ports {
 		name := fmt.Sprintf("port%02d", i+1)
 		if port.Name() != name || !port.IsDir() {
@@ -42,15 +43,18 @@ func requirePorts(sys, connectedPort string) error {
 			return fmt.Errorf("%s: invalid PORTSC", name)
 		}
 		const connected, powered = 1 << 0, 1 << 9
-		if status&connected != 0 && name != connectedPort {
-			return fmt.Errorf("%s: connected xHCI port", name)
-		}
-		if status&connected == 0 && name == connectedPort {
-			return fmt.Errorf("%s: expected connected virtual audio device", name)
+		if status&connected != 0 {
+			if name != connectedPort {
+				return fmt.Errorf("%s: connected xHCI port", name)
+			}
+			foundConnection = true
 		}
 		if status&powered == 0 {
 			return fmt.Errorf("%s: unpowered xHCI port", name)
 		}
+	}
+	if connectedPort != "" && !foundConnection {
+		return fmt.Errorf("%s: expected connected virtual audio device", connectedPort)
 	}
 	return nil
 }

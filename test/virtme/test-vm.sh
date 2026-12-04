@@ -3,8 +3,8 @@ set -euo pipefail
 umask 077
 source test/virtme/profile.env
 
-if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != stock-audio ]]; }; then
-    echo "usage: test-vm.sh [stock-audio]" >&2
+if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != stock-audio && $1 != stock-hotplug ]]; }; then
+    echo "usage: test-vm.sh [stock-audio|stock-hotplug]" >&2
     exit 2
 fi
 
@@ -60,6 +60,16 @@ boot() {
         -kernel "$build/arch/x86/boot/bzImage" -initrd "$PWD/initramfs.cpio.gz" \
         -append "console=ttyS0,115200 rdinit=/init panic_on_warn=1 oops=panic panic=1 loglevel=7${extra_cmdline:+ $extra_cmdline}" "$@"
 }
+if [[ ${1:-} == stock-hotplug ]]; then
+    go -C "$root/tools/quality" build -trimpath -buildvcs=false -o "$run/guest-hotplug" ./cmd/guest-hotplug
+    for port in 1 2; do
+        socket="control-$port.sock"
+        boot '-- stock-hotplug' -audiodev none,id=silent -qmp "unix:$socket,server=on,wait=off" 2>&1 |
+            tee "hotplug-$port.log" | ./guest-hotplug "$socket" "$port"
+        tr -d '\r' <"hotplug-$port.log" | grep -E '^SCARLETT_|^guest check:|^reboot: Power down$'
+    done
+    exit 0
+fi
 if [[ ${1:-} == stock-audio ]]; then
     audio=(-audiodev 'none,id=silent' -device 'usb-audio,bus=xhci.0,port=1,multi=off,audiodev=silent')
     boot '-- stock-audio' "${audio[@]}" >virtual-stock.log 2>&1

@@ -104,7 +104,8 @@ func requireEmptyUSB(sys string) error {
 
 func checkGuest(args []string) error {
 	virtualAudio := len(args) == 1 && args[0] == "stock-audio"
-	if len(args) != 0 && !virtualAudio {
+	hotplug := len(args) == 1 && args[0] == "stock-hotplug"
+	if len(args) != 0 && !virtualAudio && !hotplug {
 		return fmt.Errorf("unknown guest comparison")
 	}
 	for _, fs := range []struct{ kind, path string }{
@@ -149,6 +150,8 @@ func checkGuest(args []string) error {
 		}
 		checkBus = func(bound bool) error { return requireVirtualAudio("/sys", bound) }
 		cycles = 2
+	} else if hotplug {
+		checkBus = checkStockHotplug
 	}
 	for cycle := 1; cycle <= cycles; cycle++ {
 		if err := checkBus(false); err != nil {
@@ -182,7 +185,9 @@ func checkGuest(args []string) error {
 	}
 	fmt.Printf("guest kernel %s config %s\n", expectedRelease, expectedConfig)
 	fmt.Println(strings.Join(required, " "))
-	if virtualAudio {
+	if hotplug {
+		fmt.Println("SCARLETT_VIRTUAL_HOTPLUG_OK")
+	} else if virtualAudio {
 		fmt.Println("SCARLETT_VIRTUAL_STOCK_AUDIO_OK")
 	} else {
 		fmt.Println("SCARLETT_STOCK_MODULE_ROUNDTRIP_OK")

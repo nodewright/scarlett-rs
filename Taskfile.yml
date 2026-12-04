@@ -28,6 +28,12 @@ tasks:
       - mkdir -p target/guest
       - flock target/guest/build.lock bash test/virtme/test-vm.sh stock-audio
 
+  test-stock-hotplug-vm:
+    desc: Hot-add and remove a single silent stock audio device on the instrumented guest
+    cmds:
+      - mkdir -p target/guest
+      - flock target/guest/build.lock bash test/virtme/test-vm.sh stock-hotplug
+
   verify:
     desc: Run the same engineering acceptance gate used by CI
     cmds:
