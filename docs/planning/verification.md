@@ -406,6 +406,12 @@ On x86-64, Kani 0.68.0 checked the [production operation](../../crates/audio-cor
 
 The [Linux construction comparison](https://github.com/nodewright/Scarlett-RS/issues/75#issuecomment-7414610911) observed both private substreams on the actual card handed off by `565c89a`. Freeing the card invoked its PCM child's free callback exactly once. PCM service callbacks, registration and actual Solo capture/playback remain separate.
 
+### Private PCM clock rates — USB-01/04
+
+[`SoloWithDuplexPcm::read_pcm_rates`](../../crates/audio-core/src/clock_exchange/pcm.rs) selects the clock linked to the requested direction. It reads a single count/table pair and applies the existing complete-table membership check to the six profile rates in ascending order. The returned list owns its hertz values. A valid RANGE with no profile rates yields an empty list; an unusable observation yields `None`; a transport error is preserved. The [ordinary test](../../crates/audio-core/tests/clock_range_exchange.rs) checks the source, setup packets, discrete and stepped rows, and distinct playback/capture results. It failed at `5d9fb43`.
+
+The Kani harness exercises the production PCM operation for both directions, arbitrary readability controls, read failures, all six-rate subsets in a six-row point table and a malformed last row. The [shared exchange checks](../../crates/audio-core/src/clock_exchange.rs) cover count and transport framing; the [Creusot contract](../../crates/audio-core/src/clock_range.rs) covers membership and complete validation for arbitrary tables within the USB length limit. These checks assume a stable powered attachment and actual-count replies on serialized EP0. They establish neither current frequency nor usability of an ALSA stream.
+
 ### v1.0 ControlState — ABI-01/03/05
 
 The [host codec](../../crates/audio-proto/src/control_state.rs) writes a fixed 32-byte `GET_CONTROLS` reply, with 24 defined bytes and zero tail. Each of the four readbacks is independently unavailable, verified off or verified on. The fourth bit means MSD **disabled**. The reader ignores values without matching verification, unknown bits and appended minor fields. Its [header check](../../crates/audio-proto/src/output_header.rs) is shared with `DeviceInfo`; each reader enforces its own minimum and copy extent.

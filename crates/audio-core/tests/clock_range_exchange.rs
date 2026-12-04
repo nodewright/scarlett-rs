@@ -1,5 +1,7 @@
-use audio_core::clock_exchange::ClockReader;
-use audio_core::{SoloEndpoint, SoloStreamClock, solo_configuration_clock};
+use audio_core::clock_exchange::{ClockReader, SoloPcmRates};
+use audio_core::probe_claims::SoloInterfaceClaims;
+use audio_core::probe_startup::SoloWithDuplexPcm;
+use audio_core::{SoloEndpoint, SoloProbeConfiguration, SoloStreamClock, solo_configuration_clock};
 
 const CLOCK: SoloStreamClock = SoloStreamClock {
     control_interface: 4,
@@ -44,6 +46,98 @@ fn discrete_table(rates: &[u32]) -> Vec<u8> {
         table.extend_from_slice(&0u32.to_le_bytes());
     }
     table
+}
+
+fn private_pcm() -> SoloWithDuplexPcm<(), ()> {
+    SoloWithDuplexPcm {
+        interfaces: SoloInterfaceClaims {
+            configuration: SoloProbeConfiguration {
+                playback_clock: CLOCK,
+                capture_clock: SoloStreamClock {
+                    source_id: 0x31,
+                    ..CLOCK
+                },
+                vendor_interface: 3,
+            },
+            playback: (),
+            capture: (),
+            vendor: (),
+        },
+        card: (),
+        firmware: 0,
+    }
+}
+
+#[test]
+fn private_pcm_reads_one_complete_range_from_its_own_clock() {
+    let pcm = private_pcm();
+    let mut table = discrete_table(&[44_100, 64_000, 88_200]);
+    // The final row spans 88.2 to 176.4 kHz in 44.1 kHz steps.
+    table[30..34].copy_from_slice(&176_400u32.to_le_bytes());
+    table[34..38].copy_from_slice(&44_100u32.to_le_bytes());
+    for (direction, source, table, expected) in [
+        (
+            SoloEndpoint::Playback,
+            0x52,
+            table,
+            vec![44_100, 88_200, 176_400],
+        ),
+        (
+            SoloEndpoint::Capture,
+            0x31,
+            discrete_table(&[48_000, 96_000, 192_000]),
+            vec![48_000, 96_000, 192_000],
+        ),
+    ] {
+        let mut io = Recorder::new(&[3, 0], &table);
+        let result = pcm.read_pcm_rates(direction, &mut io).unwrap();
+        assert_eq!(
+            result.as_ref().map(SoloPcmRates::as_slice),
+            Some(expected.as_slice()),
+            "private PCM rates must equal this clock's complete Solo intersection"
+        );
+        assert_eq!(
+            io.setups,
+            [
+                [0xa1, 2, 0, 1, 4, source, 2, 0],
+                [0xa1, 2, 0, 1, 4, source, 38, 0],
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_valid_empty_pcm_rate_list_differs_from_an_unavailable_observation() {
+    let mut pcm = private_pcm();
+    let table = discrete_table(&[64_000]);
+    let mut io = Recorder::new(&[1, 0], &table);
+    let direction = SoloEndpoint::Capture;
+    let empty = pcm.read_pcm_rates(direction, &mut io).unwrap().unwrap();
+    assert_eq!(empty.as_slice(), []);
+    let mut bad = discrete_table(&[48_000, 64_000]);
+    bad[22] = 1;
+    for (count, bytes, calls) in [
+        (&[2, 0][..], &bad[..], 2),
+        (&[2, 0], &table, 2),
+        (&[0], &table, 1),
+    ] {
+        let mut io = Recorder::new(count, bytes);
+        assert_eq!(pcm.read_pcm_rates(direction, &mut io), Ok(None));
+        assert_eq!(io.setups.len(), calls);
+    }
+    for (count, expected, calls) in [(Err(7), 7, 1), (Ok(&[1, 0][..]), 9, 2)] {
+        let mut io = Recorder {
+            count,
+            table: Err(9),
+            setups: Vec::new(),
+        };
+        assert_eq!(pcm.read_pcm_rates(direction, &mut io), Err(expected));
+        assert_eq!(io.setups.len(), calls);
+    }
+    pcm.interfaces.configuration.capture_clock.source_controls = 4;
+    let mut io = Recorder::new(&[1, 0], &table);
+    assert_eq!(pcm.read_pcm_rates(direction, &mut io), Ok(None));
+    assert_eq!(io.setups.len(), 0);
 }
 
 #[test]

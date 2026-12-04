@@ -2,6 +2,8 @@
 
 mod counted;
 pub use counted::{ClockReadError, CountedClockReader};
+mod pcm;
+pub use pcm::SoloPcmRates;
 
 use crate::SoloStreamClock;
 use crate::solo_control::{
@@ -81,6 +83,15 @@ impl SoloStreamClock {
         transport: &mut T,
         decode: impl FnOnce(u16, &[u8], u32) -> Option<bool>,
     ) -> Result<Option<bool>, T::Error> {
+        Ok(self
+            .range_reply(transport)?
+            .and_then(|(count, table)| decode(count, table, hz)))
+    }
+
+    fn range_reply<T: ClockReader>(
+        self,
+        transport: &mut T,
+    ) -> Result<Option<(u16, &[u8])>, T::Error> {
         if self.source_controls & 1 == 0 {
             return Ok(None);
         }
@@ -99,7 +110,7 @@ impl SoloStreamClock {
         // probed count before the backend can reuse its receive buffer.
         let count = u16::from_le_bytes([prefix[0], prefix[1]]);
         let table = transport.read(request)?;
-        Ok(decode(count, table, hz))
+        Ok(Some((count, table)))
     }
 }
 
@@ -213,6 +224,88 @@ mod proofs {
         count: Result<&'a [u8], u8>,
         table: Result<&'a [u8], u8>,
         calls: u8,
+    }
+
+    #[kani::proof]
+    #[kani::unwind(9)]
+    fn pcm_rates_select_one_clock_and_compact_its_six_rate_intersection() {
+        use crate::probe_claims::SoloInterfaceClaims;
+        use crate::probe_startup::SoloWithDuplexPcm;
+        use crate::{SoloEndpoint, SoloProbeConfiguration};
+
+        let playback = SoloStreamClock {
+            control_interface: kani::any(),
+            source_id: 0x29,
+            source_controls: kani::any(),
+        };
+        let capture = SoloStreamClock {
+            source_id: 0x31,
+            source_controls: kani::any(),
+            ..playback
+        };
+        let pcm = SoloWithDuplexPcm {
+            card: (),
+            firmware: 0,
+            interfaces: SoloInterfaceClaims {
+                playback: (),
+                capture: (),
+                vendor: (),
+                configuration: SoloProbeConfiguration {
+                    playback_clock: playback,
+                    capture_clock: capture,
+                    vendor_interface: 3,
+                },
+            },
+        };
+        let capture_selected: bool = kani::any();
+        let (direction, target) = if capture_selected {
+            (SoloEndpoint::Capture, capture)
+        } else {
+            (SoloEndpoint::Playback, playback)
+        };
+        let profile: [u32; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
+        let selected: [bool; 6] = kani::any();
+        let mut table = [0; 74];
+        table[0] = 6;
+        for (i, hz) in profile.iter().enumerate() {
+            let point = (hz + u32::from(!selected[i])).to_le_bytes();
+            let at = 2 + 12 * i;
+            table[at..at + 4].copy_from_slice(&point);
+            table[at + 4..at + 8].copy_from_slice(&point);
+        }
+        let malformed: bool = kani::any();
+        table[70] = u8::from(malformed); // nonzero resolution on last point
+        let mut io = Reader {
+            target,
+            count: if kani::any() { Ok(&[6, 0]) } else { Err(7) },
+            table: if kani::any() { Ok(&table) } else { Err(9) },
+            calls: 0,
+        };
+        let outcome = pcm.read_pcm_rates(direction, &mut io);
+        if target.source_controls & 1 == 0 {
+            assert!(io.calls == 0 && outcome == Ok(None));
+        } else if io.count.is_err() {
+            assert!(io.calls == 1 && outcome == Err(7));
+        } else {
+            assert!(io.calls == 2);
+            if io.table.is_err() {
+                assert!(outcome == Err(9));
+            } else if malformed {
+                assert!(outcome == Ok(None));
+            } else {
+                let list = outcome.unwrap().unwrap();
+                let mut observed = list.as_slice().iter().copied();
+                for (i, hz) in profile.iter().enumerate() {
+                    if selected[i] {
+                        assert_eq!(observed.next(), Some(*hz));
+                    }
+                }
+                assert!(observed.next().is_none());
+                kani::cover!(list.as_slice().len() == 6 && capture_selected);
+                kani::cover!(list.as_slice().is_empty() && !capture_selected);
+                kani::cover!(list.as_slice() == [48_000, 176_400]);
+            }
+        }
     }
 
     impl ClockReader for Reader<'_> {

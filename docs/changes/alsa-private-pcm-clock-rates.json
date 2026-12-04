@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5d9fb434dde9b8d8c1d189c5ec49ac73dde66fed",
+  "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/pcm.rs"],
+  "package": "audio-core",
+  "suite": "clock_range_exchange",
+  "test": "private_pcm_reads_one_complete_range_from_its_own_clock",
+  "failure": "private PCM rates must equal this clock's complete Solo intersection",
+  "adr": "docs/adrs/ADR-007-alsa-pipewire.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "An unpublished PCM can have differently linked clocks. Advertise only discrete profile rates present in one complete observation on the selected source. Distinguish an empty intersection, an unavailable observation and a transport error.",
+  "proofs": ["clock_exchange::proofs::pcm_rates_select_one_clock_and_compact_its_six_rate_intersection", "clock_exchange::proofs::clock_range_requires_both_matching_reads", "clock_exchange::proofs::rate_query_reports_membership_for_the_requested_hertz"],
+  "empirical": "Requires a live powered attachment, stable configuration and serialized actual-count reads. Linux must retain the list for the runtime's lifetime; rate support does not establish current rate, lock or USB streaming."
+}
