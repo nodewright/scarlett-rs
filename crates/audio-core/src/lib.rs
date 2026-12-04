@@ -20,6 +20,7 @@ pub mod packing;
 pub mod playback;
 pub mod playback_submission;
 pub mod probe_claims;
+pub mod probe_startup;
 pub mod requests;
 pub mod ring;
 pub mod rx_jitter;
