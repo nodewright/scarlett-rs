@@ -121,14 +121,14 @@ fn successful_allocation_hands_back_the_private_card_and_live_attachment() {
     let config = state.interfaces.configuration;
     let card = Box::new(72);
     let address = std::ptr::from_ref(card.as_ref());
-    let (state, card) = state
+    let state: audio_core::probe_startup::SoloWithPrivateCard<_, _> = state
         .allocate_private_card(&mut bus, |bus| {
             assert!(bus.live);
             bus.events.push(Event::Allocate);
             Ok::<_, i32>(card)
         })
         .unwrap();
-    assert!(std::ptr::eq(card.as_ref(), address));
+    assert!(std::ptr::eq(state.card.as_ref(), address));
     assert_eq!(state.firmware, 0);
     assert_eq!(state.interfaces.configuration, config);
     assert_eq!(
