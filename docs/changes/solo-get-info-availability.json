@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5a24bad04762ed7cfbbde33926d89076068c3b21",
+  "paths": ["crates/audio-core/src/control_dispatch/info.rs"],
+  "package": "audio-core",
+  "suite": "get_info",
+  "test": "unavailable_clock_does_not_invent_or_erase_independent_settings",
+  "failure": "an unavailable rate must not erase the active packing",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-02",
+  "rationale": "Encode rate, packing and period availability independently. A missing, unreadable or malformed clock observation cannot invent a rate or erase established stream settings. Propagate a backend error without a partial reply.",
+  "proofs": ["control_dispatch::info::proofs::info_query_admits_only_the_matched_attachment_and_actual_active_fields", "device_info::proofs::reader_checks_extent_and_only_decodes_valid_v1_fields"],
+  "empirical": "The caller supplies coherent, established device-wide observations, not requested defaults or an arbitrarily selected direction. Hardware readback and kernel copying are separate."
+}

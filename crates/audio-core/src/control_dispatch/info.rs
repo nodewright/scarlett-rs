@@ -1,4 +1,6 @@
-use crate::{SoloStreamClock, clock_exchange::ClockReader, packing::UrbPacking};
+use crate::{
+    SoloStreamClock, clock_exchange::ClockReader, matches_solo_device, packing::UrbPacking,
+};
 use audio_proto::{
     DeviceCaps,
     device_info::{DeviceInfo, Transport},
@@ -46,13 +48,126 @@ pub fn get_info<T: ClockReader>(
     source: Option<SoloInfoSource<'_, T>>,
 ) -> Result<DeviceInfo, GetInfoError<T::Error>> {
     let source = source.ok_or(GetInfoError::Disconnected)?;
+    let (vid, pid) = source.usb_ids;
+    if !matches_solo_device(vid, pid, source.high_speed) {
+        return Err(GetInfoError::UnsupportedDevice);
+    }
+    let rate = match source.active_clock {
+        Some(clock) => clock
+            .read_current_rate(source.reader)
+            .map_err(GetInfoError::Clock)?,
+        None => None,
+    };
     Ok(DeviceInfo::new(
         Transport::Usb {
             ids: Some(source.usb_ids),
-            nr_packs: None,
+            nr_packs: source
+                .active_packing
+                .map(|packing| u32::from(packing.microframes())),
         },
         source.caps,
-        None,
+        rate,
         source.active_period_frames,
     ))
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+    use audio_proto::device_info::InfoFields;
+
+    struct Reader<'a> {
+        setup: Option<[u8; 8]>,
+        reply: Result<&'a [u8], u8>,
+    }
+
+    impl ClockReader for Reader<'_> {
+        type Error = u8;
+
+        fn read(&mut self, setup: [u8; 8]) -> Result<&[u8], u8> {
+            assert!(self.setup.replace(setup).is_none());
+            self.reply
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(17)]
+    fn info_query_admits_only_the_matched_attachment_and_actual_active_fields() {
+        let present: bool = kani::any();
+        let (vid, pid, high_speed): (u16, u16, bool) = kani::any();
+        let caps = DeviceCaps(kani::any());
+        let interface = kani::any();
+        let id = kani::any();
+        let controls = kani::any();
+        let clock = kani::any::<bool>().then_some(SoloStreamClock {
+            control_interface: interface,
+            source_id: id,
+            source_controls: controls,
+        });
+        let packing: Option<UrbPacking> = kani::any();
+        let period = kani::any();
+        let reply = if kani::any() {
+            Ok(kani::arbitrary::any_slice_ref_unbounded::<u8>())
+        } else {
+            Err(kani::any())
+        };
+        let mut io = Reader { setup: None, reply };
+        let result = get_info(present.then_some(SoloInfoSource {
+            usb_ids: (vid, pid),
+            high_speed,
+            caps,
+            active_clock: clock,
+            active_packing: packing,
+            active_period_frames: period,
+            reader: &mut io,
+        }));
+
+        let matched = vid == 0x1235 && pid == 0x8211 && high_speed;
+        let read = present && matched && clock.is_some() && id != 0 && controls & 1 != 0;
+        assert_eq!(
+            io.setup,
+            read.then_some([0xa1, 1, 0, 1, interface, id, 4, 0])
+        );
+        if !present {
+            assert_eq!(result.err(), Some(GetInfoError::Disconnected));
+            return;
+        }
+        if !matched {
+            assert_eq!(result.err(), Some(GetInfoError::UnsupportedDevice));
+            kani::cover!(vid == 0x1235 && pid == 0x8211 && !high_speed);
+            return;
+        }
+        let rate = match (read, reply) {
+            (true, Err(error)) => {
+                assert_eq!(result.err(), Some(GetInfoError::Clock(error)));
+                kani::cover!(error != 0);
+                return;
+            }
+            (true, Ok([a, b, c, d])) => match u32::from_le_bytes([*a, *b, *c, *d]) {
+                hz @ (44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000) => Some(hz),
+                _ => None,
+            },
+            _ => None,
+        };
+        let nr_packs = packing.map(|p| match p {
+            UrbPacking::One => 1,
+            UrbPacking::Two => 2,
+            UrbPacking::Four => 4,
+        });
+        let wire = result.unwrap();
+        assert_eq!(
+            DeviceInfo::decode(wire.as_bytes()),
+            Some(InfoFields {
+                transport: 1,
+                usb_ids: Some((vid, pid)),
+                caps,
+                rate_hz: rate,
+                nr_packs,
+                period_frames: period,
+            })
+        );
+        kani::cover!(rate == Some(192_000) && nr_packs == Some(4) && caps.0 >> 63 == 1);
+        kani::cover!(read && rate.is_none() && nr_packs == Some(1));
+        kani::cover!(!read && period == Some(0) && nr_packs.is_none());
+    }
 }

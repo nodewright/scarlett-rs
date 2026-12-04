@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "5a24bad04762ed7cfbbde33926d89076068c3b21",
+  "paths": ["crates/audio-core/src/control_dispatch.rs", "crates/audio-core/src/control_dispatch/info.rs"],
+  "package": "audio-core",
+  "suite": "get_info",
+  "test": "absent_or_foreign_attachment_cannot_supply_info_or_issue_a_read",
+  "failure": "reject an unmatched device before returning Solo information",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-02",
+  "rationale": "Require the calling file's live attachment and exact Solo high-speed USB match before consulting the clock transport or returning a device reply.",
+  "proofs": ["control_dispatch::info::proofs::info_query_admits_only_the_matched_attachment_and_actual_active_fields"],
+  "empirical": "The caller lends the already published device for that file under disconnect exclusion. USB IDs, speed or a reused port are not attachment identity."
+}
