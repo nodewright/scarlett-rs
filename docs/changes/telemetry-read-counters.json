@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "616d528ae23dc6962e22ecb650132818143dfd2c",
+  "red": "5d51f2aea810011226763fcbf3885add794acbe8",
   "paths": ["crates/audio-proto/src/telemetry_read.rs"],
   "package": "audio-proto",
   "suite": "telemetry_scalars",

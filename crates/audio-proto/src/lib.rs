@@ -7,6 +7,7 @@ pub mod device_info;
 mod output_header;
 pub mod setter;
 pub mod telemetry;
+pub mod telemetry_page;
 pub mod telemetry_read;
 
 /// Capability bits from `DeviceInfo`. Unknown bits are retained for newer peers.

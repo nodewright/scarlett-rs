@@ -588,6 +588,20 @@ The [gate](../../Taskfile.yml) requires Cargo to succeed and the [report checker
 
 Only provisioning runs `cargo miri setup`. The [version check](../../tools/quality/versions.sh) executes a small program using the installed sysroot and required flags before accepting the image. [ADR-012](../adrs/ADR-012-ci-toolchain-image.md) governs publication and rollback: revert the gate and provisioning change together to return to the previously published toolchain. The hosted rollout is established by the trusted publisher and the first verifier to consume its digest.
 
+### v1.0 telemetry page producer — ABI-01/04
+
+The [wire encoder](../../crates/audio-proto/src/telemetry_page.rs) replaces a privately owned 4096-byte image for an even generation. The 272-byte defined prefix contains the header, generation, epoch, explicit lifecycle code, thirteen validity bits and their corresponding values. The reserved word at 252 and all space after the defined prefix are zero. An odd generation leaves even a previously used buffer unchanged.
+
+The unchanged [poisoned-storage regression](../../crates/audio-proto/tests/telemetry_page.rs) failed at `11e40a8`. Its golden image distinguishes a valid zero RX count, programmed nominal feedback without measured feedback, and a saturated input-2 peak. The [field fixtures](../../crates/audio-proto/tests/telemetry_page_fields.rs) exercise every metric offset and lifecycle code, signed drift, separate epoch/lifetime counts and reuse for an empty Detached sample.
+
+On x86-64, Kani 0.68.0 called the production encoder with arbitrary initialized destination bytes, metric values and availability, generation, epoch and named state. For even generations it checked the header, every metric and validity bit, every bin and every reserved byte (0/1132 failed, 3/3 covers). For odd generations it checked rejection and preservation of an arbitrary byte anywhere in the page (0/448 failed, 1/1 cover). Retaining a stale tail or substituting nominal for measured feedback failed the golden test. A write to the last byte during odd-generation rejection failed both the test and the preservation proof.
+
+The iterator-based oracle at `9ea2d93` exhausted the local verifier's memory. Checking the thirteen masks, six counter offsets and two peak offsets directly passed the same even-generation property in a 2560 MiB no-swap scope. The encoder, input domain, symbolic histogram and tail indices, and all cover conditions were unchanged. Mutating the producer to mark measured feedback with the nominal-valid bit failed both the all-fields fixture and the revised proof.
+
+The [producer/reader fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) reads the actual encoded image after each reuse: a Running histogram with high-word counts, an Idle histogram with sixteen measured zeros in the next epoch, and a Detached image with no histogram. The reader rejects a generation pair from the previous publication.
+
+Inputs describe observations already collected for one attachment and epoch. The encoder does not calculate intervals or jitter, take a coherent sample from IRQ counters, implement a live mapped read/write protocol, or establish safe reset and teardown.
+
 ### v1.0 telemetry copy admission and jitter reader — ABI-01/04/05
 
 The [private-copy reader](../../crates/audio-proto/src/telemetry_read.rs) admits a page only if at least 4096 bytes were copied, its compatible v1 header declares 272..=4096 bytes, and the generation observed before, in and after the copy is the same even `u64`. It preserves the raw lifecycle code and epoch. Bit 5 alone makes the sixteen jitter counts available; valid all-zero counts differ from no observation.
