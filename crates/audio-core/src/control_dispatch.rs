@@ -1,8 +1,11 @@
-//! Host dispatch of decoded ordinary Solo switch requests.
+//! Host dispatch for Solo switch readback and decoded ordinary setters.
 use crate::direct_monitor::DirectMonitorChange;
 use crate::switch_change::{Outcome, PackedSwitch, PackedSwitchChange};
 use crate::vendor_exchange::Transport;
 use audio_proto::{DeviceCaps, setter::Control};
+
+mod query;
+pub use query::get_controls;
 
 /// Caller-allocated sequences on one serialized vendor transport.
 #[derive(Clone, Copy, Debug)]

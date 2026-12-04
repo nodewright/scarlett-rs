@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "830face6469c29d61d5f5425a8d125fadc8e3306",
+  "paths": ["crates/audio-core/src/control_dispatch.rs", "crates/audio-core/src/control_dispatch/query.rs"],
+  "package": "audio-core",
+  "suite": "get_controls",
+  "test": "read_only_query_skips_absent_controls_and_inverts_only_observed_msd",
+  "failure": "only verified switch reads may set the v1 masks",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Read only supported switch registers through the existing checked exchange. Unknown readback or a missing capability cannot set a verified bit; an observed MSD-enabled boolean has the inverse wire polarity.",
+  "proofs": ["control_dispatch::query::proofs::control_query_issues_only_supported_reads_and_reports_observed_polarities", "switch_read::proofs::switch_read_stops_at_the_first_incomplete_stage", "control_state::proofs::producer_initializes_the_two_independent_control_masks"],
+  "empirical": "The caller holds the same live, initialized Solo and supplies its established capabilities, vendor interface and fresh sequences. The serial reads are not a simultaneous hardware snapshot."
+}
