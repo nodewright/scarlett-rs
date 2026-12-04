@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "42b028110c86dd68576864b46e8e183c9adc8b4e",
+  "paths": ["crates/audio-proto/src/telemetry_page.rs", "crates/audio-proto/src/telemetry_read.rs"],
+  "package": "audio-proto",
+  "suite": "telemetry_intervals_peaks",
+  "test": "interval_validity_is_independent_of_jitter_and_preserves_four_wide_values",
+  "failure": "bit 4 admits the entire u64 interval group without jitter",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Read all four little-endian u64 interval fields together under their own validity bit. Return the same RxIntervals value type the producer consumes; the reader neither calculates statistics nor infers their presence from jitter.",
+  "proofs": ["telemetry_read::proofs::interval_group_and_input_peaks_match_the_v1_bytes"],
+  "empirical": "Reads an admitted private copy. Establishing completion continuity and correctly updating interval statistics across reset or restart are producer obligations."
+}

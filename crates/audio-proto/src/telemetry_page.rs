@@ -48,7 +48,7 @@ impl DriverState {
 }
 
 /// Consecutive RX completion intervals, in nanoseconds within this epoch.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct RxIntervals {
     /// Most recent complete interval.
