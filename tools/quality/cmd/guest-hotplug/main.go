@@ -2,73 +2,54 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
-	"strings"
 	"time"
+
+	"scarlett-rs/quality/internal/guestboot"
 )
 
 func compare(serial io.Reader, port string, connect func() (net.Conn, error)) error {
 	const ready = "SCARLETT_HOTPLUG_READY"
 	const bound = "SCARLETT_HOTPLUG_BOUND"
-	const shutdown = "reboot: Power down"
-	expected := []string{ready, bound, "SCARLETT_VIRTUAL_HOTPLUG_OK", shutdown}
+	expected := []string{ready, bound, "SCARLETT_VIRTUAL_HOTPLUG_OK"}
 	switch port {
 	case "1":
 	case "2":
-		expected = []string{ready, "guest check: port06: connected xHCI port", shutdown}
+		expected = []string{ready, "guest check: port06: connected xHCI port"}
 	default:
 		return errors.New("expected virtual connector 1 or 2")
 	}
 
 	var q *monitor
-	log := bufio.NewScanner(serial)
-	for log.Scan() {
-		line := strings.TrimSuffix(log.Text(), "\r")
-		if strings.Contains(line, "Kernel panic") || strings.Contains(line, "BUG:") || strings.Contains(line, "WARNING:") {
-			return fmt.Errorf("kernel diagnostic: %s", line)
-		}
-		if !strings.HasPrefix(line, "SCARLETT_") && !strings.HasPrefix(line, "guest check:") && line != shutdown {
-			continue
-		}
-		if len(expected) == 0 || line != expected[0] {
-			return fmt.Errorf("unexpected guest outcome: %s", line)
-		}
-		expected = expected[1:]
+	var conn net.Conn
+	err := guestboot.Check(serial, expected, func(line string) error {
 		switch line {
 		case ready:
-			conn, err := connect()
+			var err error
+			conn, err = connect()
 			if err != nil {
 				return err
 			}
-			defer conn.Close()
 			q, err = openMonitor(conn)
 			if err != nil {
 				return err
 			}
-			err = q.command("device_add", map[string]string{
+			return q.command("device_add", map[string]string{
 				"driver": "usb-audio", "id": deviceID, "bus": "xhci.0", "port": port, "audiodev": "silent",
 			})
-			if err != nil {
-				return err
-			}
 		case bound:
-			if err := q.remove(); err != nil {
-				return err
-			}
+			return q.remove()
 		}
+		return nil
+	})
+	if conn != nil {
+		conn.Close()
 	}
-	if err := log.Err(); err != nil {
-		return err
-	}
-	if len(expected) != 0 {
-		return fmt.Errorf("missing guest outcome: %s", expected[0])
-	}
-	return nil
+	return err
 }
 
 func main() {
