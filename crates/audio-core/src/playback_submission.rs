@@ -108,6 +108,12 @@ impl SoloPlaybackStream {
 }
 
 impl<R> SoloPlaybackStream<R> {
+    /// Number of stereo frames needed to stage the next complete URB.
+    #[must_use]
+    pub fn next_transfer_frames(&self) -> usize {
+        0
+    }
+
     /// Both FIFO sources share packet planning, reservation bounds and the
     /// commit point for fractional credit.
     fn submit_with<'a, T, E>(
