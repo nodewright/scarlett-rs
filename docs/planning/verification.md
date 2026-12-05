@@ -118,7 +118,9 @@ On x86-64 Linux, Kani 0.68.0 / CBMC 6.11.0 checked each production entry point w
 
 The [recording transport](../../crates/audio-core/tests/clock_confirmation.rs) failed at `f0691cf` and passed unchanged against the implementation. On x86-64, Kani 0.68.0 / CBMC 6.11.0 checked arbitrary descriptor fields, requested `u32` rate, reply bytes and lengths, and independent `u8` transport errors. The harness checks the setup, order and count of reads and the returned observation: 0/363 checks failed and 5/5 covers were reached. Changing `Some(false)` to confirm an invalid clock failed both the regression and the result assertion.
 
-The caller still owns RANGE membership, serialized access and any idle-only write. The [guest validity cases](https://github.com/nodewright/Scarlett-RS/issues/75#issuecomment-7437279419) exercised the earlier adapter; the extracted method needs its own driver integration check. Neither observation measures the sample rate.
+The [host adapter checks](https://github.com/nodewright/Scarlett-RS/pull/139#issuecomment-7441271079) compiled the guest Rust adapter and its two C clock-transfer functions against `2df0301`. All four short OUT counts (0–3) returned `EREMOTEIO` without readback. A failed post-write frequency read propagated `ESHUTDOWN`; a separate retry on the same simulated context succeeded from two reads without another write.
+
+In [two cold guest boots](https://github.com/nodewright/Scarlett-RS/pull/139#issuecomment-7441308765) the linked method passed the ALSA client and USB peer checks for an unconfirmed write, invalid and missing validity, same-fd retry and conflicting peer rate. Both `PREPARE` calls used a single frequency read. The guest red boot stopped before its assertion. The caller still owns RANGE membership, serialized access and any idle-only write. These checks do not measure sample rate or qualify unplug during a request.
 
 ### Counted clock replies — USB-01 / ABI-02
 
