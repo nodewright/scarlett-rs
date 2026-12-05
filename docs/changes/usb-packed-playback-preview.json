@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "8d0cc9b4d39a8cfed15ae5dbef32cf5a1b9342f5",
+  "paths": ["crates/audio-core/src/playback_submission.rs"],
+  "package": "audio-core",
+  "suite": "playback_submission",
+  "test": "preview_tracks_only_accepted_packed_frames",
+  "failure": "preview the exact packed frame count, including carried credit",
+  "adr": "docs/adrs/ADR-006-usb-packing-and-pacing.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-03",
+  "rationale": "A serialized adapter can snapshot just the ALSA frames needed for the next packed request. Preview uses the accepted fractional phase and does not commit the clock or consumer head.",
+  "proofs": ["playback_submission::proofs::accepted_submission_alone_commits_the_entire_clock_and_cursor", "playback_submission::proofs::queued_submission_protects_the_prefix_until_acceptance"],
+  "empirical": "The caller must clamp its copy to available initialized frames and keep the same prepared stream through the attempt. The host checks do not establish that USB accepted a request or place a bound on execution time."
+}
