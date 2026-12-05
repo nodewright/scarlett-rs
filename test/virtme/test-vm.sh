@@ -64,40 +64,26 @@ if [[ ${1:-} == stock-hotplug ]]; then
     go -C "$root/tools/quality" build -trimpath -buildvcs=false -o "$run/guest-hotplug" ./cmd/guest-hotplug
     for port in 1 2; do
         socket="control-$port.sock"
+        # Finish the raw serial log even if the controller rejects an early marker.
         boot '-- stock-hotplug' -audiodev none,id=silent -qmp "unix:$socket,server=on,wait=off" 2>&1 |
-            tee "hotplug-$port.log" | ./guest-hotplug "$socket" "$port"
+            tee -p "hotplug-$port.log" | ./guest-hotplug "$socket" "$port"
         tr -d '\r' <"hotplug-$port.log" | grep -E '^SCARLETT_|^guest check:|^reboot: Power down$'
     done
     exit 0
 fi
+go -C "$root/tools/quality" build -trimpath -buildvcs=false -o "$run/check-guest-boot" ./cmd/check-guest-boot
 if [[ ${1:-} == stock-audio ]]; then
     audio=(-audiodev 'none,id=silent' -device 'usb-audio,bus=xhci.0,port=1,multi=off,audiodev=silent')
     boot '-- stock-audio' "${audio[@]}" >virtual-stock.log 2>&1
-    tr -d '\r' <virtual-stock.log | grep '^SCARLETT_' >virtual-stock.markers
-    diff -u - virtual-stock.markers <<'EOF'
-SCARLETT_STOCK_LOAD cycle=1
-SCARLETT_STOCK_CYCLE cycle=1 bound=2 released=2 modules=0
-SCARLETT_STOCK_LOAD cycle=2
-SCARLETT_STOCK_CYCLE cycle=2 bound=2 released=2 modules=0
-SCARLETT_VIRTUAL_STOCK_AUDIO_OK
-EOF
-    cat virtual-stock.markers
-    if grep -Eq '^guest check:|Kernel panic|BUG:|WARNING:' virtual-stock.log; then
-        echo "unexpected guest outcome in virtual-stock.log" >&2
-        exit 1
-    fi
-    grep -F 'reboot: Power down' virtual-stock.log
+    awk '{sub(/\r$/, "")} /^SCARLETT_/' virtual-stock.log >virtual-stock.markers
+    ./check-guest-boot 'SCARLETT_STOCK_LOAD cycle=1' 'SCARLETT_STOCK_CYCLE cycle=1 bound=2 released=2 modules=0' \
+        'SCARLETT_STOCK_LOAD cycle=2' 'SCARLETT_STOCK_CYCLE cycle=2 bound=2 released=2 modules=0' \
+        'SCARLETT_VIRTUAL_STOCK_AUDIO_OK' <virtual-stock.log
 
     boot '-- stock-audio' "${audio[@]}" -device usb-hub,bus=xhci.0,port=2 >extra-port.log 2>&1
-    tr -d '\r' <extra-port.log | grep -Fx 'guest check: port06: connected xHCI port'
-    if grep -Eq 'SCARLETT_|Kernel panic|BUG:|WARNING:' extra-port.log; then
-        echo "unexpected guest outcome in extra-port.log" >&2
-        exit 1
-    fi
-    grep -F 'reboot: Power down' extra-port.log
+    ./check-guest-boot 'guest check: port06: connected xHCI port' <extra-port.log
     exit 0
 fi
-go -C "$root/tools/quality" build -trimpath -buildvcs=false -o "$run/check-guest-boot" ./cmd/check-guest-boot
 boot '' >serial.log 2>&1
 ./check-guest-boot 'SCARLETT_STOCK_MODULE_ROUNDTRIP_OK' 'SCARLETT_NO_DEVICE_BOOT_OK' <serial.log
 

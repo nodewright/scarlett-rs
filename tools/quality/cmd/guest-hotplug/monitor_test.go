@@ -59,7 +59,10 @@ func TestMonitorAndGuestMustAgreeOnRemoval(t *testing.T) {
 		{"refused removal", "1", success, `{"id":"device_del","error":{"class":"DeviceNotFound"}}`, false},
 		{"missing shutdown", "1", strings.TrimSuffix(success, "reboot: Power down\n"), deleted + "\n" + ack, false},
 		{"kernel warning", "1", success + "WARNING: unexpected\n", deleted + "\n" + ack, false},
+		{"ordinary debug line", "1", success + "DEBUG: fixture\n", deleted + "\n" + ack, true},
+		{"interleaved failure after shutdown", "1", success + "console: guest check: unexpected refusal\n", deleted + "\n" + ack, false},
 		{"wrong connector", "2", refusal, "", true},
+		{"late prefixed binding", "2", refusal + "console: SCARLETT_HOTPLUG_BOUND\n", "", false},
 		{"empty after add", "2", "guest check: port05: expected connected virtual audio device\nreboot: Power down\n", "", false},
 		{"wrong connector bound", "2", success, "", false},
 	} {
