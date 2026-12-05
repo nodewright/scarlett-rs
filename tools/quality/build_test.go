@@ -133,6 +133,7 @@ func TestMiriMockExchanges(t *testing.T) {
 		"read_the_matching_complete_table_on_the_resolved_clock",
 		"current_rate_comes_from_one_frequency_read",
 		"validity_comes_from_one_validity_read",
+		"matching_frequency_requires_its_advertised_validity",
 		"firmware_requires_two_distinct_matched_init_replies",
 		"firmware_requires_unframed_read_and_ack_only_startup",
 		"observes_only_the_matching_reply_after_out_and_ack",
