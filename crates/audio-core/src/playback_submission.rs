@@ -10,6 +10,12 @@ pub struct SoloPlaybackStream<R = ConsumerCursor> {
     packing: UrbPacking,
 }
 
+struct PackedPlan {
+    packet_bytes: [u32; 4],
+    frames: usize,
+    next_clock: SoloPlaybackClock,
+}
+
 impl<'ring, I: SequenceCell, S: FrameSlot<Frame = [u8; 8]>>
     SoloPlaybackStream<Endpoint<'ring, I, S, ConsumerCursor>>
 {
@@ -108,6 +114,29 @@ impl SoloPlaybackStream {
 }
 
 impl<R> SoloPlaybackStream<R> {
+    /// Number of stereo frames needed to stage the next complete URB.
+    /// Does not inspect the FIFO or advance the clock. The count stays
+    /// valid until the serialized stream accepts a submission.
+    #[must_use]
+    pub fn next_transfer_frames(&self) -> usize {
+        self.plan().frames
+    }
+
+    fn plan(&self) -> PackedPlan {
+        let mut plan = PackedPlan {
+            packet_bytes: [0; 4],
+            frames: 0,
+            next_clock: self.clock,
+        };
+        for bytes in &mut plan.packet_bytes[..usize::from(self.packing.microframes())] {
+            let (frames, successor) = plan.next_clock.plan_packet();
+            *bytes = frames * 8;
+            plan.frames += frames as usize;
+            plan.next_clock = successor;
+        }
+        plan
+    }
+
     /// Both FIFO sources share packet planning, reservation bounds and the
     /// commit point for fractional credit.
     fn submit_with<'a, T, E>(
@@ -115,21 +144,13 @@ impl<R> SoloPlaybackStream<R> {
         transfer: &'a mut [[u8; 8]],
         submit: impl FnOnce(&mut R, &[u32], &'a mut [[u8; 8]]) -> Result<T, PlaybackSubmitError<E>>,
     ) -> Result<T, PlaybackSubmitError<E>> {
-        let mut lengths = [0; 4];
-        let packets = &mut lengths[..usize::from(self.packing.microframes())];
-        let mut next_clock = self.clock;
-        let mut total_frames = 0;
-        for bytes in &mut *packets {
-            let (frames, successor) = next_clock.plan_packet();
-            *bytes = frames * 8;
-            total_frames += frames as usize;
-            next_clock = successor;
-        }
+        let plan = self.plan();
+        let packets = &plan.packet_bytes[..usize::from(self.packing.microframes())];
         let staged = transfer
-            .get_mut(..total_frames)
+            .get_mut(..plan.frames)
             .ok_or(PlaybackSubmitError::ShortTransfer)?;
         let accepted = submit(&mut self.head, packets, staged)?;
-        self.clock = next_clock;
+        self.clock = plan.next_clock;
         Ok(accepted)
     }
 }
@@ -171,6 +192,7 @@ mod proofs {
             frames += n as usize;
             next_clock = next;
         }
+        assert_eq!(stream.next_transfer_frames(), frames);
         let backend_ok: bool = kani::any();
         let mut called = false;
         let result = stream.submit_queued(&mut transfer[..reserved], |lengths, data| {
@@ -242,6 +264,10 @@ mod proofs {
             total += frames;
             expected_clock = next;
         }
+        kani::assert(
+            stream.next_transfer_frames() == total as usize,
+            "preview matches the full packed group at the current clock phase",
+        );
 
         let storage = [[0; 8]; MAX_CAPACITY as usize];
         let capacity: u32 = kani::any();
