@@ -19,6 +19,36 @@ func TestBootDiagnosticHasATokenBoundary(t *testing.T) {
 	}
 }
 
+func TestGuestBootRejectsMemoryDiagnostics(t *testing.T) {
+	const ready = "SCARLETT_NO_DEVICE_BOOT_OK"
+	for _, diagnostic := range []struct{ name, message string }{
+		{"page allocation", "worker: page allocation failure: order:0, mode:0x123(test)"},
+		{"oom invocation", "worker invoked oom-killer: gfp_mask=0x123(test), order=0, oom_score_adj=0"},
+		{"oom kill", "Out of memory: Killed process 123 (fixture-victim) total-vm:12kB"},
+		{"allocating task killed", "Out of memory (oom_kill_allocating_task): Killed process 123 (fixture-victim)"},
+		{"cgroup oom kill", "Memory cgroup out of memory: Killed process 123 (fixture-victim)"},
+	} {
+		t.Run(diagnostic.name, func(t *testing.T) {
+			line := "[   12.34] " + diagnostic.message
+			for _, lines := range [][]string{
+				{line, ready, PowerDown}, {ready, line, PowerDown}, {ready, PowerDown, line},
+			} {
+				err := Check(strings.NewReader(strings.Join(lines, "\r\n")+"\r\n"), []string{ready}, nil)
+				if err == nil {
+					t.Fatal("accepted boot with kernel memory diagnostic")
+				}
+				if !strings.HasPrefix(err.Error(), "kernel diagnostic in guest log:") || strings.Contains(err.Error(), "123") {
+					t.Fatalf("want a diagnostic without allocator or victim details, got %v", err)
+				}
+			}
+		})
+	}
+	const clean = "Kernel command line: vm.panic_on_oom=1\npage allocation failure counters enabled\n"
+	if err := Check(strings.NewReader(clean+ready+"\n"+PowerDown+"\n"), []string{ready}, nil); err != nil {
+		t.Fatalf("ordinary memory setup text refused: %v", err)
+	}
+}
+
 func TestGuestBootChecksTheWholeTranscript(t *testing.T) {
 	for _, boot := range []struct {
 		name     string
