@@ -12,7 +12,11 @@ import (
 
 const PowerDown = "reboot: Power down"
 
-var kernelDiagnostic = regexp.MustCompile(`\b(?:BUG:|WARNING:|Kernel panic)`)
+// Match only the diagnostic prefix: allocator masks and victim details belong
+// to the retained serial log, not to the checker's error message.
+var kernelDiagnostic = regexp.MustCompile(`\b(?:BUG:|WARNING:|Kernel panic|` +
+	`page allocation failure: order:|invoked oom-killer: gfp_mask=|` +
+	`(?:Out of memory(?: \(oom_kill_allocating_task\))?|Memory cgroup out of memory): Killed process\b)`)
 
 // Check requires each outcome in order, then PowerDown, and reads through EOF.
 // If supplied, matched may drive the next guest action after an exact match.

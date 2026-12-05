@@ -62,6 +62,7 @@ func TestMonitorAndGuestMustAgreeOnRemoval(t *testing.T) {
 		{"ordinary debug line", "1", success + "DEBUG: fixture\n", deleted + "\n" + ack, true},
 		{"interleaved failure after shutdown", "1", success + "console: guest check: unexpected refusal\n", deleted + "\n" + ack, false},
 		{"wrong connector", "2", refusal, "", true},
+		{"oom after expected refusal", "2", refusal + "Out of memory: Killed process 123 (fixture-victim)\n", "", false},
 		{"late prefixed binding", "2", refusal + "console: SCARLETT_HOTPLUG_BOUND\n", "", false},
 		{"empty after add", "2", "guest check: port05: expected connected virtual audio device\nreboot: Power down\n", "", false},
 		{"wrong connector bound", "2", success, "", false},
