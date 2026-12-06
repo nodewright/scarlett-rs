@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "996f12492cacfbf4834609fe0c072f8eb7f7916a",
+  "paths": ["crates/audio-core/src/rx_jitter.rs", "crates/audio-core/src/rx_jitter/intervals.rs", "proofs/creusot/lib.rs"],
+  "package": "audio-core",
+  "suite": "rx_completion_intervals",
+  "test": "interval_group_keeps_unscheduled_pairs_and_cuts_stream_and_epoch_boundaries",
+  "failure": "consecutive completions have an interval even without a known schedule",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Count consecutive host RX completion intervals independently of schedule availability. Report last, minimum, maximum and the floor of the complete epoch sum divided by its count. A break cuts the predecessor; reset clears the group. Exhausted totals cannot produce a complete mean. Creusot checks the returned quotient for all u64 operands in the production snapshot.",
+  "proofs": ["rx_jitter::intervals::proofs::interval_totals_advance_only_for_consecutive_epoch_pairs", "rx_jitter::intervals::proofs::interval_group_exposes_only_complete_nonempty_epoch_totals"],
+  "empirical": "The caller must serialize per-stream completions, provide host-monotonic timestamps, cut the predecessor after a missing completion or stop, and order reset with publication. Mapped publication, callback integration and timing remain guest and hardware obligations."
+}

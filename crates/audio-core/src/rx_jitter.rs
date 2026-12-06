@@ -1,28 +1,35 @@
-//! Serialized host RX completion jitter observations.
+//! Serialized host RX completion interval and jitter observations.
 use audio_proto::telemetry::rx_jitter_bin;
+use audio_proto::telemetry_page::RxIntervals;
 use core::num::NonZeroU64;
 
-/// Epoch-local histogram of absolute deviations from a known contiguous schedule.
+mod intervals;
+use intervals::IntervalTotals;
+
+/// Epoch-local RX completion intervals and their known-schedule jitter histogram.
 /// Use one owner per RX stream. Call [`Self::break_sequence`] at stop/start
 /// and [`Self::reset`] when beginning a new reset epoch.
 #[derive(Default)]
 pub struct RxJitterHistogram {
     previous_ns: Option<u64>,
     counts: [u64; 16],
+    intervals: IntervalTotals,
 }
 
 impl RxJitterHistogram {
     /// Return the consecutive RX completion interval group for this reset epoch.
+    /// No complete pair, or an unrepresentable count or total, is unavailable.
+    /// The mean is rounded down at observation time.
     #[must_use]
-    pub fn intervals(&self) -> Option<audio_proto::telemetry_page::RxIntervals> {
-        None
+    pub fn intervals(&self) -> Option<RxIntervals> {
+        self.intervals.snapshot()
     }
 
     /// Observe one completion on the host monotonic clock. The scheduled
     /// duration is for the whole interval ending here, if known and contiguous.
-    /// Return the bin of a measured deviation, or `None` for no sample.
-    /// An unknown schedule skips this interval but retains the current time
-    /// for the next one. A clock regression discards the predecessor entirely.
+    /// Return the bin of a measured deviation, or `None` if no bin was counted.
+    /// An unknown schedule skips the jitter bin only: the observed interval
+    /// is still measured. A clock regression discards the predecessor entirely.
     pub fn record(
         &mut self,
         now_ns: u64,
@@ -33,6 +40,7 @@ impl RxJitterHistogram {
             self.break_sequence();
             return None;
         };
+        self.intervals.record(elapsed);
         let jitter = elapsed.abs_diff(scheduled_elapsed_ns?.get());
         let bin = rx_jitter_bin(jitter);
         self.counts[bin] = self.counts[bin].saturating_add(1);
@@ -93,6 +101,7 @@ mod proofs {
         let mut h = RxJitterHistogram {
             previous_ns,
             counts: before,
+            ..Default::default()
         };
         let got = h.record(now_ns, schedule);
         let expected = match (previous_ns, schedule) {
@@ -123,6 +132,7 @@ mod proofs {
         let mut h = RxJitterHistogram {
             previous_ns,
             counts,
+            ..Default::default()
         };
         let reset: bool = kani::any();
         if reset {
