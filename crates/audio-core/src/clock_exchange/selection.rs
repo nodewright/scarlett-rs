@@ -63,6 +63,10 @@ impl SoloStreamClock {
         if completed != request.data.len() {
             return Err(RateSelectionError::InvalidWriteCount(completed));
         }
-        Ok(RateConfirmation::Confirmed)
+        self.confirm_selected_rate(wanted, transport)
+            .map_err(RateSelectionError::Transport)
     }
 }
+
+#[cfg(kani)]
+mod proofs;
