@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "c4ec0e2060d7c7af0008d9a85bcd3a0453608ebc",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/xruns.rs"],
+  "package": "audio-core",
+  "suite": "xrun_epochs",
+  "test": "reset_retains_an_xrun_that_was_never_sampled",
+  "failure": "reset must retire the unsampled event into the attachment total",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "A per-direction reset retires the actual event count, including events after the last sample. The current epoch can count new events even when the lifetime total has saturated.",
+  "proofs": ["xruns::proofs::reset_retires_the_actual_epoch_and_keeps_counting_after_saturation"],
+  "empirical": "The harness checks arithmetic for both serialized event/reset orders. Real ALSA transition attribution, concurrent scheduling, timing, page publication/acknowledgement, and the lifetime of a mapped attachment require separate checks."
+}
