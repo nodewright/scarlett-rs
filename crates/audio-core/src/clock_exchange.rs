@@ -1,4 +1,4 @@
-//! Read-only UAC2 clock queries for a resolved Solo stream.
+//! UAC2 clock queries and idle rate selection for a resolved Solo stream.
 
 mod counted;
 pub use counted::{ClockReadError, CountedClockReader};
@@ -6,6 +6,8 @@ mod pcm;
 pub use pcm::SoloPcmRates;
 mod confirmation;
 pub use confirmation::RateConfirmation;
+mod selection;
+pub use selection::{ClockWriter, RateSelectionError};
 
 use crate::SoloStreamClock;
 use crate::solo_control::{
