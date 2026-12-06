@@ -732,6 +732,10 @@ On x86-64, Kani 0.68.0 checked all nine results against little-endian bytes of a
 
 Both regressions failed again on the producer baseline at `5d51f2a`. A [round-trip fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) checks all nine accessors against two publications in the same buffer: epoch counts can become measured zeros, a lifetime total remains at `u64::MAX`, and measured feedback becomes available independently of nominal feedback.
 
+[`solo_nominal_q16_16`](../../crates/audio-core/src/solo_rate.rs) converts a confirmed Solo frequency to the nearest Q16.16 frames per high-speed microframe. The [v1 page round trip](../../crates/audio-core/tests/nominal_microframe.rs) failed at `6e549df` when 44,100 Hz lost its fractional frames; it checks all six rates and clears nominal validity for unsupported inputs. Supplying nominal feedback alone leaves measured feedback and drift unavailable.
+
+Kani checked all `u32` inputs against a widened half-unit error bound (0/34 failed, four covers). Creusot and Verus checked the supported set and that same strict error bound on the production function. Truncating instead of rounding returned 1,445,068 instead of 1,445,069 at 176,400 Hz and failed the test, Kani assertion and Verus postcondition. The USB caller must still check the transport and obtain the actual configured rate from that attachment.
+
 ### Input peak publication windows — ABI-04
 
 [`InputPeakWindow`](../../crates/audio-core/src/input_peaks.rs) takes signed Q31 samples from a serialized capture owner. Each input retains its largest magnitude until the window is taken. Silence is a valid zero; a missing sample does not overwrite an earlier observation. Taking the window for publication or discarding it on reset clears both inputs. The [v1 page round trip](../../crates/audio-core/tests/input_peak_windows.rs) failed at `c9ffa54` when the last sample replaced the peak, and passes with the same test source.
