@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "e9c5de9a98f48a1f10f020b64ee4d8ca7b3ee3f3",
+  "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/selection.rs"],
+  "package": "audio-core",
+  "suite": "clock_selection",
+  "test": "acknowledged_write_requires_a_fresh_rate_observation",
+  "failure": "an acknowledged write does not confirm the requested rate",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Only a supported initial mismatch may initiate one idle frequency write. Check its actual four-byte completion before taking an independent observation; never retry implicitly.",
+  "proofs": ["clock_exchange::selection::proofs::selection_writes_once_only_on_an_idle_mismatch_and_checks_fresh_readback"],
+  "empirical": "The caller owns serialized access, runtime power, direction-specific RANGE and peer reservations; the backend must return the actual OUT count. Guest linkage and physical clock behavior are separate from transport-order verification."
+}
