@@ -738,6 +738,12 @@ Both regressions failed again on the producer baseline at `5d51f2a`. A [round-tr
 
 On x86-64, Kani checked arbitrary `u64` epoch and retired totals for either order of one event and one reset, plus a second reset, against a wider saturating sum. The post-reset epoch can reach one even at maximum lifetime. This checks serialized transitions, not a thread scheduler or the time taken by an IRQ. The [guest qualification case](https://github.com/nodewright/Scarlett-RS/issues/74#issuecomment-7458590201) separately requires a real xrun witness and an acknowledged mapped page.
 
+### Reserving the final telemetry generation — ABI-04
+
+[`Publication::next`](../../crates/audio-core/src/telemetry_sequence.rs) plans the writing and stable generations from the last committed even generation. `Sample` and `Reset` leave room for a later `Detach`; only `Reset` increments the epoch. The [page round trip](../../crates/audio-core/tests/telemetry_sequence.rs) failed at `383859d` when an ordinary sample consumed the last even generation. The unchanged test publishes the final `Detached` image and checks that the reader refuses a copy spanning the preceding generation.
+
+On x86-64, Kani checked every `u64` generation/epoch pair and all three operations against widened arithmetic, including a subsequent detach after every admitted live operation. No counter, page or hardware reference is modified by planning. The publisher must still use the last committed values for that attachment, serialize updates, order the mapped stores and reset acknowledgement, and prevent reuse of a detached page.
+
 ### RX completion jitter histogram — ABI-04
 
 The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the interval. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
