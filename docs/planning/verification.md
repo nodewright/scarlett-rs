@@ -732,6 +732,12 @@ On x86-64, Kani 0.68.0 checked all nine results against little-endian bytes of a
 
 Both regressions failed again on the producer baseline at `5d51f2a`. A [round-trip fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) checks all nine accessors against two publications in the same buffer: epoch counts can become measured zeros, a lifetime total remains at `u64::MAX`, and measured feedback becomes available independently of nominal feedback.
 
+### Accounting for xruns across reset — ABI-04
+
+[`XrunTally`](../../crates/audio-core/src/xruns.rs) belongs to one direction of one attachment. Its publisher retires the count removed by the reset, including events after the last sample. One load then supplies the current-epoch contribution to both published numbers. The [unsampled reset test](../../crates/audio-core/tests/xrun_epochs.rs) failed at `c4ec0e2` and passes with the same test source. A [threaded regression](../../crates/audio-core/tests/xrun_contention.rs) reconciles 20,000 recorded events with the final lifetime total across repeated resets.
+
+On x86-64, Kani checked arbitrary `u64` epoch and retired totals for either order of one event and one reset, plus a second reset, against a wider saturating sum. The post-reset epoch can reach one even at maximum lifetime. This checks serialized transitions, not a thread scheduler or the time taken by an IRQ. The [guest qualification case](https://github.com/nodewright/Scarlett-RS/issues/74#issuecomment-7458590201) separately requires a real xrun witness and an acknowledged mapped page.
+
 ### RX completion jitter histogram — ABI-04
 
 The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the interval. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
