@@ -756,11 +756,17 @@ On x86-64, Kani checked every `u64` generation/epoch pair and all three operatio
 
 ### RX completion jitter histogram — ABI-04
 
-The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the interval. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
+The [v1 bin edges and classifier](../../crates/audio-proto/src/telemetry.rs) and [host accumulator](../../crates/audio-core/src/rx_jitter.rs) implement the accepted ns table. One serialized owner observes a stream of host completion times. With a predecessor and a known contiguous scheduled duration, it counts the absolute deviation in one saturating bin. An unknown schedule skips the histogram sample. A break discards the predecessor; a reset also clears all counts. A regressing timestamp is not a new anchor.
 
 The [grouped completion regression](../../crates/audio-core/tests/rx_jitter.rs) failed at `0848a77` and passes unchanged: a 505 µs observation against a 500 µs schedule counts once in bin 1. The [edge suite](../../crates/audio-core/tests/rx_jitter_edges.rs) tests below, at and above each nonzero edge for early and late completions, plus missing schedules, regression and extreme durations. On x86-64, Kani 0.68.0 checked arbitrary `u64` timestamps, optional positive scheduled durations and all sixteen arbitrary `u64` counters against an independent range table and widened counter oracle (0/257 failed; 4/4 covers). It separately checked break/reset and the next observation (0/211 failed; 2/2 covers). Making lower edges exclusive failed the regression and first proof; making a full counter wrap failed the counter assertion.
 
 The caller establishes continuity, the expected duration of the entire group and the stream/epoch boundaries. Counts alone do not establish wire validity. No individual on-wire packet times, kernel callback performance or live telemetry mapping are inferred.
+
+### Consecutive RX completion intervals — ABI-04
+
+The same observer records one interval per consecutive pair of host completion timestamps, including equal timestamps and pairs without a known USB schedule. Its [epoch totals](../../crates/audio-core/src/rx_jitter/intervals.rs) are retained across a stream break; the next timestamp starts a new pair. Reset clears both predecessor and totals. An empty epoch or a count or sum that exceeded `u64` cannot supply a complete interval group. A snapshot divides the integer sum by the count once; rounding individual samples or a running mean loses precision.
+
+The [regression](../../crates/audio-core/tests/rx_completion_intervals.rs) failed at `996f124` on an unscheduled 9 ns pair. The [v1 page round trip](../../crates/audio-core/tests/rx_interval_page.rs) checks full-width division, overflow, reset and valid zero. Two Kani harnesses check the production transition and group availability over full-width inputs; the widened transition oracle assumes a zero count has zero sum and maximum. `task codec` uses matched Creusot 0.16.0 to check the production `snapshot` against mathematical division, including both reasons for unavailability. The stream owner remains responsible for ordering and signaling a missing completion. Callback integration, mapped publication and IRQ cost require separate measurements.
 
 ### Telemetry publication and disconnect — ABI-04
 
