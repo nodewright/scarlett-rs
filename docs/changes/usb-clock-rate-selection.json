@@ -1,7 +1,7 @@
 {
   "kind": "behavior",
   "red": "e9c5de9a98f48a1f10f020b64ee4d8ca7b3ee3f3",
-  "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/selection.rs", "crates/audio-core/src/clock_exchange/selection/proofs.rs"],
+  "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/selection.rs"],
   "package": "audio-core",
   "suite": "clock_selection",
   "test": "acknowledged_write_requires_a_fresh_rate_observation",
