@@ -32,6 +32,7 @@ mod solo_rate;
 pub mod spsc;
 pub mod switch_change;
 pub mod switch_read;
+pub mod telemetry_sequence;
 pub use solo_rate::{SoloPlaybackClock, solo_playback_packet_bytes};
 pub mod vendor_exchange;
 pub mod xruns;

@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "bd921d36e43f6b577268f2c28854825e31a64a93",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/telemetry_sequence.rs"],
+  "package": "audio-core",
+  "suite": "telemetry_sequence",
+  "test": "last_live_publication_leaves_room_for_the_final_detached_image",
+  "failure": "leave one even generation for Detached",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "An ordinary update or reset must be able to allocate both its own publication and a later terminal generation without reusing an identity. A reset also needs a fresh epoch. Detach must still be possible when the epoch is exhausted.",
+  "proofs": ["telemetry_sequence::proofs::live_publications_leave_a_distinct_terminal_generation"],
+  "empirical": "The caller owns one still-attached page and supplies its last committed values. It orders writes and reset acknowledgement, serializes selection through publication, and closes admission on disconnect. The arithmetic alone does not establish those runtime properties."
+}
