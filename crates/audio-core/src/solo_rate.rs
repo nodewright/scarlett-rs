@@ -17,6 +17,13 @@ pub(crate) fn solo_rate_supported(hz: u32) -> bool {
     matches!(hz, 44_100 | 48_000 | 88_200 | 96_000 | 176_400 | 192_000)
 }
 
+/// Return nominal frames per high-speed microframe in Q16.16 for a confirmed
+/// Solo rate. This value is not a measurement of feedback or clock drift.
+#[must_use]
+pub fn solo_nominal_q16_16(rate_hz: u32) -> Option<u32> {
+    solo_rate_supported(rate_hz).then(|| (rate_hz / 8_000) << 16)
+}
+
 /// Return the byte length of a proposed playback packet for one 125 µs Solo
 /// service interval. Admit only whole stereo frames within ±1 frame of the
 /// exact nominal rate per interval and within the validated endpoint's byte
