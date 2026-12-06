@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "c9ffa5415f728ee65d19583ecc9ddf8f46dd3a8b",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/input_peaks.rs"],
+  "package": "audio-core",
+  "suite": "input_peak_windows",
+  "test": "published_peaks_retain_each_inputs_maximum_only_for_that_window",
+  "failure": "publish the largest magnitude independently for each input",
+  "adr": "docs/adrs/ADR-013-telemetry-publication.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "A serialized meter retains each input's maximum observed magnitude for one publication window. An unobserved input is distinct from measured silence; taking the window clears both lanes, including when the old window is discarded at reset.",
+  "proofs": ["input_peaks::proofs::a_window_retains_only_the_observed_per_input_maxima"],
+  "empirical": "The caller must supply appropriately scaled, admitted capture samples, serialize updates with publication and reset, and respect attachment lifetime. The scalar proof does not establish a physical meter reading, callback timing or mmap ordering."
+}

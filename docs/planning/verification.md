@@ -732,6 +732,12 @@ On x86-64, Kani 0.68.0 checked all nine results against little-endian bytes of a
 
 Both regressions failed again on the producer baseline at `5d51f2a`. A [round-trip fixture](../../crates/audio-proto/tests/telemetry_page_fields.rs) checks all nine accessors against two publications in the same buffer: epoch counts can become measured zeros, a lifetime total remains at `u64::MAX`, and measured feedback becomes available independently of nominal feedback.
 
+### Input peak publication windows — ABI-04
+
+[`InputPeakWindow`](../../crates/audio-core/src/input_peaks.rs) takes signed Q31 samples from a serialized capture owner. Each input retains its largest magnitude until the window is taken. Silence is a valid zero; a missing sample does not overwrite an earlier observation. Taking the window for publication or discarding it on reset clears both inputs. The [v1 page round trip](../../crates/audio-core/tests/input_peak_windows.rs) failed at `c9ffa54` when the last sample replaced the peak, and passes with the same test source.
+
+On x86-64, Kani checked one production update from any valid pair of prior peaks, any pair of optional signed 32-bit samples, and two consecutive window takes. A widened absolute-value oracle covers negative full scale. Supplying the right samples, ordering reset relative to capture, and meeting update cost remain driver obligations.
+
 ### Accounting for xruns across reset — ABI-04
 
 [`XrunTally`](../../crates/audio-core/src/xruns.rs) belongs to one direction of one attachment. Its publisher retires the count removed by the reset, including events after the last sample. One load then supplies the current-epoch contribution to both published numbers. The [unsampled reset test](../../crates/audio-core/tests/xrun_epochs.rs) failed at `c4ec0e2` and passes with the same test source. A [threaded regression](../../crates/audio-core/tests/xrun_contention.rs) reconciles 20,000 recorded events with the final lifetime total across repeated resets.
