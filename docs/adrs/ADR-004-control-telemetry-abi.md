@@ -1,6 +1,6 @@
 # ADR-004 — Versioned control ABI and a read-only telemetry page
 
-**Accepted** · [Original ADR-004](../../README.md#original-plans)
+**Accepted** · [Source history](../architecture.md#sources-and-precedence)
 
 Frequent UI updates should not require text parsing, syscalls per frame, or blocking the IRQ writer. Share an allocation-free `no_std` wire definition; use ioctl for discrete operations and a 4096-byte read-only mapping for telemetry. Check compatibility before interpreting the page.
 

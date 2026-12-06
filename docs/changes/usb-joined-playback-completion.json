@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "2aed50b43384fd9ddf6697a0c0186e59dd0fc4b0",
+  "red": "bd34ccd785d8f3cab07314efbbb250c5becf1673",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/playback_completion.rs"],
   "package": "audio-core",
   "suite": "playback_completion",

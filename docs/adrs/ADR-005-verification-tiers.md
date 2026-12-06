@@ -1,6 +1,6 @@
 # ADR-005 — Match each verification method to a failure mode
 
-**Accepted** · [Original ADR-005](../../README.md#original-plans)
+**Accepted** · [Source history](../architecture.md#sources-and-precedence)
 
 Lifecycle leaks, bad DMA ranges, ring ordering, arithmetic drift and kernel ownership fail in different ways. Use protocol models with trace replay (Quint; TLA+/TLC and Apalache), Kani on Rust, deductive proofs (Verus, Creusot, Aeneas/Lean), and Miri/Loom on executable paths and interleavings. Retain kernel and physical measurements for environmental claims.
 
