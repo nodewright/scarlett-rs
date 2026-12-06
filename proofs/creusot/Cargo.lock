@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "audio-proto"
+version = "0.1.0"
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -145,6 +149,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 name = "solo-control-proof"
 version = "0.1.0"
 dependencies = [
+ "audio-proto",
  "creusot-std",
 ]
 
