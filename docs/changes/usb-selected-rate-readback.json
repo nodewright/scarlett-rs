@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "7c557570924a85f90ce7c982ba27c01fa71180f3",
+  "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/confirmation.rs"],
+  "package": "audio-core",
+  "suite": "clock_confirmation",
+  "test": "matching_frequency_requires_its_advertised_validity",
+  "failure": "confirm a matching reported rate with its independent validity reply",
+  "adr": "docs/adrs/ADR-003-stock-firmware.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-01",
+  "rationale": "Confirm the selected sampling frequency from a fresh device report, checking clock validity only when the frequency matches and validity is readable. Distinguish a different reported frequency, an invalid clock, unavailable data and the first transport error.",
+  "proofs": ["clock_exchange::confirmation::proofs::confirmation_requires_matching_frequency_and_advertised_validity"],
+  "empirical": "The caller resolves the source on the same powered attachment, checks direction-specific RANGE membership and serializes hardware access. A matching report does not measure frequency or timing. Real callbacks, scheduling and physical readback remain guest and bench obligations."
+}
