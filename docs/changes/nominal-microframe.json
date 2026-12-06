@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "6e549dfeb863f6f0852329ad99f66267e2f94c2e",
+  "red": "7bfc8553352f8b5df31b0e2e8241969368ff6c87",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/solo_rate.rs"],
   "package": "audio-core",
   "suite": "nominal_microframe",
