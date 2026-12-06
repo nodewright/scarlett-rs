@@ -19,6 +19,7 @@ pub mod lifecycle;
 pub mod packing;
 pub mod pcm_position;
 pub mod playback;
+pub mod playback_completion;
 pub mod playback_submission;
 pub mod probe_claims;
 pub mod probe_startup;
