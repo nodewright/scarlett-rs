@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "bd34ccd785d8f3cab07314efbbb250c5becf1673",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/playback_completion.rs"],
+  "package": "audio-core",
+  "suite": "playback_completion",
+  "test": "matching_total_does_not_confirm_individual_playback_packets",
+  "failure": "an aggregate byte match does not confirm the accepted packet lengths",
+  "adr": "docs/adrs/ADR-007-alsa-pipewire.md",
+  "spec": "docs/specs/SPEC-002-usb-and-controls.md",
+  "criterion": "USB-04",
+  "rationale": "Only a successfully completed compact group whose packets match the accepted request can supply frames to the ALSA hardware pointer. Two 44.1 kHz groups can have identical byte totals and different packet lengths.",
+  "proofs": ["playback_completion::proofs::frames_require_exact_compact_successful_packets"],
+  "empirical": "The adapter must retain the accepted geometry for each request, join its callback, exclude stale prepare epochs, and publish validated frames before period notification. An independent peer must witness the stream; host counts alone do not establish wire delivery."
+}
