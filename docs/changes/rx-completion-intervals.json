@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "996f12492cacfbf4834609fe0c072f8eb7f7916a",
+  "red": "4eb8e780808fe11d538372eed4c5d7832b01d69a",
   "paths": ["crates/audio-core/src/rx_jitter.rs", "crates/audio-core/src/rx_jitter/intervals.rs", "proofs/creusot/lib.rs"],
   "package": "audio-core",
   "suite": "rx_completion_intervals",
