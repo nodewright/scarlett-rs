@@ -676,7 +676,7 @@ The backend must report acceptance truthfully in service order. Matching a real 
 
 ### Completed-frame position for ALSA — USB-04
 
-[`completed_playback_frames`](../../crates/audio-core/src/playback_completion.rs) validates one joined playback group against its accepted packet lengths before it can advance the position. In the [host regression](../../crates/audio-core/tests/playback_completion.rs), the tenth and eleventh packed requests at 44.1 kHz both carry 176 bytes. Only the tenth receipt confirms its own completion (22 frames).
+[`completed_playback_frames`](../../crates/audio-core/src/playback_completion.rs) validates one joined playback group against its accepted packet lengths before it can advance the position. The [red/green regression](../../crates/audio-core/tests/playback_completion.rs) rejects swapped packet lengths with a matching total. In the [geometry tests](../../crates/audio-core/tests/playback_completion_geometry.rs), the tenth and eleventh packed requests at 44.1 kHz both carry 176 bytes. Only the tenth receipt confirms its own completion (22 frames).
 
 On `dfa7acc`, Kani 0.68.0 / CBMC 6.11.0 checked arbitrary independent input slices and scalar fields on x86-64 against a 64-bit byte-sum oracle. The production length check admits only 1, 2 or 4 packets; unwind 5 covers those loops. Zero of 333 checks failed (3 unreachable); all 5 covers were reached. Adding the same harness to the executed red implementation at `2aed50b` failed the exact-admission assertion. Request identity, callback exit, prepare epochs and wire delivery remain adapter and peer obligations.
 
