@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "f0691cfea5b76cbf602290ff036c08b04a4cef38",
+  "red": "7c557570924a85f90ce7c982ba27c01fa71180f3",
   "paths": ["crates/audio-core/src/clock_exchange.rs", "crates/audio-core/src/clock_exchange/confirmation.rs"],
   "package": "audio-core",
   "suite": "clock_confirmation",

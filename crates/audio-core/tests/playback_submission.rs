@@ -6,6 +6,60 @@ use audio_core::{
 };
 
 #[test]
+fn preview_tracks_only_accepted_packed_frames() {
+    let fifo = [[0; 8]; 128];
+    let mut transfer = [[0; 8]; 96];
+    for rate in [44_100, 48_000, 88_200, 96_000, 176_400, 192_000] {
+        for packing in [UrbPacking::One, UrbPacking::Two, UrbPacking::Four] {
+            let mut stream = SoloPlaybackStream::new(
+                SoloPlaybackClock::new(rate, 200).unwrap(),
+                ConsumerCursor {
+                    sequence: 0,
+                    slot: 0,
+                },
+                packing,
+            );
+            let packets = u32::from(packing.microframes());
+            // 80 microframes span a whole phase cycle for every supported rate.
+            for group in 0..80 {
+                let head = group * packets * rate / 8_000;
+                let tail = (group + 1) * packets * rate / 8_000;
+                let frames = usize::try_from(tail - head).unwrap();
+                assert_eq!(
+                    stream.next_transfer_frames(),
+                    frames,
+                    "preview the exact packed frame count, including carried credit"
+                );
+                let unexpected = |_: &[u32], _: &mut [[u8; 8]]| -> Result<(), ()> {
+                    panic!("short grant called the backend")
+                };
+                assert_eq!(
+                    stream.submit(tail, &fifo, &mut transfer[..frames - 1], unexpected),
+                    Err(PlaybackSubmitError::ShortTransfer)
+                );
+                assert_eq!(
+                    stream.submit(tail - 1, &fifo, &mut transfer, unexpected),
+                    Err(PlaybackSubmitError::InvalidGrant)
+                );
+                assert_eq!(
+                    stream.submit(tail, &fifo, &mut transfer, |_, _| Err(())),
+                    Err(PlaybackSubmitError::Backend(()))
+                );
+                assert_eq!(stream.next_transfer_frames(), frames);
+                let next = stream
+                    .submit(tail, &fifo, &mut transfer[..frames], |lengths, data| {
+                        assert_eq!(lengths.len(), usize::from(packing.microframes()));
+                        assert_eq!(data.len(), frames);
+                        Ok::<(), ()>(())
+                    })
+                    .unwrap();
+                assert_eq!(next.sequence, tail);
+            }
+        }
+    }
+}
+
+#[test]
 fn accepted_urbs_alone_consume_the_fractional_fifo_prefix() {
     // Two frame sequences wrap independently: a 13-slot FIFO and a u32 counter.
     let head = ConsumerCursor {
