@@ -12,6 +12,12 @@ pub struct RxJitterHistogram {
 }
 
 impl RxJitterHistogram {
+    /// Return the consecutive RX completion interval group for this reset epoch.
+    #[must_use]
+    pub fn intervals(&self) -> Option<audio_proto::telemetry_page::RxIntervals> {
+        None
+    }
+
     /// Observe one completion on the host monotonic clock. The scheduled
     /// duration is for the whole interval ending here, if known and contiguous.
     /// Return the bin of a measured deviation, or `None` for no sample.
