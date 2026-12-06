@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "6e549dfeb863f6f0852329ad99f66267e2f94c2e",
+  "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/solo_rate.rs"],
+  "package": "audio-core",
+  "suite": "nominal_microframe",
+  "test": "nominal_clock_preserves_fractional_frames_without_claiming_measurement",
+  "failure": "publish the closest nominal Q16.16 value for 44100 Hz",
+  "adr": "docs/adrs/ADR-010-solo-clock-selection.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-04",
+  "rationale": "Convert a confirmed Solo frequency to its nearest nominal frames per high-speed microframe without rounding away fractional frames. An unsupported frequency supplies no value for bit 7. The conversion supplies neither a clock measurement nor drift.",
+  "proofs": ["solo_rate::proofs::nominal_value_is_within_half_a_q16_16_unit_at_every_solo_rate"],
+  "empirical": "The caller must establish the live attachment, high-speed transport and confirmed rate. Conversion proves no device readback, publication ordering, packet cadence or clock measurement."
+}

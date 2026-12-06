@@ -117,6 +117,7 @@ func TestRingProof(t *testing.T) {
 func TestPlaybackPacketProof(t *testing.T) {
 	requireVerusFunctions(t, "solo_rate",
 		"solo_rate::solo_rate_supported",
+		"solo_rate::solo_nominal_q16_16",
 		"solo_rate::solo_playback_packet_bytes",
 		"solo_rate::synchronous_playback::SoloPlaybackClock::new",
 		"solo_rate::synchronous_playback::SoloPlaybackClock::plan_packet",
