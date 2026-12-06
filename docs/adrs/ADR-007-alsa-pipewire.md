@@ -1,6 +1,6 @@
 # ADR-007 — Native ALSA PCM and PipeWire Pro Audio profiles
 
-**Accepted** · [Original ADR-007](../../README.md#original-plans)
+**Accepted; historical application targets superseded by [ADR-014](ADR-014-solo-first-delivery.md).** ALSA/PipeWire integration and effective-state recovery remain. [Source history](../architecture.md#sources-and-precedence).
 
 Expose `hw:ScarlettRS,0` as an mmap-capable ALSA device for PipeWire. Coordinate hardware controls, clock rate, quantum and channel routing from one profile operation. Rocksmith needs an isolated dry mono guitar at 48 kHz; Guitar Rig needs simultaneous guitar/mic duplex at 96 kHz.
 

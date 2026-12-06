@@ -1,8 +1,8 @@
 # Scarlett-RS
 
-Phase 1 is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux USB/ALSA driver, `scarlettctl`, and a native GPUI control surface with a guitar tuner. Phase 2 is IronWave, a custom PCIe audio interface. The shared control ABI, capability-driven tools, and audio core are the bridge between them.
+[`scarlett-rs`](https://github.com/nodewright/scarlett-rs) is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux USB/ALSA driver, `scarlettctl`, and a native GPUI control surface with a dry-input guitar tuner. The target is daily live guitar and recording through PipeWire and Ardour on Nobara.
 
-**Status:** Phase 1 kickoff. The Solo has been identified using the stock driver. See the [obligation register](docs/planning/verification.md) for exact proof coverage. The kernel driver and physical latency qualification are pending.
+**Status:** The stock Solo has physical loopback measurements. Host and instrumented guest work is in progress; the candidate has not completed physical release qualification. See the [verification register](docs/planning/verification.md).
 
 ## Start here
 
@@ -10,6 +10,7 @@ Phase 1 is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux U
 2. [Hardware baseline](docs/planning/hardware-baseline.md) — what this Solo actually reports, how to reproduce the observations, and which measurements are still needed.
 3. [Verification plan](docs/planning/verification.md) — SPEC-004 obligations, evidence boundaries, and bench release criteria.
 4. [ADR-010: Solo clock selection](docs/adrs/ADR-010-solo-clock-selection.md) and [Phase 1 clarifications](docs/specs/phase-1-clarifications.md) — decisions from the review. In particular, do not build playback around mandatory capture feedback.
+5. [Architecture and project boundaries](docs/architecture.md) · [Ardour/NAM reference session](docs/guides/ardour-nam-rig.md) — record a dry DI, monitor the processed guitar, and compare stock and candidate on the same hardware.
 
 ## Build and verify
 
@@ -29,6 +30,8 @@ task verify
 See [AGENTS.md](AGENTS.md) and the [change evidence example](docs/changes/engineering-gates.json) before changing behavior. CI compares the actual PR merge base or previous push to the candidate. Locally, the default compares uncommitted work to `HEAD`, or a clean `HEAD` to its parent. For a multi-commit change use `QUALITY_BASE=<full-merge-base-sha> task verify`. In a hosted repository require the `verify` job and review on the protected branch; the workflow alone cannot set server-side merge permissions.
 
 ### CI toolchain image
+
+The current publisher and digest checks still name the previous owner. [#142](https://github.com/nodewright/scarlett-rs/issues/142) tracks the private-package migration and verification of the new publisher identity.
 
 The private package `ghcr.io/epicblackwolfz/scarlett-rs-ci` is provisioned from [the Dockerfile](ci/toolchain/Dockerfile), [installer](ci/toolchain/install.sh), [extraction toolchain recipe](ci/toolchain/install-extractor.sh) and version manifests. Only these inputs are sent to the builder. The recipe uses a digest-pinned Linux/amd64 base and checksum-verified release binaries. `task lint-container` runs pinned Hadolint and checks the base digest. `task verify` includes this check locally and in CI (native prerequisites also include ShellCheck). Product builds use exact stable Rust. Kani and Charon use their own pinned compilers only for verification; Aeneas's matching Lean libraries are isolated from the project's Lean toolchain. `task install-model-tools` provisions these dependencies on a native development machine.
 
@@ -67,13 +70,6 @@ Creusot releases the verifier and `creusot-std` from one [shared workspace versi
 | [ADR-011: Engineering gates](docs/adrs/ADR-011-engineering-gates.md) | [SPEC-005: Engineering acceptance](docs/specs/SPEC-005-engineering-gates.md) · [Contributor instructions](AGENTS.md) |
 | [ADR-012: Private CI toolchain](docs/adrs/ADR-012-ci-toolchain-image.md) | SPEC-005 ENG-08–11 |
 | [ADR-013: Telemetry publication](docs/adrs/ADR-013-telemetry-publication.md) | SPEC-001 ABI-01/04/05 |
+| [ADR-014: Solo-first delivery](docs/adrs/ADR-014-solo-first-delivery.md) | SPEC-001 ABI-02/05 · SPEC-003 APP-01–05 · SPEC-004 VER-04/05 |
 
-## Original plans
-
-| Baseline v1.0 document | Use it for |
-| --- | --- |
-| [01 — System Architecture](Scarlett-RS%20%26%20IronWave%20-%20Architecture%2C%20SPECs%20%26%20ADRs/01%20-%20System%20Architecture_%20Scarlett-RS%20%26%20IronWave.docx) | Layers, target workstation, workspace layout, M1–M5 |
-| [02 — Technical & Formal Verification SPECs](Scarlett-RS%20%26%20IronWave%20-%20Architecture%2C%20SPECs%20%26%20ADRs/02%20-%20Technical%20%26%20Formal%20Verification%20SPECs.docx) | SPEC-001 ABI, SPEC-002 USB/control, SPEC-003 applications, SPEC-004 verification and release metrics |
-| [03 — Architecture Decision Records](Scarlett-RS%20%26%20IronWave%20-%20Architecture%2C%20SPECs%20%26%20ADRs/03%20-%20Architecture%20Decision%20Records%20%28ADRs%29.docx) | Accepted ADR-001–009, including stock firmware, kernel isolation, and transport reuse |
-
-The originals are preserved as imported. Read them together with the linked amendments; the roadmap orders the work and the verification plan records what evidence will count.
+The [source history](docs/architecture.md#sources-and-precedence) identifies the original baseline and its subsequent amendments.

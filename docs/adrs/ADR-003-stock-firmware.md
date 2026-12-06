@@ -1,6 +1,6 @@
 # ADR-003 — Keep the Solo’s stock firmware
 
-**Accepted** · [Original ADR-003](../../README.md#original-plans)
+**Accepted** · [Source history](../architecture.md#sources-and-precedence)
 
 Use UAC2 and host-side vendor controls. Do not reverse-engineer or replace the XMOS firmware. An all-Rust firmware rewrite would require supporting a proprietary processor, add recovery risk, and offer no demonstrated latency benefit. This leaves analog controls and conversion behavior bounded by the existing hardware; bare-metal firmware belongs to IronWave.
 

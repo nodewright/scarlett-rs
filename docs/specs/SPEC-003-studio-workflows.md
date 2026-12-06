@@ -1,14 +1,16 @@
 # SPEC-003 — Studio workflows, CLI, UI and tuner
 
-**Accepted baseline:** original SPEC-003; ADR-007/008 and [P1-02/03](phase-1-clarifications.md). [Verification obligations](../planning/verification.md).
+**Accepted baseline:** ADR-007/008 as amended by [ADR-014](../adrs/ADR-014-solo-first-delivery.md) and [P1-02/03](phase-1-clarifications.md). [Reference session](../guides/ardour-nam-rig.md) · [Verification obligations](../planning/verification.md).
 
 | APP-01 profile | Rate / quantum / packing | Effective routing and controls |
 | --- | --- | --- |
-| Rocksmith 2014 | 48 kHz / 32 / 2 | Ch 2 dry mono → 32-bit PipeASIO + RS_ASIO; Ch 1 remains isolated. Inst on, direct monitor off by default. Report MSD state; profile activation cannot change it persistently. |
-| Guitar Rig / DAW | 96 kHz / 32 or 64 / 1 or 2 | Both inputs available, Inst on, Air optional, direct monitor off. |
-| Voice / streaming | 48 kHz / 64 / 4 | Mic, configurable Air, direct monitor on. |
+| Live guitar | 48 kHz / qualify 128 then 64 / observe effective packing when available | Ch 2 INST → Ardour → gate, NAM and cab if needed. Hardware Direct Monitor off; Ch 1 isolated; tuner taps dry Ch 2. |
+| DI recording | 48 kHz / qualify 128 then 64 / observe effective packing when available | Save Ch 2 before effects with optional processed monitoring; optionally record Ch 1 to an independent mic track. No mic in the amp path. |
+| Voice / restore | 48 kHz / 64 / 4 on the candidate | Mic, configurable Air and Direct Monitor on; leave the guitar processing path out. Restore the prior reversible control and graph state on exit. |
 
-- **APP-02 — One control interface.** CLI and GPUI expose the same supported operations, profiles and packing. CLI offers JSON telemetry; UI renders only supported device controls and identifies xruns. Test the same outcomes across Scarlett, simulated IronWave, unsupported controls and disconnect.
+Packing is a driver setting, not a PipeWire quantum. On the candidate, only select supported packing/depth pairs while idle and verify the applied pair. On stock, record unavailable controls as unavailable. No profile writes persistent MSD settings. The 48/32 and 96/32 driver benchmarks in VER-05 are separate from these musician profiles.
+
+- **APP-02 — One control interface.** CLI and GPUI expose the same supported operations, profiles and packing. CLI offers JSON telemetry; UI renders only supported device controls and identifies xruns. Compare outcomes for Solo, missing capabilities, unknown future bits and disconnect. Preserve old-client fixtures.
 - **APP-03 — Profile switch.** A successful switch means effective hardware and PipeWire settings and routes agree with the profile. For busy streams, device loss or partial graph failure, never claim success; restore reversible state or report the residual configuration. Specify quiescing, retry and concurrent-switch behavior before implementation. Prove the transaction model once defined, inject failures in the real coordinator, then run live playtests.
 - **APP-04 — Pitch.** Tap dry Ch 2 without interrupting other apps. YIN/MPM with interpolation, A4=440 Hz configurable and drop presets. Prove numeric bounds/termination; measure ±0.1 cent on steady E1–E6 input, <15 ms tracking/display delay **after lock**, and report cold acquisition separately.
 - **APP-05 — Display.** Strobe and jitter display target 60–120 FPS including 120 on a suitable display; <1% CPU on the target Ryzen under streaming load. No telemetry syscall per frame. Measure the actual GUI/graph, including frame times and CPU accounting. Synthetic UI tests cannot establish these metrics.
