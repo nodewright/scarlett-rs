@@ -4,6 +4,8 @@ mod counted;
 pub use counted::{ClockReadError, CountedClockReader};
 mod pcm;
 pub use pcm::SoloPcmRates;
+mod confirmation;
+pub use confirmation::RateConfirmation;
 
 use crate::SoloStreamClock;
 use crate::solo_control::{
