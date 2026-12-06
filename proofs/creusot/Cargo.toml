@@ -10,6 +10,7 @@ publish = false
 path = "lib.rs"
 
 [dependencies]
+audio-proto = { path = "../../crates/audio-proto" }
 creusot-std = { version = "=0.16.0", default-features = false, features = ["creusot-deps"] }
 
 [lints.rust]

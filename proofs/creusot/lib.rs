@@ -14,6 +14,25 @@ pub mod solo_rate;
 use creusot_std::prelude::*;
 use solo_rate::solo_playback_packet_bytes;
 
+pub mod rx_intervals {
+    include!("../../crates/audio-core/src/rx_jitter/intervals.rs");
+
+    /// Two publications with no intervening completion see the same group.
+    #[cfg_attr(creusot, ensures(result))]
+    pub fn repeated_interval_snapshot(first: u64, second: u64) -> bool {
+        let mut totals = IntervalTotals::default();
+        totals.record(first);
+        totals.record(second);
+        match (totals.snapshot(), totals.snapshot()) {
+            (None, None) => true,
+            (Some(a), Some(b)) => {
+                a.last == b.last && a.min == b.min && a.max == b.max && a.mean == b.mean
+            }
+            _ => false,
+        }
+    }
+}
+
 /// Check the exact-fill case as a caller of the internal production helper:
 /// neither half of a wrapping grant has any writable bytes left afterwards.
 #[cfg_attr(creusot, requires(payload@.len() == first@.len() + second@.len()))]

@@ -201,6 +201,7 @@ tasks:
         out=$(mktemp -d "$PWD/target/quality/codec.XXXXXX")
         trap 'rm -rf "$out"' EXIT
         ln -s "$PWD/crates" "$out/crates"
+        ln -s "$PWD/Cargo.toml" "$out/Cargo.toml"
         mkdir -p "$out/proofs/creusot"
         cp proofs/creusot/{Cargo.toml,Cargo.lock,lib.rs,why3find.json} "$out/proofs/creusot/"
         cd "$out/proofs/creusot"
@@ -239,6 +240,8 @@ tasks:
         test -s "$position/impl_PcmPosition/new.coma"
         test -s "$position/impl_PcmPosition/position.coma"
         test -s "$position/impl_PcmPosition/complete.coma"
+        test -s verif/solo_control_proof_rlib/rx_intervals/impl_IntervalTotals/snapshot.coma
+        test -s verif/solo_control_proof_rlib/rx_intervals/repeated_interval_snapshot.coma
         test -s verif/solo_control_proof_rlib/exact_capture_fill.coma
         test -s "$root/clock_range/solo_clock_range_supports.coma"
         test -s "$root/clock_range/complete_table.coma"
