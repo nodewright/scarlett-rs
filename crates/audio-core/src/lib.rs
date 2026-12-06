@@ -15,6 +15,7 @@ pub use configuration::{
 };
 pub mod direct_monitor;
 pub mod easy_start;
+pub mod input_peaks;
 pub mod lifecycle;
 pub mod packing;
 pub mod pcm_position;
