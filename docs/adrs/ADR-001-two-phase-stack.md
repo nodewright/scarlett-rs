@@ -1,6 +1,6 @@
 # ADR-001 — Build Scarlett first; keep the host stack transport-independent
 
-**Accepted** · [Architecture baseline and original ADR-001](../../README.md#original-plans)
+**Historical delivery scope; superseded by [ADR-014](ADR-014-solo-first-delivery.md).** The capability and wire compatibility requirements remain. [Source history](../architecture.md#sources-and-precedence).
 
 The Solo is available for daily use and bench testing. Starting with the RK3588 board would make host development depend on PCB fabrication, analog validation and firmware bring-up. A Scarlett-only application would instead incur a second implementation.
 

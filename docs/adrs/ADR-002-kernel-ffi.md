@@ -1,6 +1,6 @@
 # ADR-002 — Out-of-tree Rust kernel module with an audited FFI boundary
 
-**Accepted** · [Original ADR-002](../../README.md#original-plans)
+**Accepted** · [Source history](../architecture.md#sources-and-precedence)
 
 The design needs USB isochronous scheduling and native ALSA PCM without a second audio bridge. Implement `snd-scarlett-rs` for a pinned Rust-enabled Linux 7.x kernel. Keep raw USB, ALSA and miscdevice bindings in `driver/snd-scarlett-rs/src/ffi/`, behind safe interfaces with explicit ownership, cancellation and mapping lifetimes. Forbid owned unsafe code elsewhere.
 

@@ -1,6 +1,6 @@
 # ADR-008 — Native GPUI surface and a scriptable Rust CLI
 
-**Accepted** · [Original ADR-008](../../README.md#original-plans)
+**Accepted** · [Source history](../architecture.md#sources-and-precedence)
 
 Use `scarlettctl` for headless control/JSON and `scarlett-ui` for KDE/Wayland. Share control semantics and the protocol crate; isolate pitch estimation in `tuner-dsp`. Use GPUI entities for device state, actions for shortcuts and custom GPU rendering for the strobe and histogram. Pin GPUI revisions.
 

@@ -1,6 +1,6 @@
 # ADR-006 — Configurable URB packing and bounded packet pacing
 
-**Accepted; partially superseded by [ADR-010](ADR-010-solo-clock-selection.md)** · [Original ADR-006](../../README.md#original-plans)
+**Accepted; partially superseded by [ADR-010](ADR-010-solo-clock-selection.md)** · [Source history](../architecture.md#sources-and-precedence)
 
 Allow 1, 2 or 4 microframes per URB and change packing only while idle. Larger batches reduce completion overhead at the cost of latency; fixing all URBs at one microframe eliminates that tradeoff. Use a verified ring and bound each packet by its endpoint and frame geometry independently of batching.
 
