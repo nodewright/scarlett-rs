@@ -746,7 +746,7 @@ On x86-64, Kani checked arbitrary `u64` epoch and retired totals for either orde
 
 ### Reserving the final telemetry generation — ABI-04
 
-[`Publication::next`](../../crates/audio-core/src/telemetry_sequence.rs) plans the writing and stable generations from the last committed even generation. `Sample` and `Reset` leave room for a later `Detach`; only `Reset` increments the epoch. The [page round trip](../../crates/audio-core/tests/telemetry_sequence.rs) failed at `383859d` when an ordinary sample consumed the last even generation. The unchanged test publishes the final `Detached` image and checks that the reader refuses a copy spanning the preceding generation.
+[`Publication::next`](../../crates/audio-core/src/telemetry_sequence.rs) plans the writing and stable generations from the last committed even generation. `Sample` and `Reset` leave room for a later `Detach`; only `Reset` increments the epoch. The [page round trip](../../crates/audio-core/tests/telemetry_sequence.rs) failed at `383859d` and again at `bd921d3` on the merged input-peak base when an ordinary sample consumed the last even generation. The unchanged test publishes the final `Detached` image and checks that the reader refuses a copy spanning the preceding generation.
 
 On x86-64, Kani checked every `u64` generation/epoch pair and all three operations against widened arithmetic, including a subsequent detach after every admitted live operation. No counter, page or hardware reference is modified by planning. The publisher must still use the last committed values for that attachment, serialize updates, order the mapped stores and reset acknowledgement, and prevent reuse of a detached page.
 

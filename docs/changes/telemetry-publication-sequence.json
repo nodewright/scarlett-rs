@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "383859de8c8140d1894807006f6932b77e476fe0",
+  "red": "bd921d36e43f6b577268f2c28854825e31a64a93",
   "paths": ["crates/audio-core/src/lib.rs", "crates/audio-core/src/telemetry_sequence.rs"],
   "package": "audio-core",
   "suite": "telemetry_sequence",
