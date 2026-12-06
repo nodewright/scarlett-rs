@@ -229,6 +229,7 @@ tasks:
         test -s "$root/clock_frequency_request.coma"
         test -s "$root/clock_write/clock_frequency_write.coma"
         test -s "$root/decode_solo_clock_rate.coma"
+        test -s verif/solo_control_proof_rlib/solo_rate/solo_nominal_q16_16.coma
         test -s verif/solo_control_proof_rlib/solo_rate/solo_playback_packet_bytes.coma
         clock=verif/solo_control_proof_rlib/solo_rate/synchronous_playback/impl_SoloPlaybackClock
         test -s "$clock/new.coma"
