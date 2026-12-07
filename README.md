@@ -82,5 +82,6 @@ Creusot releases the verifier and `creusot-std` from one [shared workspace versi
 | [ADR-012: Private CI toolchain](docs/adrs/ADR-012-ci-toolchain-image.md) | SPEC-005 ENG-08–11 |
 | [ADR-013: Telemetry publication](docs/adrs/ADR-013-telemetry-publication.md) | SPEC-001 ABI-01/04/05 |
 | [ADR-014: Solo-first delivery](docs/adrs/ADR-014-solo-first-delivery.md) | SPEC-001 ABI-02/05 · SPEC-003 APP-01–05 · SPEC-004 VER-04/05 |
+| [ADR-015: Live-guitar profile switch](docs/adrs/ADR-015-live-guitar-profile-switch.md) | [SPEC-003 APP-03](docs/specs/SPEC-003-studio-workflows.md#live-guitar-switch--app-03) |
 
 The [source history](docs/architecture.md#sources-and-precedence) identifies the original baseline and its subsequent amendments.
