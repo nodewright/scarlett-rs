@@ -1,0 +1,15 @@
+{
+  "kind": "characterization",
+  "red": "5fa38efef7a23b4efc9899077a27a1932fc2a47c",
+  "paths": ["crates/audio-core/src/easy_start.rs"],
+  "package": "audio-core",
+  "suite": "easy_start",
+  "test": "probe_and_each_profile_only_observe",
+  "failure": "",
+  "adr": "docs/adrs/ADR-014-solo-first-delivery.md",
+  "spec": "docs/specs/SPEC-003-studio-workflows.md",
+  "criterion": "APP-01",
+  "rationale": "The existing handler grants persistent disable solely to ConfirmDisable. The characterization checkpoint adds names for all three musician profiles to SelectProfile and exercises them against the real handler; no policy branch or effect changes. The test replays at that checkpoint and on the candidate. The existing required proof now explicitly reaches each new profile on a supported Solo with Easy Start enabled.",
+  "proofs": ["easy_start::proofs::persistent_disable_requires_confirmation_support_and_observed_on"],
+  "empirical": "The backend supplies serialized capabilities and fresh observations for one attachment. This checks the policy call, not the live CLI, hardware persistence or an actual persistent write."
+}
