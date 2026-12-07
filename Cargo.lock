@@ -12,3 +12,10 @@ dependencies = [
 [[package]]
 name = "audio-proto"
 version = "0.1.0"
+
+[[package]]
+name = "scarlettctl"
+version = "0.1.0"
+dependencies = [
+ "audio-proto",
+]
