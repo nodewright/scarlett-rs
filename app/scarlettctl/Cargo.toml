@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 audio-proto = { path = "../../crates/audio-proto" }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [lints]
 workspace = true
