@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "f114a38c52c48805840ce61b15f07cd4b99e83b2",
+  "red": "23401a872ceaa0269911cfabd2b3502776b8ed55",
   "paths": [
     "app/scarlettctl/src/main.rs",
     "app/scarlettctl/src/profile.rs",
