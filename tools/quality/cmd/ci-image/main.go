@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const repository = "ghcr.io/epicblackwolfz/scarlett-rs-ci"
+const repository = "ghcr.io/nodewright/scarlett-rs-ci"
 const platform = "linux/amd64"
 const label = "org.scarlett-rs.toolchain-key"
 

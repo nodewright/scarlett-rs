@@ -1,5 +1,5 @@
 FROM docker.io/library/golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28
-LABEL org.opencontainers.image.source="https://github.com/EpicBlackWolfZ/Scarlett-RS"
+LABEL org.opencontainers.image.source="https://github.com/nodewright/scarlett-rs"
 
 # The build command supplies only the allowlisted provisioning files.
 COPY Dockerfile install.sh install-extractor.sh install-creusot.sh versions.env go-version rust-toolchain.toml lean-toolchain /opt/recipe/

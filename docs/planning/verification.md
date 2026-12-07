@@ -794,7 +794,11 @@ The repository has no configured remote at qualification time. These are local r
 
 ### CI toolchain qualification (ENG-08–11)
 
-The repository is now private on GitHub. The [original hosted run](https://github.com/nodewright/scarlett-rs/actions/runs/46312033865) at `4fea6bf` spent **19m 21s** from the start of Task/Lean bootstrap through Kani installation. Its verification step was terminated during Kani; this is a setup baseline, not a successful hosted proof result.
+While the repository was private, the [original hosted run](https://github.com/nodewright/scarlett-rs/actions/runs/46312033865) at `4fea6bf` spent **19m 21s** from the start of Task/Lean bootstrap through Kani installation. Its verification step was terminated during Kani; this is a setup baseline, not a successful hosted proof result.
+
+On December 7 the public repository's [PR runner](https://github.com/nodewright/scarlett-rs/actions/runs/47892857351) reached GHCR but found no published image at the previous owner and input key. A [read-only hosted metadata check](https://github.com/nodewright/scarlett-rs/actions/runs/47893427930) returned 404 for the old owner's package and 200 for `nodewright/scarlett-rs-ci`, with `visibility: private` and `repository: nodewright/scarlett-rs`. Correcting the OCI source label changes the provisioning key to `0c531b686680bf74522e8d788d73d4965ab5916992b27ee9fe3a0e244ae49dec`. Publication by trusted `main` and full verification of its digest remain open in [#142](https://github.com/nodewright/scarlett-rs/issues/142).
+
+The [December 2 full hosted gate](https://github.com/nodewright/scarlett-rs/actions/runs/46898452457) passed at `1b969a04` with manifest `sha256:937b016d51d3a4c0d3a382ea33b21658fff984719a13b41db63eaa4527e0b9b9`. It is historical evidence for those pins. Reverting the owner name alone would restore the broken lookup. For subsequent provisioning rollbacks, retain the first passing key, digest and source revision under the current owner and restore the corresponding inputs per [ADR-012](../adrs/ADR-012-ci-toolchain-image.md).
 
 The [trusted publisher](https://github.com/nodewright/scarlett-rs/actions/runs/46317747390/job/141518452242) pushed manifest `sha256:5660a6122c84d54494a99f835046b622b2b787dde78ec9bab95bfef949cdf0e4` for the input key below. The run was canceled after GHCR acknowledged the manifest. Hosted verification now [requires a published image](../../README.md#ci-toolchain-image).
 
