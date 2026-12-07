@@ -1,7 +1,10 @@
 name: Engineering acceptance
 on:
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: '17 3 * * *'
   release:
@@ -48,6 +51,15 @@ jobs:
       - name: Select review base for a nightly or release verification
         if: github.event_name == 'schedule' || github.event_name == 'release'
         run: echo "QUALITY_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
+      - name: Select review base for a manual branch verification
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -eu
+          base=$(git merge-base HEAD "refs/remotes/origin/$QUALITY_DEFAULT_BRANCH")
+          if [[ $base == "$(git rev-parse HEAD)" ]]; then
+            base=$(git rev-parse HEAD^1)
+          fi
+          echo "QUALITY_BASE=$base" >> "$GITHUB_ENV"
       - name: Check verification disk capacity
         run: |
           mode=verify
