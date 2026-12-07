@@ -144,3 +144,40 @@ fn rejects_inactive_links_missing_objects_and_attachment_replacement() {
     let (ok, report) = f.run();
     assert!(!ok && !report.contains("inst=on") && !report.contains("matches-reference"));
 }
+
+#[test]
+fn follows_the_channel_split_even_when_the_ardour_links_look_correct() {
+    let f = Fixture::new();
+    f.write(
+        "graph",
+        &DUMP.replace("\"output-port-id\":86", "\"output-port-id\":76"),
+    );
+    let (ok, report) = f.run();
+    assert!(
+        !ok && report.contains("split-input=other-source"),
+        "detect Ch 1 wired into the Ch 2 split"
+    );
+    f.write(
+        "graph",
+        &DUMP.replace(
+            "\"target.object\":\"alsa_input.fake\"",
+            "\"target.object\":\"other\"",
+        ),
+    );
+    assert!(f.run().1.contains("split-input=unknown"));
+}
+
+#[test]
+fn does_not_use_a_foreign_control_or_a_previous_clock_sample() {
+    let f = Fixture::new();
+    f.write(
+        "inst",
+        &INST.replace("Line In 2 Level Capture Enum", "Other control"),
+    );
+    f.write(
+        "top",
+        &(TOP.to_owned() + "S ID QUANT RATE WAIT BUSY W/Q B/Q ERR FORMAT NAME\n"),
+    );
+    let (ok, report) = f.run();
+    assert!(!ok && report.contains("inst=unknown") && report.contains("quantum=unknown"));
+}
