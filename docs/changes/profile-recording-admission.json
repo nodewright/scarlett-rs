@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "ef93a5afc64b8371a9d02aff2f6db14149daf91d",
+  "red": "8255608dbde0494c3984350a9494dee972d7783d",
   "paths": ["app/scarlettctl/src/main.rs", "app/scarlettctl/src/profile.rs", "app/scarlettctl/src/simulation.rs"],
   "package": "scarlettctl",
   "suite": "recording_admission",

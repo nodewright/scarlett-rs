@@ -1,6 +1,6 @@
 {
   "kind": "behavior",
-  "red": "dc7b3201cf5ebfba3bdad131603c3c01819f47da",
+  "red": "56f40cd56cec041d5a89bcc0bebb772569428483",
   "paths": ["app/scarlettctl/src/main.rs", "app/scarlettctl/src/status.rs", "app/scarlettctl/src/status/graph.rs"],
   "package": "scarlettctl",
   "suite": "stock_status",
