@@ -17,7 +17,7 @@ These are closed issue counts, not percentages of engineering effort. The [verif
 
 ## Start here
 
-1. [Next up: December 7–14](docs/planning/roadmap.md#next-up-december-714-2026) — stock Ardour session, live-guitar CLI design, then the duplex review. The roadmap also lists the milestone exit criteria.
+1. [Next up: December 7–14](docs/planning/roadmap.md#next-up-december-714-2026) — short guest driver experiments, the stock Ardour reference, and live-guitar controls. The roadmap also lists the milestone exit criteria.
 2. [Hardware baseline](docs/planning/hardware-baseline.md) — what this Solo actually reports, how to reproduce the observations, and which measurements are still needed.
 3. [Verification plan](docs/planning/verification.md) — SPEC-004 obligations, evidence boundaries, and bench release criteria.
 4. [ADR-010: Solo clock selection](docs/adrs/ADR-010-solo-clock-selection.md) and [Phase 1 clarifications](docs/specs/phase-1-clarifications.md) — decisions from the review. In particular, do not build playback around mandatory capture feedback.
