@@ -1,0 +1,22 @@
+{
+  "kind": "behavior",
+  "red": "41d1b3359148cefa3e48286a163050ca019f63f7",
+  "paths": [
+    "app/scarlettctl/src/main.rs",
+    "app/scarlettctl/src/profile.rs",
+    "app/scarlettctl/src/simulation.rs"
+  ],
+  "package": "scarlettctl",
+  "suite": "live_guitar",
+  "test": "routing_failure_restores_inst_without_reporting_success",
+  "failure": "failed routing must undo the accepted Inst switch",
+  "adr": "docs/adrs/ADR-015-live-guitar-profile-switch.md",
+  "spec": "docs/specs/SPEC-003-studio-workflows.md",
+  "criterion": "APP-03",
+  "rationale": "An explicit simulation runs the live-guitar switch on one reserved attachment. When routing fails after the Inst change and a partial graph update, compensate attempted writes in reverse order, read back the result, and exit unsuccessfully even when fully restored.",
+  "proofs": [
+    "profile::proofs::switch_respects_admission_and_verifies_the_complete_profile",
+    "profile::proofs::failed_switch_reports_observed_recovery_including_partial_graph_application"
+  ],
+  "empirical": "The CLI integration suite checks parsing, exit status, reports and a held mutex. The proofs exercise the transaction body and the in-memory backend. They assume an exclusive lease and do not establish OS-level admission, attachment identity after replug, device ioctl behavior, live graph readback, or uninterrupted audio."
+}
