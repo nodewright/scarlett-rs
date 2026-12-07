@@ -1,0 +1,14 @@
+[
+  {"id":0,"type":"PipeWire:Interface:Core","info":{"cookie":150}},
+  {"id":46,"type":"PipeWire:Interface:Device","info":{"props":{"device.api":"alsa","device.bus":"usb","device.vendor.id":"0x1235","device.product.id":"0x8211","alsa.driver_name":"snd_usb_audio","api.alsa.card":3,"device.bus-path":"test-port","object.serial":46}}},
+  {"id":65,"type":"PipeWire:Interface:Node","info":{"props":{"device.id":46,"node.name":"alsa_input.fake","object.serial":65,"api.alsa.split.parent":true,"api.alsa.pcm.stream":"capture","api.alsa.pcm.card":3}}},
+  {"id":60,"type":"PipeWire:Interface:Node","info":{"props":{"device.id":46,"api.alsa.pcm.stream":"capture","api.alsa.split.position":"[AUX1]","media.class":"Audio/Source","api.alsa.pcm.card":3,"object.serial":60}}},
+  {"id":98,"type":"PipeWire:Interface:Node","info":{"props":{"node.name":"ardour","client.api":"jack","object.serial":1902}}},
+  {"id":75,"type":"PipeWire:Interface:Port","info":{"direction":"output","props":{"node.id":60,"port.name":"capture_MONO","audio.channel":"MONO"}}},
+  {"id":76,"type":"PipeWire:Interface:Port","info":{"direction":"output","props":{"node.id":65,"port.name":"capture_AUX0"}}},
+  {"id":66,"type":"PipeWire:Interface:Port","info":{"direction":"input","props":{"node.id":98,"port.name":"Guitar DI/audio_in 1"}}},
+  {"id":67,"type":"PipeWire:Interface:Port","info":{"direction":"output","props":{"node.id":98,"port.name":"Guitar DI/audio_out 1"}}},
+  {"id":68,"type":"PipeWire:Interface:Port","info":{"direction":"input","props":{"node.id":98,"port.name":"Guitar Monitor/audio_in 1"}}},
+  {"id":152,"type":"PipeWire:Interface:Link","info":{"state":"active","input-node-id":98,"input-port-id":66,"output-node-id":60,"output-port-id":75}},
+  {"id":150,"type":"PipeWire:Interface:Link","info":{"state":"active","input-node-id":98,"input-port-id":68,"output-node-id":98,"output-port-id":67}}
+]
