@@ -96,6 +96,18 @@ Dividing peak offset by the **effective** rate gives client-to-client physical r
 3. Inventory vendor operations using public references and observed behavior. Separate “readable”, “writable”, “persistent”, and “unknown”; leave undocumented capabilities unadvertised until verified. Skip persistent writes during discovery.
 4. Reserve the guest exclusively for the Solo when testing the new driver. Exercise disconnect, teardown and rebind there before any host trial. No physical stream, passthrough, unbind, persistent write or benchmark was part of the planning inspection.
 
+### Upstream Scarlett tools and the stock comparison
+
+Geoffrey Bennett’s Scarlett mixer support is part of the stock Linux USB audio stack (see [the kernel source][mixer]). The three companion repositories serve different purposes:
+
+| Reference | What we can learn for the Solo 3rd Gen |
+| --- | --- |
+| [`alsa-scarlett-gui`: Solo/2i2 controls](https://github.com/geoffreybennett/alsa-scarlett-gui/blob/092a3a009c2f5b43c902457be5222d47a51cf5e4/docs/iface-small.md) | Compare control names, choices and front-panel behavior. The [Gen 3 Solo demo state](https://github.com/geoffreybennett/alsa-scarlett-gui/blob/092a3a009c2f5b43c902457be5222d47a51cf5e4/demo/Scarlett%20Gen%203%20Solo.state#L886-L995) contains more than one card. Its `state.USB_1` block matches our stock observations: firmware `1605`, input **2** Line/Inst and a boolean Direct Monitor. The first block describes a different control set. Select by device identity; neither a demo card name nor its saved values establish live state. |
+| [`scarlett2`: firmware management CLI](https://github.com/geoffreybennett/scarlett2/blob/c8eba1425e7162fb76ce3df42090b6b10482cae1/README.md) | Its Solo example distinguishes the running firmware version from versions available for USB product `8211`. Useful vocabulary for diagnostics. Audio streaming and Ardour routing are outside this tool’s job. |
+| [`scarlett2-firmware`: image catalog](https://github.com/geoffreybennett/scarlett2-firmware/tree/a81d62812903cddde15f6d84d07152802cab10b2/firmware) | The `1235-8211-1605` entry agrees with the ID and version reported on our bench. That is a version cross-check, not a byte comparison with the installed firmware. The images have [Focusrite’s license](https://github.com/geoffreybennett/scarlett2-firmware/blob/a81d62812903cddde15f6d84d07152802cab10b2/LICENSE.Focusrite); [ADR-003](../adrs/ADR-003-stock-firmware.md) keeps the existing firmware for the driver comparison. |
+
+Use the GUI as the reference for operating the Solo’s controls, and `snd-usb-audio` as the reference for streaming. For the musician workflow, compare whether a switch gives Ardour an isolated Ch 2 DI, preserves tone and levels, and restores the starting controls on failure. For performance, compare ordered duplex, xruns across fresh starts, and [physical round-trip latency](#stock-analog-round-trip-latency--2026-12-02). Replay the same saved dry take through NAM at 48 kHz / 128 frames on both drivers; measure processed monitoring separately from dry loopback ([VER-05](../specs/SPEC-004-verification-and-release.md)). A control-panel feature list gives no latency or reliability result.
+
 ### Vendor control provenance — Solo Gen 3
 
 Source for [P1-01/02](../specs/phase-1-clarifications.md): upstream Linux **v7.3**, [`sound/usb/mixer_scarlett2.c`][mixer], commit `c03c1a14507dfaf8b856c2608f9ac216021fc222` (blob `ed5fe746d4385631a71f715d6224b05651057e33`, SPDX `GPL-2.0`). The [USB ID table][id] selects `solo_gen3_info` for `1235:8211`; its [device entry][solo] selects the [Gen 3a config map][gen3a]. This identifies a source for the wire facts. It is not a trace of the distribution kernel or clearance to redistribute its implementation.
