@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   publish:
     name: Publish trusted main toolchain
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'EpicBlackWolfZ/Scarlett-RS'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'nodewright/scarlett-rs'
     concurrency:
       group: scarlett-toolchain-publisher
       cancel-in-progress: false
@@ -35,7 +35,7 @@ jobs:
           export DOCKER_CONFIG="$RUNNER_TEMP/publisher-auth"
           trap 'rm -f "$DOCKER_CONFIG/config.json"' EXIT
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          url="$GITHUB_API_URL/users/EpicBlackWolfZ/packages/container/scarlett-rs-ci"
+          url="$GITHUB_API_URL/users/nodewright/packages/container/scarlett-rs-ci"
           metadata="$RUNNER_TEMP/package.json"
           status=$(curl --silent --show-error --output "$metadata" --write-out '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "$url")
           check_package() {

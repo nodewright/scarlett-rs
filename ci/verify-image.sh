@@ -4,7 +4,7 @@ set -euo pipefail
 # host toolchain or dependencies. The gate itself uses Go pinned in the image.
 export GO111MODULE=off GOTOOLCHAIN=local
 if [[ -n ${PUBLISHED_IMAGE:-} ]]; then
-    [[ $PUBLISHED_IMAGE =~ ^ghcr\.io/epicblackwolfz/scarlett-rs-ci@sha256:[a-f0-9]{64}$ ]]
+    [[ $PUBLISHED_IMAGE =~ ^ghcr\.io/nodewright/scarlett-rs-ci@sha256:[a-f0-9]{64}$ ]]
     docker pull --platform linux/amd64 "$PUBLISHED_IMAGE"
     image=$PUBLISHED_IMAGE
 else
