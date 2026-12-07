@@ -21,6 +21,23 @@ Stock reclaim (VER-04): the [duplex regression](../../tools/quality/cmd/stock-so
 
 Guest stock comparison (VER-04): at `015c621` the [fixture tests](../../tools/quality/cmd/guest-init/virtual_audio_test.go) accepted incomplete bindings, a remaining owner after release, and an extra connected port before enumeration. The same tests check both interfaces independently with absent, stock, foreign and dangling driver links. Skipping the streaming interface or ignoring an extra connected port fails the respective test. The [virtual-audio task](../../test/virtme/README.md#stock-comparison-on-virtual-audio) checks both bindings across two module loads and unloads, then exercises the extra-port refusal in another boot. These observations provide a stock baseline for guest probe tests, independent of physical handoff.
 
+### Capture DMA reuse — short guest duplex
+
+The [previous guest experiment](https://github.com/nodewright/scarlett-rs/issues/76#issuecomment-7476614945) linked product `0436f466` and replayed the synthetic Solo fixture at `75f59891`. Its four-second control was reproduced with the same module and initramfs. In the separate guest adapter, `b54a78c` sampled the capture request's DMA flags at xHCI enqueue, after USB core mapping, and compared the count to first-descriptor events, accepted requests, givebacks and retirements. Requiring pre-mapped buffers failed (`capture still maps transfers at enqueue`). `b589619` allocated coherent buffers at capture prepare and freed them after callback and worker join. Playback's streaming DMA path was unchanged.
+
+Four cold guest boots used 48 kHz, 32-frame periods, 1,024-frame buffers, four packets per request, six slots per direction, four vCPUs and 2 GiB guest RAM. All four passed the same strict client and peer checks: 192,000 ordered frames each way, no capture queue overflows or underflows, exact playback drain, all accepted requests retired. The controller census and the guest request count agreed on every boot.
+
+| Boot order | Streaming / pre-mapped capture enqueues | Capture ring gaps in controller replay | ≥125 µs: submit entry → enqueue / enqueue → first descriptor trace |
+| --- | ---: | ---: | ---: |
+| Original buffers + observer | 8,127 / 0 | 12 | 8 / 2,061 |
+| Reused buffers + observer | 0 / 8,129 | 9 | 2 / 3,589 |
+| Reused buffers + observer | 0 / 8,128 | 0 | 4 / 2,088 |
+| Original buffers + observer | 8,129 / 0 | 7 | 5 / 2,160 |
+
+On the first reuse boot, all nine final incomplete descriptor observations occurred **after the matching request reached controller enqueue and before its microframe-index read was handled**. Per-request capture DMA mapping is therefore unnecessary for this short-run gap. These are elapsed guest intervals, not CPU or lock-wait times. Neither the gaps nor the timing thresholds counted lost samples in these runs; the [earlier long-run frame losses](https://github.com/nodewright/scarlett-rs/issues/76#issuecomment-7476614945) remain unexplained.
+
+The active-capture removal fixture initially failed at frame zero on *both* the original and changed modules: the capture-only peer starts its sequence at zero, while the client expected the duplex origin `0xfff000`. Fixture `2858d18` supplies the mode's known origin and retains both channel checks. With the same candidate module, synthetic removal then joined 214 accepted capture requests (214 callbacks and retirements, zero URBs in use) and passed teardown. A fresh duplex run still checked the nonzero origin across wrap and all 8,126 capture enqueues were pre-mapped. These results concern the experimental guest module (SHA-256 `233b6963cd6bbf2c5b70b51ff419d82183156a5d8221bc9d2df996ecb842f3c8`), not a module installed on the host. Partial prepare failure and physical DMA, timing and recovery need separate evidence.
+
 ### Simulated live-guitar switch — APP-03
 
 The [CLI tests](../../app/scarlettctl/tests/live_guitar.rs) invoke the executable with a fresh in-memory Solo. On red `41d1b33`, `routing_failure_restores_inst_without_reporting_success` failed because Inst was never restored. On the implementation, the refused graph write changes the rate before returning failure. The command restores the graph and Inst, reports the original effective values, and exits nonzero. Separate cases cover a recording, a held switch mutex, missing support, unreadable controls, a lost attachment and refused compensation.
