@@ -15,7 +15,7 @@ const USAGE: &str = "Usage: scarlettctl status
        scarlettctl profile live-guitar --simulate [SCENARIO]
 status compares stock ALSA controls, the running graph clock and the reference session's direct guitar links.
 The profile command uses a fresh simulated Solo; no audio device or session is opened.
-Scenarios: ready (default), matched, recording, recording-matched, contended,
+Scenarios: ready (default), matched, recording, recording-matched, recording-unknown, contended,
            unsupported, unreadable, route-failure, ignored-write, rollback-failure, disconnect";
 
 fn on_off(value: Option<bool>) -> &'static str {

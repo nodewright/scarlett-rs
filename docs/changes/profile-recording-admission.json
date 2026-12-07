@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "c759e4ac615db6d3504a34989886c54a94be1b7f",
+  "paths": ["app/scarlettctl/src/main.rs", "app/scarlettctl/src/profile.rs", "app/scarlettctl/src/simulation.rs"],
+  "package": "scarlettctl",
+  "suite": "recording_admission",
+  "test": "unknown_recording_state_cannot_authorize_a_profile_write",
+  "failure": "unknown recording admission must be reported before a change",
+  "adr": "docs/adrs/ADR-015-live-guitar-profile-switch.md",
+  "spec": "docs/specs/SPEC-003-studio-workflows.md",
+  "criterion": "APP-03",
+  "rationale": "A backend that cannot exclude a recording under its lease must be able to decline permission explicitly. When changes would be required this is unavailable, with zero attempted writes. A positively observed active take is busy. A previously verified no-op still needs neither admission nor a setter.",
+  "proofs": ["profile::proofs::switch_respects_admission_and_verifies_the_complete_profile"],
+  "empirical": "The CLI regression checks the report and status code. The backend must enforce a positive not-recording answer throughout the switch. Observing an idle PCM or a stopped transport does not provide this lifetime guarantee."
+}

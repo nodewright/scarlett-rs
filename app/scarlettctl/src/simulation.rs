@@ -14,7 +14,7 @@ pub(crate) enum Fault {
 
 pub(crate) struct Solo {
     pub caps: DeviceCaps,
-    pub recording: bool,
+    pub recording: Option<bool>,
     pub controls: ControlReadback,
     pub graph: Graph,
     pub fault: Fault,
@@ -26,7 +26,7 @@ impl Solo {
     pub fn ready() -> Self {
         Self {
             caps: DeviceCaps(CAP_INST_HIZ | CAP_DIRECT_MONITOR),
-            recording: false,
+            recording: Some(false),
             controls: ControlReadback {
                 air_enabled: Some(false),
                 inst_enabled: Some(false),
@@ -53,9 +53,10 @@ impl Solo {
                 solo.controls.inst_enabled = Some(true);
                 solo.controls.direct_monitor_enabled = Some(false);
                 solo.graph = LIVE_GRAPH;
-                solo.recording = name == "recording-matched";
+                solo.recording = Some(name == "recording-matched");
             }
-            "recording" => solo.recording = true,
+            "recording" => solo.recording = Some(true),
+            "recording-unknown" => solo.recording = None,
             "unsupported" => solo.caps = DeviceCaps(CAP_INST_HIZ),
             "unreadable" => solo.controls.inst_enabled = None,
             "ignored-write" => solo.fault = Fault::IgnoreInst,
@@ -79,7 +80,7 @@ impl Backend for Solo {
         self.caps
     }
 
-    fn recording(&self) -> bool {
+    fn recording(&self) -> Option<bool> {
         self.recording
     }
 

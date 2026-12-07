@@ -77,7 +77,9 @@ impl Observation {
 /// The lease covers recording admission, both types of write and independent reads.
 pub(crate) trait Backend {
     fn capabilities(&self) -> DeviceCaps;
-    fn recording(&self) -> bool;
+    /// `Some(false)` means recording has been excluded for the duration of this
+    /// lease. A stopped clock or an unlocked sample is insufficient: return `None`.
+    fn recording(&self) -> Option<bool>;
     fn observe(&self) -> Observation;
     /// An acknowledgement does not prove application; a refusal may follow a partial write.
     fn request(&mut self, setting: Setting) -> bool;
@@ -116,8 +118,10 @@ fn apply(backend: &mut impl Backend) -> Outcome {
     if before == LIVE {
         return Outcome::Verified(before);
     }
-    if backend.recording() {
-        return Outcome::Busy;
+    match backend.recording() {
+        Some(false) => (),
+        Some(true) => return Outcome::Busy,
+        None => return Outcome::Unavailable,
     }
 
     let mut undo = [None; 3];
@@ -184,7 +188,10 @@ mod proofs {
         } else if before.inst.is_none() || before.direct_monitor.is_none() {
             assert_eq!(outcome, Outcome::Unavailable);
             assert_eq!(writes, 0);
-        } else if before != target && solo.recording {
+        } else if before != target && solo.recording.is_none() {
+            assert_eq!(outcome, Outcome::Unavailable);
+            assert_eq!(writes, 0);
+        } else if before != target && solo.recording == Some(true) {
             assert_eq!(outcome, Outcome::Busy);
             assert_eq!(writes, 0);
         } else {
@@ -200,7 +207,17 @@ mod proofs {
         assert_eq!(controls.msd_disabled, solo.controls.msd_disabled);
         assert_eq!(controls.air_enabled, solo.controls.air_enabled);
         kani::cover!(writes == 3);
-        kani::cover!(solo.recording && outcome == Outcome::Verified(target) && writes == 0);
+        kani::cover!(
+            solo.recording == Some(true) && outcome == Outcome::Verified(target) && writes == 0
+        );
+        kani::cover!(
+            solo.caps.0 & required == required
+                && before.settings().is_some()
+                && solo.recording.is_none()
+                && before != target
+                && outcome == Outcome::Unavailable
+                && writes == 0
+        );
         kani::cover!(outcome == Outcome::Busy);
     }
 
