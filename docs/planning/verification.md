@@ -32,6 +32,8 @@ Kani 0.68.0 / CBMC 6.11.0 checked the [transaction body](../../app/scarlettctl/s
 
 In an isolated copy of `7786044`, skipping `Setting::Inst(_)` in the compensation loop left Inst enabled after `route-failure`. Both the named CLI regression and the recovery harness (`assert_eq!(after, before)` in the `Fault::Route` case) failed. Reproduce the proof with `cargo kani -p scarlettctl --harness failed_switch_reports_observed_recovery_including_partial_graph_application` after making that change in a scratch copy.
 
+With three-valued recording admission, Kani checked the admission harness with 0/943 failed and all four covers reached. In a scratch copy, allowing `None` to fall through the recording check caused `--simulate recording-unknown` to apply the profile. Both the CLI regression and the proof assertion requiring `Outcome::Unavailable` failed.
+
 The mutex and command output are exercised by ordinary tests; the proofs start inside the reserved transaction. The simulation owns one attachment, assumes honest effective reads and never reattaches. A live adapter must establish those guarantees across processes, device loss and concurrent graph changes. No physical or guest switch is qualified here.
 
 ### Read-only stock guitar status — APP-03
