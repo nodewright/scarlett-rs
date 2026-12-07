@@ -1,12 +1,23 @@
 # Scarlett-RS
 
-[`scarlett-rs`](https://github.com/nodewright/scarlett-rs) is a Rust audio stack for the Focusrite Scarlett Solo 3rd Gen: a Linux USB/ALSA driver, `scarlettctl`, and a native GPUI control surface with a dry-input guitar tuner. The target is daily live guitar and recording through PipeWire and Ardour on Nobara.
+Scarlett-RS is building a Rust USB/ALSA driver, `scarlettctl`, and a GPUI control surface with a dry-input guitar tuner for the Focusrite Scarlett Solo 3rd Gen. The target is daily live guitar and recording through PipeWire and Ardour on Nobara.
 
-**Status:** The stock Solo has physical loopback measurements. Host and instrumented guest work is in progress; the candidate has not completed physical release qualification. See the [verification register](docs/planning/verification.md).
+## Where we are — 2026-12-07
+
+The host libraries have passed verification and short audio runs work in a synthetic guest. On the physical Solo, the measured baseline still uses the stock driver. The custom driver is not ready for daily recording.
+
+| [Milestone](https://github.com/nodewright/scarlett-rs/milestones) | Demonstrated | What still prevents sign-off |
+| --- | --- | --- |
+| M1 · Host core (5/8 items closed) | The ABI wire formats, playback pacing and FIFO progress are checked. The [workstation gate on `eeb7ff7`](https://github.com/nodewright/scarlett-rs/pull/148#issuecomment-7467045268) passed 108 Kani harnesses with 99.59% ordinary-test production line coverage. | Kernel buffer ownership, guest qualification and control dispatch. |
+| M2 · Guest controls and telemetry (0/3) | A [synthetic idle guest](https://github.com/nodewright/scarlett-rs/issues/72#issuecomment-7477582504) restored three controls and retained the detached telemetry mapping over 100 attach/suspend/resume/unplug cycles using a comparison BIOS. | Candidate probe and stock reclaim on the real Solo, the guest control interface and telemetry qualification. |
+| M3 · Duplex and qualification (0/3) | At 48 kHz / 32 frames, a [four-second synthetic duplex control](https://github.com/nodewright/scarlett-rs/issues/76#issuecomment-7476614945) delivered 192,000 ordered frames each way. [Physical stock loopback](docs/planning/hardware-baseline.md#stock-analog-round-trip-latency--2026-12-02) and [stock reclaim](https://github.com/nodewright/scarlett-rs/issues/70#issuecomment-7425223514) were measured separately. | In the same guest experiment two 30-minute attempts lost capture frames at 69 s and 49 s. Clean 30-minute runs at 48/32 and 96/32, followed by physical candidate qualification, remain open. |
+| M4 · Recording and live guitar (0/4) | The [stock Ardour/NAM reference procedure](docs/guides/ardour-nam-rig.md) is ready to run independently of the driver. | A saved and measured stock session, CLI profiles, GUI/tuner, a stock-versus-candidate comparison and distribution review. |
+
+These are closed issue counts, not percentages of engineering effort. The [verification register](docs/planning/verification.md) records what each check covers. The [December 7 hosted run](https://github.com/nodewright/scarlett-rs/actions/runs/47742492959) did not start because of the account billing/spending limit; the M1 result above is from the workstation.
 
 ## Start here
 
-1. [Delivery roadmap](docs/planning/roadmap.md) — first work item, milestone dependencies, and what finishes each milestone.
+1. [Next up: December 7–14](docs/planning/roadmap.md#next-up-december-714-2026) — stock Ardour session, live-guitar CLI design, then the duplex review. The roadmap also lists the milestone exit criteria.
 2. [Hardware baseline](docs/planning/hardware-baseline.md) — what this Solo actually reports, how to reproduce the observations, and which measurements are still needed.
 3. [Verification plan](docs/planning/verification.md) — SPEC-004 obligations, evidence boundaries, and bench release criteria.
 4. [ADR-010: Solo clock selection](docs/adrs/ADR-010-solo-clock-selection.md) and [Phase 1 clarifications](docs/specs/phase-1-clarifications.md) — decisions from the review. In particular, do not build playback around mandatory capture feedback.
