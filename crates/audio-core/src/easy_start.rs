@@ -184,6 +184,10 @@ mod proofs {
                 && backend.reads == 1
                 && !backend.wrote
         );
+        let observed_enabled = backend.before == Some(true) && backend.reads == 1 && !backend.wrote;
+        kani::cover!(action == Action::SelectProfile(Profile::LiveGuitar) && observed_enabled);
+        kani::cover!(action == Action::SelectProfile(Profile::DiRecording) && observed_enabled);
+        kani::cover!(action == Action::SelectProfile(Profile::VoiceRestore) && observed_enabled);
         kani::cover!(backend.wrote && result == Ok(Outcome::Unknown));
         kani::cover!(backend.wrote && result == Ok(Outcome::Observed { enabled: false }));
         kani::cover!(backend.wrote && result == Ok(Outcome::Observed { enabled: true }));
