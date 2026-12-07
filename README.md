@@ -11,7 +11,7 @@ The host libraries have passed verification and short audio runs work in a synth
 | M1 · Host core (5/8 items closed) | The ABI wire formats, playback pacing and FIFO progress are checked. The [workstation gate on `eeb7ff7`](https://github.com/nodewright/scarlett-rs/pull/148#issuecomment-7467045268) passed 108 Kani harnesses with 99.59% ordinary-test production line coverage. | Kernel buffer ownership, guest qualification and control dispatch. |
 | M2 · Guest controls and telemetry (0/3) | A [synthetic idle guest](https://github.com/nodewright/scarlett-rs/issues/72#issuecomment-7477582504) restored three controls and retained the detached telemetry mapping over 100 attach/suspend/resume/unplug cycles using a comparison BIOS. | Candidate probe and stock reclaim on the real Solo, the guest control interface and telemetry qualification. |
 | M3 · Duplex and qualification (0/3) | At 48 kHz / 32 frames, a [four-second synthetic duplex control](https://github.com/nodewright/scarlett-rs/issues/76#issuecomment-7476614945) delivered 192,000 ordered frames each way. [Physical stock loopback](docs/planning/hardware-baseline.md#stock-analog-round-trip-latency--2026-12-02) and [stock reclaim](https://github.com/nodewright/scarlett-rs/issues/70#issuecomment-7425223514) were measured separately. | In the same guest experiment two 30-minute attempts lost capture frames at 69 s and 49 s. Clean 30-minute runs at 48/32 and 96/32, followed by physical candidate qualification, remain open. |
-| M4 · Recording and live guitar (0/4) | The [stock Ardour/NAM reference procedure](docs/guides/ardour-nam-rig.md) is ready to run independently of the driver. | A saved and measured stock session, CLI profiles, GUI/tuner, a stock-versus-candidate comparison and distribution review. |
+| M4 · Recording and live guitar (0/4) | The saved stock DI plays with and without NAM; the player preferred 48 kHz / 128 frames. The first [live-guitar CLI switch](docs/planning/verification.md#simulated-live-guitar-switch--app-03) runs against a simulated Solo. | Repeatable stock measurements, live control and routing adapters, remaining profiles, GUI/tuner, candidate comparison and distribution review. |
 
 These are closed issue counts, not percentages of engineering effort. The [verification register](docs/planning/verification.md) records what each check covers. The [December 7 hosted run](https://github.com/nodewright/scarlett-rs/actions/runs/47742492959) did not start because of the account billing/spending limit; the M1 result above is from the workstation.
 
@@ -24,6 +24,15 @@ These are closed issue counts, not percentages of engineering effort. The [verif
 5. [Architecture and project boundaries](docs/architecture.md) · [Ardour/NAM reference session](docs/guides/ardour-nam-rig.md) — record a dry DI, monitor the processed guitar, and compare stock and candidate on the same hardware.
 
 ## Build and verify
+
+To try the profile without opening an audio device or Ardour:
+
+```sh
+cargo run --frozen -p scarlettctl -- profile live-guitar --simulate
+cargo run --frozen -p scarlettctl -- profile live-guitar --simulate route-failure
+```
+
+The first command reports the effective settings. The second deliberately exits unsuccessfully and reports whether the starting settings were restored.
 
 On x86-64 Linux, use Rustup for `rust-toolchain.toml`, Elan for `lean-toolchain`, the Go version in `tools/quality/go.mod`, and Task 3.54.0. Additional tool pins are in `tools/quality/versions.env`. From the repository root:
 
