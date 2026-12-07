@@ -12,6 +12,12 @@ pub enum Profile {
     GuitarRigDaw,
     /// Voice or streaming.
     VoiceStreaming,
+    /// Live guitar through the Ch 2 amp path.
+    LiveGuitar,
+    /// Dry Ch 2 recording with an optional independent mic track.
+    DiRecording,
+    /// Voice recording and restoration of the previous reversible settings.
+    VoiceRestore,
 }
 
 /// Reason for checking Easy Start on one attachment.

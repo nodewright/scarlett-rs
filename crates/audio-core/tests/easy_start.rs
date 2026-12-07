@@ -68,6 +68,9 @@ fn probe_and_each_profile_only_observe() {
         Action::SelectProfile(Profile::Rocksmith2014),
         Action::SelectProfile(Profile::GuitarRigDaw),
         Action::SelectProfile(Profile::VoiceStreaming),
+        Action::SelectProfile(Profile::LiveGuitar),
+        Action::SelectProfile(Profile::DiRecording),
+        Action::SelectProfile(Profile::VoiceRestore),
     ] {
         for state in [Some(true), Some(false), None] {
             let mut backend = Recorder::new([state]);
