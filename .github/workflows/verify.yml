@@ -40,18 +40,6 @@ jobs:
       - name: Require successful main publication
         if: needs.publish.result == 'failure'
         run: exit 1
-      - name: Inspect toolchain package after the repository rename
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for owner in EpicBlackWolfZ nodewright; do
-            status=$(curl --silent --show-error --output "$RUNNER_TEMP/package.json" --write-out '%{http_code}' \
-              -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/users/$owner/packages/container/scarlett-rs-ci")
-            echo "$owner/scarlett-rs-ci: HTTP $status"
-            if [[ $status == 200 ]]; then
-              jq '{name,visibility,owner:.owner.login,repository:.repository.full_name}' "$RUNNER_TEMP/package.json"
-            fi
-          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
