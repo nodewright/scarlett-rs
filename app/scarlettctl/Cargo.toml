@@ -1,0 +1,12 @@
+[package]
+name = "scarlettctl"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+audio-proto = { path = "../../crates/audio-proto" }
+serde_json = "=1.0.157"
+
+[lints]
+workspace = true

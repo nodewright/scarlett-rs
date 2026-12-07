@@ -1,0 +1,18 @@
+{
+  "kind": "behavior",
+  "red": "56f40cd56cec041d5a89bcc0bebb772569428483",
+  "paths": ["app/scarlettctl/src/main.rs", "app/scarlettctl/src/status.rs", "app/scarlettctl/src/status/graph.rs"],
+  "package": "scarlettctl",
+  "suite": "stock_status",
+  "test": "observes_only_the_stock_solo_and_its_active_reference_links",
+  "failure": "read back the stock Solo and active guitar links",
+  "adr": "docs/adrs/ADR-015-live-guitar-profile-switch.md",
+  "spec": "docs/specs/SPEC-003-studio-workflows.md",
+  "criterion": "APP-03",
+  "rationale": "Compare the stock device's named mixer controls, the running clock driving Ardour, and the three direct mono guitar input links with the saved reference. Require same-attachment observations around the sample; an unknown or mismatched field cannot establish a match.",
+  "proofs": [
+    "status::graph::proofs::only_a_first_matching_active_link_can_establish_exclusivity",
+    "status::proofs::matching_reference_requires_known_controls_clock_and_three_exclusive_inputs"
+  ],
+  "empirical": "Fixture CLI runs cover command arguments, text/JSON parsing, replaced identity, wrong ports and stale clock samples. The workstation run covers the stock UCM split profile and named Ardour ports. The check assumes trusted local read tools, complete graph visibility and ALSA/udev readback. Sampled equality is not a reservation, proof of continuously stable routing, recording admission, plugin state, or an audio measurement."
+}

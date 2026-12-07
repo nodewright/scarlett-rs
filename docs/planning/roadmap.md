@@ -4,9 +4,17 @@
 
 The [GitHub milestones](https://github.com/nodewright/scarlett-rs/milestones) track M1–M4. Close a work item against its own acceptance criteria; host or model evidence cannot close a guest or physical qualification item.
 
-## Phases and first handoffs
+## Next up: December 7–14, 2026
 
-The [stock Ardour/LV2 reference](../guides/ardour-nam-rig.md) can be collected in a separately scheduled hardware slot while driver work continues. It does not depend on M3 or a custom plugin.
+**Driver development and short synthetic duplex tests are active.** The December 14 review is for sustained qualification. The stock guitar reference is saved and playable at the player's preferred 48 kHz / 128 frames; use the same dry performance for the later physical comparison.
+
+1. **Stock Ardour reference · [#80](https://github.com/nodewright/scarlett-rs/issues/80).** The saved `Stock Guitar` session reopened and played Take 2 with NAM engaged and bypassed. Use that dry Ch 2 take and the [reference rig](../guides/ardour-nam-rig.md) at 48 kHz / 128 frames for the candidate comparison. The 64-frame playtest settled the player's preference. Repeated stock fresh starts, xrun counts and physical dry/processed latency still need a bench window.
+2. **Live-guitar CLI transaction · [#78](https://github.com/nodewright/scarlett-rs/issues/78).** [ADR-015](../adrs/ADR-015-live-guitar-profile-switch.md) sets the busy, readback and recovery rules. The [simulated switch](verification.md#simulated-live-guitar-switch--app-03) exercises compensation. [Read-only stock status](verification.md#read-only-stock-guitar-status--app-03) observes the running reference. A live writer still needs exclusive ownership, recording admission, attachment-bound operations and verified restoration, including on partial failure.
+3. **Capture refill · [#76](https://github.com/nodewright/scarlett-rs/issues/76).** The [guest driver now rearms capture before notifying ALSA](verification.md#capture-refill-before-alsa-notification). Short tests also isolated two capture losses before playback started, one without an observed empty-ring service gap. Next distinguish late controller service from unavailable descriptors during capture pre-roll, and check pending-period delivery when a rearm fails. Review readiness for the [30-minute zero-xrun guest runs at both 48/32 and 96/32](../specs/SPEC-004-verification-and-release.md) on December 14; they remain required before physical promotion.
+
+Hosted verification is active. Trusted `main` published the private toolchain and a read-only verifier used its exact digest ([#142](https://github.com/nodewright/scarlett-rs/issues/142#issuecomment-7494967153)). [PR #149](https://github.com/nodewright/scarlett-rs/pull/149) removed duplicate PR verification.
+
+## Phases and first handoffs
 
 | Delivery phase | Depends on | Start with | Exit / blocker |
 | --- | --- | --- | --- |
