@@ -88,7 +88,7 @@ fn help_is_read_only_and_simulation_must_be_explicit() {
     ] {
         let output = run(&args);
         assert_eq!(output.status.code(), Some(2));
-        assert!(output.stdout.is_empty());
-        assert!(!output.stderr.is_empty());
+        assert_eq!(output.stdout, b"");
+        assert_ne!(output.stderr, b"");
     }
 }
