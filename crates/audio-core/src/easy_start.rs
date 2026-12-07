@@ -12,6 +12,12 @@ pub enum Profile {
     GuitarRigDaw,
     /// Voice or streaming.
     VoiceStreaming,
+    /// Live guitar through the Ch 2 amp path.
+    LiveGuitar,
+    /// Dry Ch 2 recording with an optional independent mic track.
+    DiRecording,
+    /// Voice recording and restoration of the previous reversible settings.
+    VoiceRestore,
 }
 
 /// Reason for checking Easy Start on one attachment.
@@ -178,6 +184,10 @@ mod proofs {
                 && backend.reads == 1
                 && !backend.wrote
         );
+        let observed_enabled = backend.before == Some(true) && backend.reads == 1 && !backend.wrote;
+        kani::cover!(action == Action::SelectProfile(Profile::LiveGuitar) && observed_enabled);
+        kani::cover!(action == Action::SelectProfile(Profile::DiRecording) && observed_enabled);
+        kani::cover!(action == Action::SelectProfile(Profile::VoiceRestore) && observed_enabled);
         kani::cover!(backend.wrote && result == Ok(Outcome::Unknown));
         kani::cover!(backend.wrote && result == Ok(Outcome::Observed { enabled: false }));
         kani::cover!(backend.wrote && result == Ok(Outcome::Observed { enabled: true }));

@@ -833,7 +833,7 @@ Also check vendor encoder/decoder round trips on valid commands and rejection of
 
 Physical latency, rendering, tuner acquisition and soak results belong with their hardware, load and method. Never report a target as a measurement, a VM result as a host result, or a model pass as proof that the shipped kernel driver satisfies the same property.
 
-The [Easy Start policy](../../crates/audio-core/src/easy_start.rs) and its existing proof use the original profile names. When wiring the new profiles in [#78](https://github.com/nodewright/scarlett-rs/issues/78), cover every new profile with the same no-persistent-write obligation. Prior proof results remain evidence for the code they checked.
+The [Easy Start policy](../../crates/audio-core/src/easy_start.rs) accepts live guitar, DI recording and voice/restore alongside the legacy names. The [backend test](../../crates/audio-core/tests/easy_start.rs) observed only a read for each profile with Easy Start on, off or unknown. Kani checked the production handler for every action, arbitrary optional capability masks, observations and write results: 0/350 checks failed and all eight covers were reached, including a supported, enabled Solo for each musician profile. Giving DI recording permission to disable MSD in a scratch copy failed both the backend test and the `exact authority for persistent disable` assertion. This qualifies the policy boundary; [#78](https://github.com/nodewright/scarlett-rs/issues/78) still needs to enforce recording and attachment ownership in live callers.
 
 ### Selecting an idle clock rate — USB-01
 
