@@ -34,6 +34,16 @@ In an isolated copy of `7786044`, skipping `Setting::Inst(_)` in the compensatio
 
 The mutex and command output are exercised by ordinary tests; the proofs start inside the reserved transaction. The simulation owns one attachment, assumes honest effective reads and never reattaches. A live adapter must establish those guarantees across processes, device loss and concurrent graph changes. No physical or guest switch is qualified here.
 
+### Read-only stock guitar status — APP-03
+
+`scarlettctl status` samples one local stock Solo using `pw-dump`, `udevadm info`, `amixer cget` and `pw-top -b -n 2` with the C locale. It checks ALSA card, USB IDs, stock driver, physical path and udev initialization timestamp; it compares graph observations before and after the control/clock reads. A changed attachment or graph result discards the sample. `pw-top` must show Ardour running under the identified Solo capture driver in the final sample; follower suggestions and desktop defaults cannot establish the quantum.
+
+The supported wiring is the stock UCM split profile and the names in the [reference session](../guides/ardour-nam-rig.md). The three inputs must each have one active link: raw Solo AUX1 → Ch 2 split, exposed Ch 2 mono output → Guitar DI, and Guitar DI → Guitar Monitor. A separate mic track is allowed. Other layouts can report unknown. A match does not establish recording state, saved plugin state, headphone routing, gain, latency, or uninterrupted audio.
+
+On the December 7 workstation sample the command reported Inst on, Direct Monitor off, 48,000 Hz / 128 frames and all three links as `expected-only`. This is a read on the stock driver, not a candidate qualification. The [CLI tests](../../app/scarlettctl/tests/stock_status.rs) use substitute tools and synthetic IDs, including a Ch 1 feed into the Ch 2 split that leaves the two visible Ardour connections unchanged.
+
+Kani 0.68.0 / CBMC 6.11.0 on x86-64 checked [`Route::add_active`](../../app/scarlettctl/src/status/graph.rs) for arbitrary prior states and all pairs of `u64` node/port IDs (26 checks, two covers). Only the first matching node **and port** can establish exclusivity. Checking only the node in an isolated copy failed the Ch 1 regression and this proof. The [result classifier](../../app/scarlettctl/src/status.rs) matched only for two known target controls, 48,000 / 128 and three exclusive routes (370 checks, two covers, unwind 5). Inputs include all optional booleans, `u32` clocks and route classifications. These proofs start after parsing; the fixtures and stock observation exercise the parsers. No check holds an exclusive live lease.
+
 ### Kickoff evidence — 2026-11-29, local x86-64 Linux
 
 **`task verify`: pass locally** with Rust 1.100.1 and Task 3.54.0 (formatting, strict Clippy, tests and both proof tools). `actionlint .github/workflows/verify.yml` also passed; no hosted CI run is claimed. Kani reported `caller_location` and a foreign-function construct in the compiled unit; neither produced a reachable unsupported-operation failure in these harnesses.

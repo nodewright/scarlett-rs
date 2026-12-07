@@ -1,7 +1,8 @@
-//! Simulated Solo live-guitar profile client.
+//! Read-only stock Solo observations and a simulated live-guitar switch.
 #![forbid(unsafe_code)]
 mod profile;
 mod simulation;
+mod status;
 
 use profile::{Graph, Observation, Outcome, Setting, switch};
 use simulation::Solo;
@@ -10,8 +11,10 @@ use std::fmt;
 use std::process::ExitCode;
 use std::sync::{Mutex, PoisonError};
 
-const USAGE: &str = "Usage: scarlettctl profile live-guitar --simulate [SCENARIO]
-Each run uses a fresh simulated Solo; no audio device or session is opened.
+const USAGE: &str = "Usage: scarlettctl status
+       scarlettctl profile live-guitar --simulate [SCENARIO]
+status compares stock ALSA controls, the running graph clock and the reference session's direct guitar links.
+The profile command uses a fresh simulated Solo; no audio device or session is opened.
 Scenarios: ready (default), matched, recording, recording-matched, contended,
            unsupported, unreadable, route-failure, ignored-write, rollback-failure, disconnect";
 
@@ -105,6 +108,7 @@ fn simulate(case: &str, solo: Solo) -> ExitCode {
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
+        [command] if command == "status" => return status::run(),
         [help] if help == "--help" || help == "-h" => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

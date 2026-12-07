@@ -34,6 +34,8 @@ cargo run --frozen -p scarlettctl -- profile live-guitar --simulate route-failur
 
 The first command reports the effective settings. The second deliberately exits unsuccessfully and reports whether the starting settings were restored.
 
+With the **stock** Solo and the reference Ardour session running, `cargo run --frozen -p scarlettctl -- status` reads the real controls, graph clock and guitar links. Exit 0 means these observations match the 48 kHz / 128-frame reference. A difference, incomplete observation, or lost attachment exits nonzero. The [observation boundaries](docs/planning/verification.md#read-only-stock-guitar-status--app-03) describe the supported wiring. The command does not start a stream, change the graph or authorize a profile write.
+
 On x86-64 Linux, use Rustup for `rust-toolchain.toml`, Elan for `lean-toolchain`, the Go version in `tools/quality/go.mod`, and Task 3.54.0. Additional tool pins are in `tools/quality/versions.env`. From the repository root:
 
 ```sh
