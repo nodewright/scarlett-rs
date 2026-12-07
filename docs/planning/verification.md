@@ -30,6 +30,8 @@ Kani 0.68.0 / CBMC 6.11.0 checked the [transaction body](../../app/scarlettctl/s
 - `switch_respects_admission_and_verifies_the_complete_profile`: arbitrary capability masks, control observations, recording state, effective `u32` rate/quantum and both route flags, with a working backend. Rejected requests and a verified no-op issue no writes. Otherwise the number of writes equals the number of different setting groups and final readback matches the target. Air and MSD are unchanged.
 - `failed_switch_reports_observed_recovery_including_partial_graph_application`: supported idle Solo with Inst initially off, either Direct Monitor setting, an arbitrary graph and each simulated fault. Ignored Inst, partial graph application, refusal to restore Inst and unplug give failure with the observed final values when the corresponding operation is reached. All six cover goals across the two harnesses were reached.
 
+In an isolated copy of `7786044`, skipping `Setting::Inst(_)` in the compensation loop left Inst enabled after `route-failure`. Both the named CLI regression and the recovery harness (`assert_eq!(after, before)` in the `Fault::Route` case) failed. Reproduce the proof with `cargo kani -p scarlettctl --harness failed_switch_reports_observed_recovery_including_partial_graph_application` after making that change in a scratch copy.
+
 The mutex and command output are exercised by ordinary tests; the proofs start inside the reserved transaction. The simulation owns one attachment, assumes honest effective reads and never reattaches. A live adapter must establish those guarantees across processes, device loss and concurrent graph changes. No physical or guest switch is qualified here.
 
 ### Kickoff evidence — 2026-11-29, local x86-64 Linux
