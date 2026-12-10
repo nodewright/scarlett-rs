@@ -1,0 +1,23 @@
+{
+  "kind": "behavior",
+  "red": "989134e8b09d1a7be72e132c209a451759b49495",
+  "paths": [
+    "app/scarlettctl/src/main.rs",
+    "app/scarlettctl/src/profile.rs",
+    "app/scarlettctl/src/simulation.rs"
+  ],
+  "package": "scarlettctl",
+  "suite": "musician_profiles",
+  "test": "voice_restore_switches_air_direct_monitor_and_restores_prior_state",
+  "failure": "voice-restore must verify switching Air/Direct Monitor and restoring prior reversible state",
+  "adr": "docs/adrs/ADR-015-live-guitar-profile-switch.md",
+  "spec": "docs/specs/SPEC-003-studio-workflows.md",
+  "criterion": "APP-03",
+  "rationale": "Extends the single-attachment transaction coordinator and simulated CLI to cover all three SPEC-003 APP-01 musician profiles: live-guitar (128 and 64 frames), di-recording (128 and 64 frames), and voice-restore (Air on/off, Direct Monitor on, 48 kHz/64 frames off the guitar path, and reversible prior-state restoration). Enforces capability admission (CAP_INST_HIZ or CAP_MIC_AIR plus CAP_DIRECT_MONITOR), recording admission across both switch and restore, non-interference with unrelated hardware bits, and reverse-order compensation on failure.",
+  "proofs": [
+    "profile::proofs::switch_respects_admission_and_verifies_the_complete_profile",
+    "profile::proofs::failed_switch_reports_observed_recovery_including_partial_graph_application",
+    "profile::proofs::voice_restore_roundtrip_restores_prior_reversible_state"
+  ],
+  "empirical": "The CLI regression tests check simulated single-attachment switches and reverse-order compensation. Real ALSA/PipeWire lease arbitration, physical hardware controls, physical unplug, and Ardour/PipeWire latency timing require separate live integration and bench qualification."
+}
