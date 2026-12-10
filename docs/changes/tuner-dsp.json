@@ -1,0 +1,19 @@
+{
+  "kind": "behavior",
+  "red": "f3001c407c71ee742109ed22ca94197cb3a389f2",
+  "paths": ["crates/tuner-dsp/src/lib.rs"],
+  "package": "tuner-dsp",
+  "suite": "pitch_calibration",
+  "test": "calibrated_e1_to_e6_accuracy_and_post_lock_tracking",
+  "failure": "expected calibrated pitch reading for E1 (41.203 Hz), got None",
+  "adr": "docs/adrs/ADR-008-desktop-and-cli.md",
+  "spec": "docs/specs/SPEC-003-studio-workflows.md",
+  "criterion": "APP-04",
+  "rationale": "Implement allocation-free YIN/CMNDF pitch estimation with 4-point Catmull-Rom cubic continuous-lag 24-iteration golden-section refinement over a fixed 3072-sample ring buffer and a fast post-lock tier (W=240, tau<=460) falling back to the full E1-capable window (W=1280, tau<=1280).",
+  "proofs": [
+    "proofs::ring_indexing_and_capacity_are_bounded",
+    "proofs::yin_windows_and_golden_bracket_stay_in_bounds",
+    "proofs::preset_string_matching_is_valid_across_all_presets"
+  ],
+  "empirical": "Synthetic 48 kHz tests verify <= 0.1 cent steady accuracy across E1-E6 (observed max 0.01086 cents pure sine, 0.07042 cents 4-harmonic), < 15 ms post-lock A2->B2 tracking on 128-frame blocks (observed block 5 = 13.333 ms), A4 calibration, all 8 presets, and silence/DC/non-finite rejection. Release block timings observed: 148.55 us (fast) and 340.09 us (full). Live physical Ch 2 Solo audio, GPUI display refresh latency, and full-rig FPS/CPU measurement remain open in #79 and #80."
+}

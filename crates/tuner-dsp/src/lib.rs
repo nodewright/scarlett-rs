@@ -30,6 +30,12 @@ const MAX_SAMPLE_RATE_HZ: u32 = 96_000;
 const MIN_A4_HZ: f64 = 380.0;
 const MAX_A4_HZ: f64 = 500.0;
 const MAX_RMS_THRESHOLD: f32 = 0.5;
+const MAX_DETECTABLE_HZ: f64 = 2200.0;
+const YIN_PRIMARY_THRESHOLD: f64 = 0.15;
+const YIN_SECONDARY_THRESHOLD: f64 = 0.22;
+const GOLDEN_ITERS: usize = 24;
+const INV_PHI: f64 = 0.618_033_988_749_894_9; // (sqrt(5) - 1) / 2
+const FAST_HOLD_BLOCKS: u8 = 8;
 
 const NOTE_NAMES: [&str; 12] = [
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
@@ -46,6 +52,7 @@ const BASS_STANDARD_E_MIDI: [u8; 4] = [28, 33, 38, 43];
 
 /// Guitar and bass tuning presets ordered from thickest to thinnest string.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum TuningPreset {
     /// Standard 6-string guitar (`E2 A2 D3 G3 B3 E4`).
     StandardE,
@@ -237,6 +244,61 @@ pub const fn note_name_and_octave(midi_note: u8) -> (&'static str, i8) {
     (NOTE_NAMES[class_idx], octave)
 }
 
+#[inline]
+const fn ring_slot(write_idx: usize, age: usize) -> Option<usize> {
+    if write_idx >= RING_CAPACITY || age >= RING_CAPACITY {
+        return None;
+    }
+    Some((write_idx + RING_CAPACITY - 1 - age) % RING_CAPACITY)
+}
+
+#[inline]
+const fn advance_cursor(write_idx: usize, valid_samples: usize, push_len: usize) -> (usize, usize) {
+    if write_idx >= RING_CAPACITY {
+        return (0, 0);
+    }
+    let next_write = (write_idx + (push_len % RING_CAPACITY)) % RING_CAPACITY;
+    let next_valid = match valid_samples.checked_add(push_len) {
+        Some(total) if total <= RING_CAPACITY => total,
+        _ => RING_CAPACITY,
+    };
+    (next_write, next_valid)
+}
+
+#[inline]
+const fn tier_has_coverage(valid_samples: usize, window: usize, max_lag: usize) -> Option<usize> {
+    let Some(needed) = window.checked_add(max_lag) else {
+        return None;
+    };
+    if needed > RING_CAPACITY || valid_samples < needed {
+        return None;
+    }
+    Some(needed)
+}
+
+#[inline]
+#[allow(clippy::cast_precision_loss)]
+fn golden_bracket(k0: usize, tau_min: usize, max_lag: usize) -> Option<(f64, f64)> {
+    if tau_min >= max_lag || k0 < tau_min || k0 > max_lag {
+        return None;
+    }
+    let lo = k0.saturating_sub(1).max(tau_min);
+    let hi = k0.saturating_add(1).min(max_lag);
+    if hi <= lo {
+        return None;
+    }
+    Some((lo as f64, hi as f64))
+}
+
+#[inline]
+fn string_number_from_index(len: usize, index: usize) -> Option<u8> {
+    if index >= len || len > 16 {
+        return None;
+    }
+    let rev = len - index;
+    u8::try_from(rev).ok()
+}
+
 /// Real-time allocation-free monophonic pitch detector and post-lock tracker.
 #[derive(Clone, Debug)]
 pub struct TunerEngine {
@@ -245,6 +307,7 @@ pub struct TunerEngine {
     write_idx: usize,
     valid_samples: usize,
     locked_lag: Option<f64>,
+    fast_hold_blocks: u8,
 }
 
 impl TunerEngine {
@@ -261,6 +324,7 @@ impl TunerEngine {
             write_idx: 0,
             valid_samples: 0,
             locked_lag: None,
+            fast_hold_blocks: 0,
         })
     }
 
@@ -294,6 +358,7 @@ impl TunerEngine {
         self.write_idx = 0;
         self.valid_samples = 0;
         self.locked_lag = None;
+        self.fast_hold_blocks = 0;
     }
 
     /// Return `true` when the detector currently holds a pitch lock.
@@ -305,8 +370,420 @@ impl TunerEngine {
     /// Feed a mono audio block and return an updated pitch estimate when locked.
     #[must_use]
     pub fn push_block(&mut self, samples: &[f32]) -> Option<PitchReading> {
-        let _ = samples;
-        let _ = (&self.ring, self.write_idx, self.valid_samples);
+        if samples.is_empty() || !samples.iter().all(|sample| sample.is_finite()) {
+            if !samples.is_empty() {
+                self.reset();
+            }
+            return None;
+        }
+
+        self.write_samples(samples);
+
+        if self.fast_hold_blocks > 0
+            && let Some(est) = self.estimate_tier(FAST_WINDOW, FAST_MAX_LAG, true)
+        {
+            self.locked_lag = Some(est.lag);
+            self.fast_hold_blocks = FAST_HOLD_BLOCKS;
+            return Some(self.build_reading(est.lag, est.confidence, true));
+        }
+
+        if self.fast_hold_blocks > 0 {
+            self.fast_hold_blocks -= 1;
+        }
+
+        if let Some(est) = self.estimate_tier(FULL_WINDOW, FULL_MAX_LAG, false) {
+            self.locked_lag = Some(est.lag);
+            #[allow(clippy::cast_precision_loss)]
+            let within_fast_range = est.lag <= FAST_MAX_LAG as f64;
+            self.fast_hold_blocks = if within_fast_range {
+                FAST_HOLD_BLOCKS
+            } else {
+                0
+            };
+            return Some(self.build_reading(est.lag, est.confidence, false));
+        }
+
+        self.locked_lag = None;
         None
+    }
+
+    fn write_samples(&mut self, samples: &[f32]) {
+        if samples.len() >= RING_CAPACITY {
+            let tail = &samples[samples.len() - RING_CAPACITY..];
+            self.ring.copy_from_slice(tail);
+            self.write_idx = 0;
+            self.valid_samples = RING_CAPACITY;
+            return;
+        }
+
+        let mut cursor = self.write_idx;
+        for &sample in samples {
+            self.ring[cursor] = sample;
+            cursor = (cursor + 1) % RING_CAPACITY;
+        }
+        let (next_write, next_valid) =
+            advance_cursor(self.write_idx, self.valid_samples, samples.len());
+        self.write_idx = next_write;
+        self.valid_samples = next_valid;
+    }
+
+    fn copy_recent_linear(&self, dst: &mut [f32; RING_CAPACITY], count: usize) -> Option<usize> {
+        let len = count.min(self.valid_samples).min(RING_CAPACITY);
+        for (age, slot) in dst.iter_mut().take(len).enumerate() {
+            let ring_idx = ring_slot(self.write_idx, age)?;
+            *slot = self.ring[ring_idx];
+        }
+        Some(len)
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    fn estimate_tier(&self, window: usize, max_lag: usize, fast: bool) -> Option<LagEstimate> {
+        let needed = tier_has_coverage(self.valid_samples, window, max_lag)?;
+        let mut linear = [0.0_f32; RING_CAPACITY];
+        let copied = self.copy_recent_linear(&mut linear, needed)?;
+        if copied < needed {
+            return None;
+        }
+        let slice = &linear[..needed];
+
+        if !has_ac_energy(slice, self.config.rms_threshold) {
+            return None;
+        }
+
+        let sr = f64::from(self.config.sample_rate_hz);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let tau_min = ((sr / MAX_DETECTABLE_HZ).floor() as usize).clamp(4, max_lag - 3);
+        let search_max = max_lag - 2;
+        if tau_min >= search_max {
+            return None;
+        }
+
+        let mut diff = [0.0_f64; FULL_MAX_LAG + 1];
+        let mut cmndf = [1.0_f64; FULL_MAX_LAG + 1];
+        let mut running_sum = 0.0_f64;
+
+        for tau in 1..=max_lag {
+            let d = squared_diff(slice, window, tau);
+            diff[tau] = d;
+            running_sum += d;
+            if running_sum > 0.0 {
+                cmndf[tau] = d * (tau as f64) / running_sum;
+            }
+        }
+
+        let k0 = pick_yin_lag(&cmndf[..=search_max], tau_min, search_max, fast)?;
+        let discrete_lag = descend_raw_diff(&diff[..=search_max], k0, tau_min, search_max);
+        let cmndf_val = cmndf[discrete_lag];
+        #[allow(clippy::cast_possible_truncation)]
+        let confidence = (1.0 - cmndf_val).clamp(0.0, 1.0) as f32;
+
+        let continuous_lag =
+            refine_continuous_lag(slice, window, discrete_lag, tau_min, search_max);
+
+        Some(LagEstimate {
+            lag: continuous_lag,
+            confidence,
+        })
+    }
+
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    fn build_reading(&self, lag: f64, confidence: f32, fast_path: bool) -> PitchReading {
+        let freq_hz = f64::from(self.config.sample_rate_hz) / lag;
+        let a4_hz = self.config.a4_hz;
+        let midi_exact = 69.0 + 12.0 * (freq_hz / a4_hz).log2();
+        let midi_rounded = midi_exact.round().clamp(0.0, 127.0);
+        let midi_note = midi_rounded as u8;
+        let (note_name, octave) = note_name_and_octave(midi_note);
+        let note_hz = a4_hz * ((f64::from(midi_note) - 69.0) / 12.0).exp2();
+        let cents = 1200.0 * (freq_hz / note_hz).log2();
+
+        let string_match = match_preset_string(self.config.preset, freq_hz, a4_hz, midi_exact);
+
+        PitchReading {
+            frequency_hz: freq_hz,
+            midi_note,
+            note_name,
+            octave,
+            cents,
+            confidence,
+            fast_path,
+            string_match,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct LagEstimate {
+    lag: f64,
+    confidence: f32,
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn has_ac_energy(samples: &[f32], rms_threshold: f32) -> bool {
+    if samples.is_empty() {
+        return false;
+    }
+    let mut sum = 0.0_f64;
+    let mut sum_sq = 0.0_f64;
+    for &sample in samples {
+        let v = f64::from(sample);
+        sum += v;
+        sum_sq += v * v;
+    }
+    let n = samples.len() as f64;
+    let mean = sum / n;
+    let variance = (sum_sq / n - mean * mean).max(0.0);
+    let ac_rms = variance.sqrt();
+    ac_rms >= f64::from(rms_threshold)
+}
+
+#[inline]
+fn squared_diff(samples: &[f32], window: usize, tau: usize) -> f64 {
+    let mut acc = 0.0_f64;
+    let reference = &samples[..window];
+    let delayed = &samples[tau..tau + window];
+    for (&a, &b) in reference.iter().zip(delayed.iter()) {
+        let delta = f64::from(a) - f64::from(b);
+        acc += delta * delta;
+    }
+    acc
+}
+
+fn pick_yin_lag(cmndf: &[f64], tau_min: usize, search_max: usize, fast: bool) -> Option<usize> {
+    let mut tau = tau_min;
+    while tau <= search_max {
+        if cmndf[tau] < YIN_PRIMARY_THRESHOLD {
+            while tau < search_max && cmndf[tau + 1] < cmndf[tau] {
+                tau += 1;
+            }
+            return Some(tau);
+        }
+        tau += 1;
+    }
+
+    if fast {
+        return None;
+    }
+
+    let mut best_tau = None;
+    let mut best_val = YIN_SECONDARY_THRESHOLD;
+    for (idx, &val) in cmndf.iter().enumerate().take(search_max + 1).skip(tau_min) {
+        if val < best_val {
+            best_val = val;
+            best_tau = Some(idx);
+        }
+    }
+    best_tau
+}
+
+fn descend_raw_diff(diff: &[f64], start_tau: usize, tau_min: usize, search_max: usize) -> usize {
+    let mut tau = start_tau.clamp(tau_min, search_max);
+    while tau < search_max && diff[tau + 1] < diff[tau] {
+        tau += 1;
+    }
+    while tau > tau_min && diff[tau - 1] < diff[tau] {
+        tau -= 1;
+    }
+    tau
+}
+
+/// Evaluate continuous fractional-lag squared error via 4-point Catmull-Rom cubic interpolation.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn catmull_rom_lag_error(samples: &[f32], window: usize, tau: f64) -> f64 {
+    let base = tau.floor();
+    let base_idx = base as usize;
+    let f = tau - base;
+    let f2 = f * f;
+    let f3 = f2 * f;
+
+    // Uniform Catmull-Rom spline basis (tension = 0.5), continuous across integer boundaries.
+    let weight_prev = (-f + 2.0 * f2 - f3) * 0.5;
+    let weight_cur = 1.0 - 2.5 * f2 + 1.5 * f3;
+    let weight_next = (f + 4.0 * f2 - 3.0 * f3) * 0.5;
+    let weight_far = (f3 - f2) * 0.5;
+
+    if base_idx < 1 || base_idx + 2 + window > samples.len() {
+        return f64::MAX;
+    }
+
+    let mut acc = 0.0_f64;
+    let reference = &samples[..window];
+    let prev = &samples[base_idx - 1..base_idx - 1 + window];
+    let cur = &samples[base_idx..base_idx + window];
+    let next = &samples[base_idx + 1..base_idx + 1 + window];
+    let far = &samples[base_idx + 2..base_idx + 2 + window];
+
+    for j in 0..window {
+        let interp = weight_prev * f64::from(prev[j])
+            + weight_cur * f64::from(cur[j])
+            + weight_next * f64::from(next[j])
+            + weight_far * f64::from(far[j]);
+        let delta = f64::from(reference[j]) - interp;
+        acc += delta * delta;
+    }
+    acc
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn refine_continuous_lag(
+    samples: &[f32],
+    window: usize,
+    k0: usize,
+    tau_min: usize,
+    search_max: usize,
+) -> f64 {
+    let Some((mut a, mut b)) = golden_bracket(k0, tau_min, search_max) else {
+        return k0 as f64;
+    };
+
+    let mut x1 = b - INV_PHI * (b - a);
+    let mut x2 = a + INV_PHI * (b - a);
+    let mut f1 = catmull_rom_lag_error(samples, window, x1);
+    let mut f2 = catmull_rom_lag_error(samples, window, x2);
+
+    for _ in 0..GOLDEN_ITERS {
+        if f1 < f2 {
+            b = x2;
+            x2 = x1;
+            f2 = f1;
+            x1 = b - INV_PHI * (b - a);
+            f1 = catmull_rom_lag_error(samples, window, x1);
+        } else {
+            a = x1;
+            x1 = x2;
+            f1 = f2;
+            x2 = a + INV_PHI * (b - a);
+            f2 = catmull_rom_lag_error(samples, window, x2);
+        }
+    }
+
+    f64::midpoint(a, b)
+}
+
+fn match_preset_string(
+    preset: TuningPreset,
+    freq_hz: f64,
+    a4_hz: f64,
+    midi_exact: f64,
+) -> StringMatch {
+    let strings = preset.strings_midi();
+    let mut best_idx = 0_usize;
+    let mut best_dist = f64::MAX;
+    for (idx, &midi) in strings.iter().enumerate() {
+        let dist = (midi_exact - f64::from(midi)).abs();
+        if dist < best_dist {
+            best_dist = dist;
+            best_idx = idx;
+        }
+    }
+    let target_midi = strings[best_idx];
+    let target_hz = a4_hz * ((f64::from(target_midi) - 69.0) / 12.0).exp2();
+    let cents_from_string = 1200.0 * (freq_hz / target_hz).log2();
+    let string_number = string_number_from_index(strings.len(), best_idx).unwrap_or(1);
+
+    StringMatch {
+        string_number,
+        target_midi,
+        target_hz,
+        cents_from_string,
+    }
+}
+
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(2)]
+    fn ring_indexing_and_capacity_are_bounded() {
+        let write_idx: usize = kani::any();
+        let valid_samples: usize = kani::any();
+        let push_len: usize = kani::any();
+        let age: usize = kani::any();
+        kani::assume(write_idx < RING_CAPACITY);
+        kani::assume(valid_samples <= RING_CAPACITY);
+
+        let (next_write, next_valid) = advance_cursor(write_idx, valid_samples, push_len);
+        assert!(next_write < RING_CAPACITY);
+        assert!(next_valid <= RING_CAPACITY);
+        assert!(next_valid >= valid_samples);
+
+        if age < next_valid {
+            let slot = ring_slot(next_write, age).expect("valid cursor and age produce slot");
+            assert!(slot < RING_CAPACITY);
+        }
+
+        kani::cover!(push_len > RING_CAPACITY && next_valid == RING_CAPACITY);
+        kani::cover!(valid_samples == 0 && push_len == 128 && next_valid == 128);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(2)]
+    fn yin_windows_and_golden_bracket_stay_in_bounds() {
+        let fast: bool = kani::any();
+        let valid_samples: usize = kani::any();
+        let tau: usize = kani::any();
+        let k0: usize = kani::any();
+
+        let (window, max_lag) = if fast {
+            (FAST_WINDOW, FAST_MAX_LAG)
+        } else {
+            (FULL_WINDOW, FULL_MAX_LAG)
+        };
+
+        if let Some(needed) = tier_has_coverage(valid_samples, window, max_lag) {
+            assert!(needed <= valid_samples);
+            assert!(needed <= RING_CAPACITY);
+
+            let j: usize = kani::any();
+            kani::assume(j < window && tau >= 1 && tau <= max_lag);
+            assert!(j + tau < needed);
+
+            let tau_min = 21_usize;
+            let search_max = max_lag - 2;
+            if let Some((a, b)) = golden_bracket(k0, tau_min, search_max) {
+                assert!(a >= tau_min as f64);
+                assert!(b <= search_max as f64);
+                assert!(a < b);
+                let base_idx = a as usize;
+                let base_hi = b as usize;
+                assert!(base_idx >= 1);
+                assert!(base_hi + 2 + window <= needed);
+            }
+        }
+
+        kani::cover!(fast && valid_samples == FAST_RECENT_SAMPLES);
+        kani::cover!(!fast && valid_samples == RING_CAPACITY);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(8)]
+    fn preset_string_matching_is_valid_across_all_presets() {
+        let preset: TuningPreset = kani::any();
+        let strings = preset.strings_midi();
+        assert!(!strings.is_empty());
+        assert!(strings.len() <= 6);
+
+        let index: usize = kani::any();
+        kani::assume(index < strings.len());
+        let number = string_number_from_index(strings.len(), index).expect("valid string index");
+        assert!(usize::from(number) >= 1 && usize::from(number) <= strings.len());
+
+        for pair in strings.windows(2) {
+            assert!(pair[0] < pair[1]);
+        }
+
+        let midi: u8 = kani::any();
+        kani::assume(midi <= 127);
+        let (name, octave) = note_name_and_octave(midi);
+        assert!(!name.is_empty());
+        assert!((-1..=9).contains(&octave));
+
+        kani::cover!(preset == TuningPreset::BassStandardE && strings.len() == 4);
+        kani::cover!(preset == TuningPreset::DropA && strings[0] == 33);
     }
 }
