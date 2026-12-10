@@ -145,6 +145,27 @@ The [upstream lookup][fc-interface] obtains the interface number and endpoint ge
 
 **Packed switch writes:** the [Gen 3a map][gen3a] assigns one bit each to Air and Line/Inst. Upstream [reads the byte before updating that bit][update-bit]. The [`SET_DATA` opcode][set-op] is `0x00800001`; its [payload][set-data] is a little-endian `u32` offset, `u32` byte count, then the new byte. In the [offline fixture](../../crates/audio-core/tests/packed_switch_write.rs), a successful Air read at sequence `0x1234` returns `a4`. Enabling Air at write sequence `0x5678` gives the frame `01 00 80 00 09 00 78 56 00 00 00 00 00 00 00 00 09 00 00 00 01 00 00 00 a5`. This is a source-derived vector. The stock driver handles activation and its delayed save separately; the encoder only prepares the upload.
 
+### Stock PipeWire RT, loopback and 64-frame soak — 2026-12-10
+
+Workstation host measurements on stock `snd_usb_audio` (`7.3.8-201.nobara.fc44.x86_64`, cmdline `preempt=full threadirqs iommu=pt usbcore.autosuspend=-1`, PipeWire `1.6.11` with CCX 3 `data-loop.proaudio` on CPUs `12-15`, IRQ ban `12-15,28-31`, and Scarlett Solo isolated on CPU-direct xHCI `0000:2f:00.3` Bus `007`). These observations provide workstation stock context for [#80](https://github.com/nodewright/scarlett-rs/issues/80); they do not replace the candidate driver qualification or the 60-minute candidate duplex release gate.
+
+- **RT wake jitter (`cyclictest -t 1 -p 95 -a 12 -m -i 200 -l 10000`):** `Min: 2 µs`, `Avg: 3 µs`, `Max: 20 µs`.
+- **Physical `jack_iodelay` analog loopback (`48,000 Hz`, Direct Monitor off, patch playback to Ch 2):**
+  - `128` frames: **`877.846` frames (`18.288 ms` total RTL)**, `new playback/capture latency: [192, 192]`, `extra loopback latency: 493 frames` (`-I/-O 246`), `pro-output-0 ERR=5`.
+  - `64` frames: **`499.846` frames (`10.413 ms` total RTL)**, `new playback/capture latency: [128, 128]`, `extra loopback latency: 243 frames` (`-I/-O 121`), `pro-output-0 ERR=5 -> 5` (`0` new xruns).
+- **Loaded `48 kHz / 64`-frame PipeWire soak (`2026-12-10T07:44:11+01:00` → `08:32:13+01:00`, `48m 02s`, `720` `pw-top` samples):**
+
+| PipeWire node | Samples (`n`) | `ERR` start → end (`delta`) | `WAIT` med / max (µs) | `BUSY` med / max (µs) | `B/Q` med / p95 / max | Notes |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `alsa_output...pro-output-0` | 720 | `8 → 8` (`0`) | 128.9 / 388.5 | 3.3 / 29.2 | 0.00 / 0.00 / 0.02 | All 720 samples at `64 / 48000` |
+| `alsa_input...pro-input-0` | 720 | `2 → 2` (`0`) | 6.4 / 33.3 | 1.5 / 18.2 | 0.00 / 0.00 / 0.01 | Active capture node |
+| `Soak64.0/x42 Instrument Tuner` | 720 | `0 → 0` (`0`) | 14.8 / 102.7 | 48.0 / 140.3 | 0.04 / 0.06 / 0.11 | Headless CCX 3 plugin |
+| `Soak64.0/LSP Gate Mono` | 720 | `0 → 0` (`0`) | 15.2 / 63.2 | 4.6 / 47.9 | 0.00 / 0.01 / 0.04 | Headless CCX 3 plugin |
+| `Soak64.0/Neural Amp Modeler` | 720 | `0 → 0` (`0`) | 18.0 / 66.1 | 103.9 / 317.6 | 0.08 / 0.14 / 0.24 | Headless CCX 3 plugin |
+| `Soak64.0/LSP Impulse Responses Mono` | 720 | `0 → 0` (`0`) | 17.6 / 71.2 | 4.6 / 173.0 | 0.00 / 0.02 / 0.13 | Headless CCX 3 plugin |
+
+Combined 4-plugin DSP load (`B/Q` against the `1.333 ms` 64-frame quantum) measured **min `0.10`**, **median `0.12`**, **p95 `0.21`**, **mean `0.131`**, and **max `0.40`** with **0 delta xruns** on Scarlett ALSA nodes and all 4 real-time plugins. The un-pinned non-RT `pw-cat` `/dev/zero` feeder stream used to keep the graph active logged `ERR 0 → 3874`.
+
 [mixer]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c
 [id]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L2474
 [solo]: https://github.com/torvalds/linux/blob/c03c1a14507dfaf8b856c2608f9ac216021fc222/sound/usb/mixer_scarlett2.c#L1699-L1710
