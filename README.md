@@ -22,6 +22,7 @@ These are closed issue counts, not percentages of engineering effort. The [verif
 3. [Verification plan](docs/planning/verification.md) — SPEC-004 obligations, evidence boundaries, and bench release criteria.
 4. [ADR-010: Solo clock selection](docs/adrs/ADR-010-solo-clock-selection.md) and [Phase 1 clarifications](docs/specs/phase-1-clarifications.md) — decisions from the review. In particular, do not build playback around mandatory capture feedback.
 5. [Architecture and project boundaries](docs/architecture.md) · [Ardour/NAM reference session](docs/guides/ardour-nam-rig.md) — record a dry DI, monitor the processed guitar, and compare stock and candidate on the same hardware.
+6. [Vendor provenance and licensing](docs/planning/vendor-provenance-and-licensing.md) — upstream revision inventory, clean-room module map, and pre-distribution gates ([#81](https://github.com/nodewright/scarlett-rs/issues/81)).
 
 ## Build and verify
 
