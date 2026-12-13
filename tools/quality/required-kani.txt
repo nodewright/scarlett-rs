@@ -22,6 +22,7 @@ device_info::proofs::encoder_initializes_every_wire_byte
 device_info::proofs::reader_checks_extent_and_only_decodes_valid_v1_fields
 setter::proofs::control_wire_admits_only_three_boolean_operations
 setter::proofs::tuning_wire_admits_exact_packing_and_depth_pairs
+ioctl::proofs::v1_ioctl_commands_decode_only_exact_encoded_requests
 telemetry_page::proofs::stable_image_has_exact_v1_fields_and_initialized_tail
 telemetry_page::proofs::odd_generation_preserves_entire_destination
 telemetry_read::proofs::interval_group_and_input_peaks_match_the_v1_bytes

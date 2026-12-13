@@ -1,0 +1,15 @@
+{
+  "kind": "behavior",
+  "red": "1bcbb23a37550e48db22871deed5e047d3b59c66",
+  "paths": ["crates/audio-proto/src/lib.rs", "crates/audio-proto/src/ioctl.rs"],
+  "package": "audio-proto",
+  "suite": "ioctl",
+  "test": "v1_ioctl_numbers_match_linux_generic_encoding_and_reject_unknown",
+  "failure": "IOC_GET_INFO must match _IOR(0xBC, 1, 64)",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "rationale": "Define exact v1 /dev/scarlett0 Linux ioctl request numbers using the generic <uapi/asm-generic/ioctl.h> encoding under dedicated type 0xBC with exact direction and payload size metadata, leaving sequence 0 and >=6 (including any persistent MSD slot) unallocated.",
+  "proofs": ["ioctl::proofs::v1_ioctl_commands_decode_only_exact_encoded_requests"],
+  "empirical": "Checked bit layout against Linux v7.3 <uapi/asm-generic/ioctl.h> and upstream ioctl-number.rst. Real kernel unlocked_ioctl copy_from_user/copy_to_user boundaries and miscdevice wiring remain guest/driver integration checks."
+}
