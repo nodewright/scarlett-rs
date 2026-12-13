@@ -9,6 +9,7 @@
   "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
   "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
   "criterion": "ABI-03",
+  "rationale": "Route all five v1 /dev/scarlett0 ioctl operations through one validated host dispatcher in exact SPEC-001 precedence (command decoding, input size, write permission, attachment/stream disconnection, payload validation, faulted/busy lifecycle gates, capability/device checks, readback confirmation, and telemetry reset publication) with deterministic negative Linux errno mapping and zero side effects on rejection.",
   "proofs": [
     "control_dispatch::ioctl::proofs::ioctl_gates_reject_without_side_effects_and_map_errnos",
     "control_dispatch::ioctl::proofs::ioctl_control_paths_preserve_readback_and_sequences"
