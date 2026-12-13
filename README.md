@@ -97,3 +97,10 @@ Creusot releases the verifier and `creusot-std` from one [shared workspace versi
 | [ADR-015: Live-guitar profile switch](docs/adrs/ADR-015-live-guitar-profile-switch.md) | [SPEC-003 APP-03](docs/specs/SPEC-003-studio-workflows.md#live-guitar-switch--app-03) |
 
 The [source history](docs/architecture.md#sources-and-precedence) identifies the original baseline and its subsequent amendments.
+
+## Licensing & Trademarks
+
+- **Workspace crates** (`crates/audio-proto`, `crates/audio-core`, `crates/tuner-dsp`, `app/scarlettctl`) are dual-licensed under **`MIT OR Apache-2.0`** ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)). When linked into the Linux kernel build (`scarlett_policy.o`), kernel builds elect the `MIT` terms for `GPL-2.0-only` compatibility; userspace crates (including a planned `Apache-2.0` GPUI surface) may use either license.
+- **Linux kernel module files** under `driver/` carry **`GPL-2.0-only`** ([LICENSE-GPL-2.0](LICENSE-GPL-2.0), [driver/snd-scarlett-rs/LICENSE](driver/snd-scarlett-rs/LICENSE)).
+
+Scarlett-RS is an independent, unofficial open-source project and is not affiliated with, endorsed by, or sponsored by Focusrite Audio Engineering Ltd. "Focusrite" and "Scarlett" are registered trademarks of Focusrite Audio Engineering Ltd., used strictly to identify hardware compatibility.

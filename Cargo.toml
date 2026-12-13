@@ -2,6 +2,9 @@
 members = ["app/scarlettctl", "crates/audio-core", "crates/audio-proto", "crates/tuner-dsp"]
 resolver = "3"
 
+[workspace.package]
+license = "MIT OR Apache-2.0"
+
 [workspace.lints.rust]
 unexpected_cfgs = { level = "deny", check-cfg = ['cfg(kani)', 'cfg(creusot)', 'cfg(verus_keep_ghost)'] }
 
