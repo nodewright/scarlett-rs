@@ -4,6 +4,7 @@
 
 pub mod control_state;
 pub mod device_info;
+pub mod ioctl;
 mod output_header;
 pub mod setter;
 pub mod telemetry;
