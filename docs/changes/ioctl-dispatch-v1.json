@@ -1,0 +1,17 @@
+{
+  "kind": "behavior",
+  "red": "0d2b8e2723b03aade07c0d8101c9b7d99d3f73f1",
+  "paths": ["crates/audio-core/src/control_dispatch.rs", "crates/audio-core/src/control_dispatch/ioctl.rs"],
+  "package": "audio-core",
+  "suite": "ioctl_dispatch",
+  "test": "dispatch_routes_all_five_v1_ioctls_and_enforces_rejections",
+  "failure": "IOC_GET_INFO must return initialized v1 DeviceInfo",
+  "adr": "docs/adrs/ADR-004-control-telemetry-abi.md",
+  "spec": "docs/specs/SPEC-001-control-telemetry-abi.md",
+  "criterion": "ABI-03",
+  "proofs": [
+    "control_dispatch::ioctl::proofs::ioctl_gates_reject_without_side_effects_and_map_errnos",
+    "control_dispatch::ioctl::proofs::ioctl_control_paths_preserve_readback_and_sequences"
+  ],
+  "empirical": "Unified host dispatch verifies wire decoding, fd write permission, attachment lifecycle and capability gates, and errno mapping against serialized backends. Real /dev/scarlett0 miscdevice registration, copy_from_user/copy_to_user, file lifetime, and physical hardware readback remain guest and host integration obligations under #72/#73/#74."
+}
