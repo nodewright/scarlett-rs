@@ -53,6 +53,33 @@ Epoch counts, interval statistics and histogram reset for the new epoch. Validit
 | `StreamTuning` | 16 | `0 nr_packs`, `4 queue_depth`, `8 input_flags=0`, `12 reserved=0`. For **each** packing 1, 2 or 4, depth is **4, 5 or 6 outstanding URBs per active direction**. `0` is not automatic. This bounds admission and does not promise zero xruns. Unsupported transport → no USB tuning. Only apply the whole pair while idle. |
 | Reset | 0 | No payload or input flags; acknowledge after the new epoch publication under ADR-013. |
 
-Fixed v1 GET copy extents prevent an older buffer from receiving a larger copy. An append-only minor may use the remaining envelope and raise `defined_bytes`; once an ioctl envelope is full, use a separately sized request and retain the old one. A minor cannot reinterpret v1 fields or enlarge the old ioctl copy. Old producers never silently accept new input flags or IDs. Linux request-number allocation and dispatch errors are checked separately in [#71](https://github.com/nodewright/scarlett-rs/issues/71).
+Fixed v1 GET copy extents prevent an older buffer from receiving a larger copy. An append-only minor may use the remaining envelope and raise `defined_bytes`; once an ioctl envelope is full, use a separately sized request and retain the old one. A minor cannot reinterpret v1 fields or enlarge the old ioctl copy. Old producers never silently accept new input flags or IDs.
 
-**Verification:** check layout, initialization, reserved/unknown fields, queue boundaries and old/new fixtures on production wire code in [#66](https://github.com/nodewright/scarlett-rs/issues/66). Model concurrent publication/reset/read/unplug and separately exercise mapped disconnect and IRQ cost on the implementation. Table acceptance does not publish or qualify the kernel mapping.
+### Linux ioctl request numbers and dispatch errors — #71
+
+The `/dev/scarlett0` miscellaneous character device uses the standard `<uapi/asm-generic/ioctl.h>` 32-bit encoding (`dir:2 | size:14 | type:8 | nr:8`) with dedicated type byte `0xBC` (unallocated in upstream Linux `v7.3` `Documentation/userspace-api/ioctl/ioctl-number.rst`; sequence `0x00` is reserved/unused).
+
+| Command | Macro | Hex code | Input (B) | Output (B) | Write mode required |
+| --- | --- | --- | ---: | ---: | --- |
+| `IOC_GET_INFO` | `_IOR(0xBC, 0x01, [u8; 64])` | `0x8040_BC01` | 0 | 64 | No (`O_RDONLY` allowed) |
+| `IOC_GET_CONTROLS` | `_IOR(0xBC, 0x02, [u8; 32])` | `0x8020_BC02` | 0 | 32 | No (`O_RDONLY` allowed) |
+| `IOC_SET_CONTROL` | `_IOW(0xBC, 0x03, [u8; 16])` | `0x4010_BC03` | 16 | 0 | Yes |
+| `IOC_SET_STREAM_TUNING` | `_IOW(0xBC, 0x04, [u8; 16])` | `0x4010_BC04` | 16 | 0 | Yes |
+| `IOC_RESET_TELEMETRY` | `_IO(0xBC, 0x05)` | `0x0000_BC05` | 0 | 0 | Yes |
+
+No persistent MSD / Easy Start disable ioctl is assigned in v1.0 ordinary dispatch.
+
+Unified host dispatch evaluates preconditions in exact precedence order against `<uapi/asm-generic/errno*.h>` without device I/O, sequence allocation, or state mutation on rejection:
+
+1. Unrecognized command number → `ENOTTY` (`-25`).
+2. Wrong input payload length for the decoded command → `EINVAL` (`-22`).
+3. Mutating command (`IOC_SET_CONTROL`, `IOC_SET_STREAM_TUNING`, `IOC_RESET_TELEMETRY`) on a read-only fd → `EACCES` (`-13`).
+4. Absent attachment or either stream owner in `Detached` or `Disconnecting` → `ENODEV` (`-19`).
+5. Invalid `ControlCmd` (including unknown ID such as MSD ID `4`, value `> 1`, or nonzero reserved words) or invalid `StreamTuning` → `EINVAL` (`-22`).
+6. Either stream owner in `Faulted` → `EIO` (`-5`).
+7. Operational phase check: either owner in `Probing`, `Suspending`, or `Suspended` → `EBUSY` (`-16`); `IOC_SET_STREAM_TUNING` additionally requires both directions in `Idle` (otherwise `EBUSY`, `-16`).
+8. Capability / device mismatch (`!control.supported_by(caps)` on `IOC_SET_CONTROL`, or unmatched Solo USB IDs/speed on `IOC_GET_INFO`) → `EOPNOTSUPP` (`-95`), consuming zero sequences and issuing zero transfers.
+9. `IOC_SET_CONTROL` readback outcomes: matched `Observed(enabled)` → success; mismatched `Observed(!enabled)` → `EREMOTEIO` (`-121`); incomplete or noncanonical `Unknown` → `EPROTO` (`-71`).
+10. `IOC_RESET_TELEMETRY` generation/epoch exhaustion or odd predecessor (`Publication::Reset.next == None`) → `EOVERFLOW` (`-75`), leaving `(generation, epoch)` unchanged; otherwise update `(generation, epoch)` only after publication succeeds.
+
+**Verification:** check layout, initialization, reserved/unknown fields, queue boundaries and old/new fixtures on production wire code in [#66](https://github.com/nodewright/scarlett-rs/issues/66), and Linux request numbers and unified host error dispatch in [#71](https://github.com/nodewright/scarlett-rs/issues/71). Model concurrent publication/reset/read/unplug and separately exercise mapped disconnect, `copy_from_user`/`copy_to_user`, and IRQ cost on the implementation. Table acceptance does not publish or qualify the kernel mapping.
