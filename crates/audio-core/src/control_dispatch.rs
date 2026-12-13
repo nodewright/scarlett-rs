@@ -6,6 +6,8 @@ use audio_proto::{DeviceCaps, setter::Control};
 
 mod info;
 pub use info::{GetInfoError, SoloInfoSource, get_info};
+pub mod ioctl;
+pub use ioctl::{IoctlError, IoctlReply, SoloIoctlAttachment, SoloIoctlBackend, dispatch_ioctl};
 mod query;
 pub use query::get_controls;
 
