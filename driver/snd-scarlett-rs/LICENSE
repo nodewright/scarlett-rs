@@ -1,0 +1,4 @@
+Linux kernel module sources and build definitions under `driver/snd-scarlett-rs/`
+are licensed under the GNU General Public License, version 2 only (`GPL-2.0-only`).
+
+See the full license text in [../../LICENSE-GPL-2.0](../../LICENSE-GPL-2.0).

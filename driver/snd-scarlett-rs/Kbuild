@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
 # Build the shared policy as a relocatable object for the guest adapter.
 # There is no module entry point or USB registration in this target.
 obj-m := scarlett_policy.o
